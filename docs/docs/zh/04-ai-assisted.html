@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>让 AI 协助完成第一次分析</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/04-ai-assisted.html">English</a></nav><main><p><a id="let-ai-help-with-your-first-analysis"></a> <a id="让-ai-陪你完成第一次分析"></a></p>
+<h1 id="让-ai-协助完成第一次分析">让 AI 协助完成第一次分析</h1>
+<p>复制下面这句话，再补充你的文件情况。</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code style="white-space:inherit">请用 R 和 PathwaySpectra 帮我分析数据并画图，先核对表达单位、物种、基因 ID、比较组和对照组、配对情况及基因集，有不清楚的地方先问我。</code></pre>
+<p>网页助手给你代码，你在本机运行。使用本地助手时，告诉它文件在哪。若安装或运行报错，再把报错信息和下方的环境检查结果发给 AI。</p>
+<details>
+<summary>报错时检查 R 和软件包版本</summary>
+<p>还没装好 R 或 PathwaySpectra 的话，先看<a href="01-installation.html">安装并运行 R</a>。若已装好，打开准备使用的 R 会话并运行下面的完整代码块，或者下载<a href="../../scripts/check_environment.R">检查脚本</a>。这项检查只汇报当前环境，不会改动任何软件包或库路径。</p>
+<pre class="r"><code># Read-only report: no installation, updates, library changes or package loading.
+packages &lt;- c(&quot;PathwaySpectra&quot;, &quot;edgeR&quot;, &quot;Seurat&quot;, &quot;SeuratObject&quot;, &quot;Matrix&quot;,
+              &quot;msigdbr&quot;, &quot;openxlsx&quot;, &quot;fgsea&quot;, &quot;SuperCell&quot;, &quot;mcRigor&quot;)
+version_table &lt;- data.frame(package = packages,
+  installed_version = vapply(packages, function(p) {
+    path &lt;- find.package(p, quiet = TRUE)
+    if (!length(path)) return(&quot;not installed&quot;)
+    as.character(package_version(read.dcf(file.path(path, &quot;DESCRIPTION&quot;), fields = &quot;Version&quot;)[1L]))
+  }, character(1)),
+  loaded_version = vapply(packages, function(p)
+    if (isNamespaceLoaded(p)) as.character(package_version(getNamespaceVersion(p))) else &quot;not loaded&quot;, character(1)))
+print(version_table, row.names = FALSE)
+print(sessionInfo())</code></pre>
+<p>先看 <code>installed_version</code>，它告诉你包库里装的是哪个版本，再看 <code>loaded_version</code>，确认这次 R 会话实际用了哪个版本。已经装好但尚未载入的包会显示 <code>not loaded</code>，在 <code>sessionInfo()</code> 里也看不到，因为这份报告只列出已加载或已附加的包。如果两个版本号不同，先保存工作，重启 R 后再查一次。</p>
+<p>具体需要哪些包取决于分析任务。用随附的 Hallmark RDS 文件分析 bulk 计数时，需要 PathwaySpectra 和做 TMM 用的 <code>edgeR</code>。单细胞或空间输入需要 PathwaySpectra 和 Seurat。安装 PathwaySpectra 时会一并安装预设基因集所用的 msigdbr。直接读 XLSX 需要 <code>openxlsx</code>。<code>fgsea</code>、<code>SuperCell</code> 和 <code>mcRigor</code> 仅在使用对应功能时需要。</p>
+</details>
+<details>
+<summary>网页助手的任务模板</summary>
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="web-route-report-the-environment-then-send-the-task"></a> <a id="网页版-ai先报告环境再发任务"></a></p>
+<h2 id="网页路线先报告环境再发送任务">网页路线：先报告环境，再发送任务</h2>
+<p>要用完整的网页模板，请运行上面的环境检查，把输出填入模板。</p>
+<ol type="1">
+<li>复制<strong>完整输出</strong>，把软件包版本表和 <code>sessionInfo()</code> 一并带上。</li>
+<li>从下面挑一个对应的任务提示词，把刚才复制的输出贴进<strong>环境报告</strong>栏，再填好输入输出路径并说明你的文件情况。</li>
+<li>新开一个网页对话，把<strong>填好的完整提示词一次性发出去</strong>，保证环境报告和任务在同一条消息里。网页端只能帮你写代码，给它本地路径并不能让它打开你电脑上的文件。</li>
+</ol>
+<p>打开下载的提示词文件，把 <code>__INPUT_DIR__</code> 和 <code>__OUTPUT_DIR__</code> 分别换成你输入文件夹和一个新建输出文件夹的实际路径。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>任务</th>
+<th>提示词模板</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>公开 bulk 矩阵练习</td>
+<td><a href="../../prompts/walkthrough_web_zh.txt">Bulk 提示词</a></td>
+</tr>
+<tr>
+<td>自己的 bulk 表格：仅输出每个样本的结果</td>
+<td><a href="../../prompts/scoring_only_zh_prompt.txt">仅表达矩阵提示词</a>，配合完整的<a href="../../AI-context_CN.html">API 上下文</a></td>
+</tr>
+<tr>
+<td>质控后的单细胞矩阵</td>
+<td><a href="../../prompts/sc_web_zh.txt">单细胞提示词</a></td>
+</tr>
+<tr>
+<td>空间矩阵与原始图像</td>
+<td><a href="../../prompts/spatial_web_zh.txt">空间提示词</a></td>
+</tr>
+<tr>
+<td>比较自己表格的三种导出方式</td>
+<td><a href="../../prompts/format_read_web_zh.txt">格式提示词</a></td>
+</tr>
+</tbody>
+</table>
+<p>先建好输入和输出文件夹，路径复制方法可看<a href="02-files-and-folders.html">文件准备</a>。把模板里的示例标签和维度换成自己文件的真实信息，如果不确定单位或样本字段，回头核查原始表格。改动软件包版本之前，先按环境报告解决缺失的依赖或函数问题。</p>
+<p>用仅表达矩阵路线处理自己的 bulk 数据时，务必把实际表格上传给网页 AI，只给本地路径行不通。本地 AI则只要给一个它能访问的路径就行。这条路线不需要分组标签。</p>
+<p>在本机运行返回的 R 代码。出错时保留报错原文。 <a href="18-plotting.html">绘图</a> · <a href="07-single-cell-10x.html">单细胞矩阵教程</a> · <a href="08-spatial-10x.html">空间矩阵教程</a></p>
+</details>
+<details>
+<summary>本地助手的任务模板</summary>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="local-agent-one-prompt-checks-then-executes"></a> <a id="本地-agent一个提示词先检查再运行"></a></p>
+<h2 id="本地智能体一条提示词先检查再执行">本地 AI：一条提示词先检查，再执行</h2>
+<p>用<a href="../../prompts/walkthrough_agent_zh.txt">本地 AI 提示词模板</a>填写输入和输出路径。AI 需在本机运行 R 并交付结果文件。</p>
+<p>手动运行见<a href="15-paired-treatment-workflow.html">配对数据练习</a>。</p>
+</details>
+<details>
+<summary>配对示例下载和输入格式</summary>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="prepare-input-files"></a> <a id="准备输入"></a></p>
+<h2 id="准备输入文件">准备输入文件</h2>
+<p>请把 GSE196793 的 <a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a>、<a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a> 和 <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a> 放在同一输入文件夹。28 名参与者在 Pre 和 Day3 各提供一份 PBMC 样本。<a href="15-paired-treatment-workflow.html">配对练习</a>使用同一组文件。自己的表格见<a href="19-excel-to-input.html">文件格式指南</a>。</p>
+<p>准备自己的数据时，可先看<a href="03-input-formats.html">输入准备</a>和<a href="19-excel-to-input.html">Excel 转换</a>。</p>
+</details>
+<details>
+<summary>六个网页助手的提示词示例</summary>
+<p><a id="tested-web-prompts"></a></p>
+<h2 id="六个网页助手用过哪些提示词">六个网页助手的示例提示词</h2>
+<p>下表提供六个网页 AI 助手的示例提示词。Bulk 示例使用随附的 Symbol 数据。空白表示没有提供对应提示词。</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>网页助手</th>
+<th>Bulk</th>
+<th>PBMC3k 单细胞</th>
+<th>组织空间</th>
+<th>表格格式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ChatGPT</td>
+<td><a href="../../prompts/tested/gpt_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/gpt_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Claude</td>
+<td><a href="../../prompts/tested/claude_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/claude_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Gemini</td>
+<td><a href="../../prompts/tested/gemini_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/gemini_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td><a href="../../prompts/tested/gemini_spatial_zh.txt">组织空间</a></td>
+<td></td>
+</tr>
+<tr>
+<td>DeepSeek</td>
+<td><a href="../../prompts/tested/deepseek_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/deepseek_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>GLM</td>
+<td><a href="../../prompts/tested/glm_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/glm_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td><a href="../../prompts/tested/glm_spatial_zh.txt">组织空间</a></td>
+<td><a href="../../prompts/tested/glm_format_zh.txt">表格格式</a></td>
+</tr>
+<tr>
+<td>豆包</td>
+<td><a href="../../prompts/tested/doubao_bulk_zh.txt">Bulk 示例</a></td>
+<td><a href="../../prompts/tested/doubao_sc_zh.txt">PBMC3k 单细胞</a></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</details>
+<!-- tutorial-navigation:start -->
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/04-ai-assisted.html">English</a></p>
+<ul>
+<li><a href="#tutorial-section-01">网页路线：先报告环境，再发送任务</a></li>
+<li><a href="#tested-web-prompts">六个网页助手的示例提示词</a></li>
+<li><a href="#tutorial-section-02">本地 AI：一条提示词先检查，再执行</a></li>
+<li><a href="#tutorial-section-03">准备输入文件</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+</main></body></html>

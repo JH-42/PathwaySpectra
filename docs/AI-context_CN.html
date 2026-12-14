@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra：交给从未接触 PathwaySpectra 的 AI 的完整说明</title><link rel="stylesheet" href="tutorial.css"></head><body><nav><a href="articles/home-zh.html">教程首页</a><a href="docs/zh/index.html">章节目录</a></nav><main><h1 id="pathwayspectra交给从未接触-pathwayspectra-的-ai-的完整说明">PathwaySpectra：交给从未接触 PathwaySpectra 的 AI 的完整说明</h1>
+<p>解释结果时，Activity 是固定字典与尺度下的联合拟合系数。Share 是一条 Known 通路的 Activity 占同一单位全部 Known Activity 的百分比。比较时保持字典、保留基因、预处理和尺度一致。两组比较的超额收益 α = Cliff’s δ − E(ΔShare)，使用调整后 Activity 及同一 ΔShare 处的市场期望。连续锚的 α = 声明的响应相关系数 − E，E 在声明的 Share–锚相关系数处求值。α 不代表活化或因果治疗作用。联合拟合不是本包独有的能力。</p>
+<p><a href="AI-context.html">English</a> | <a href="AI-context_CN.html">中文</a></p>
+<p>请把这份接口指南附在发给 AI 的请求中，用于编写 PathwaySpectra 的 bulk 分析代码。新手可先读<a href="docs/zh/12-understand-ps.html">入门说明</a>和<a href="docs/zh/11-from-sequencing-to-ps.html">数据准备</a>。</p>
+<p>这份技术参考可配合<a href="articles/home-zh.html#usage">首页的 Riaz 示例</a>和<a href="docs/zh/15-paired-treatment-workflow.html">第 15 章的配对练习</a>使用。</p>
+<h2 id="分析目标与假设">分析目标与假设</h2>
+<p>首次使用见<a href="docs/zh/04-ai-assisted.html">AI 辅助教程</a>。<code>ps_quick_bulk()</code> 先选分组列和拟合样本，默认全部勾选。保存整批结果后，可逐张预览、批量出图或结束。所选两组和完整配对只限制本次比较。</p>
+<p>用同一入口打开 <code>ps_result.rds</code>，或在代码中设置 <code>fit_rds</code>，即可<a href="articles/quick-bulk-zh.html#reuse-fit">重新分组或换图</a>。改分组时用 <code>aligned_metadata.csv</code> 的副本。要加入未参与拟合的样本，请选「新分析」。</p>
+<p>自己的非配对两组 bulk RNA-seq 数据可用<a href="prompts/real_data_form_zh.txt">真实数据表单</a>。首页脚本 <a href="scripts/quick_start.R"><code>quick_start.R</code></a> 比较 Riaz 队列中应答者和未应答者的治疗前样本。它与<a href="docs/zh/13-real-data-workflow.html#riaz-paper">第 13 章</a>的 <a href="scripts/run_riaz_paper.R"><code>run_riaz_paper.R</code></a> 使用<a href="PUBLIC_DATA_INPUTS.html#riaz-paper">同一组输入文件</a>。</p>
+<p>用户提供的单位、物种、gene ID 和字典必须明确；做组间比较时，还必须有完整组名、样本表和研究设计。信息缺失时具体询问，尤其是表达转换和 FPKM 来源，不能看数值猜测。科研解析、转换和拟合全部用 R。按 <a href="docs/zh/01-installation.html">安装教程</a> 正常安装，以后使用 <code>library(PathwaySpectra)</code>。README 入门示例使用拟合函数的默认种子 <strong>12345</strong>。复现已保存的工作流时，沿用其种子。</p>
+<h2 id="打分与组间比较是两种任务">打分与组间比较是两种任务</h2>
+<p>只有表达表时，可以用公开 <code>ps_fit_bulk()</code> 对整张基因×样本矩阵拟合，输出每个样本的结果，不必编造分组；此接口不接收 metadata。使用 <a href="prompts/scoring_only_zh_prompt.txt">每样本结果提示词</a>，准备已确认的输入尺度和匹配字典。两组分析需要下方的样本表和研究设计。可用真实数据表单准备一次 <code>ps_quick_bulk()</code> 调用。</p>
+<p>Gene Symbol、Ensembl gene ID 和 Entrez/NCBI 编号均可作为行名，但字典必须完全匹配编号类型/物种。普通预设默认读取 Symbol；Ensembl 输入可用匹配的 Ensembl GMT/list，也可给 <code>ps_fit_bulk()</code> 选择预设并设 <code>gene_id_type = "ensembl"</code>。预设默认 <code>gene_id_type = "symbol"</code>，编号按原字符串匹配。保留编号版本后缀和大小写；遇到 ENST 等转录本行，先取得正确的基因层级数据。详细选择见 <a href="docs/zh/03-input-formats.html">输入格式</a>。</p>
+<h2 id="文件与表格随附两组比较-runner">两组比较的文件与表格</h2>
+<p><strong>示例文件路径。使用时换成自己的文件路径。</strong></p>
+<pre class="text"><code>PROJECT/input/expression.csv
+PROJECT/input/metadata.csv
+PROJECT/input/pathways.gmt
+PROJECT/output/run_TIMESTAMP/</code></pre>
+<p><code>expression.csv</code> 第一列的<strong>内容</strong>是唯一基因标识符，首列表头可为任意名称；<code>gene_id</code> 只是示例标题，不表示某种编号体系，也不用于按列名读取。按位置读取首列并保留为文本，再作为矩阵行名；其余表头是唯一且精确的样本 ID。编号须由真实文件/注释说明确认为 Symbol、Ensembl 或 Entrez，并与字典匹配；改变标题不会转换编号。表达值全部为数值、有限且非负。为 <code>ps_quick_bulk()</code> 指定样本编号列，例如 <code>sample_column = "sample_id"</code>。每行对应一个样本。真实分组列和组名按表单的 <code>GROUP_COLUMN</code>、<code>REFERENCE</code> 和 <code>COMPARISON</code> 配置，不能为了套例子改名。两份表的样本 ID 集合必须完全一致，再将 metadata 按表达表的列顺序排列。采用 <code>check.names = FALSE</code>、文本 ID 和 UTF-8 BOM 兼容读取。不能擅自修改样本名、取样本交集、聚合重复基因或将缺失表达补零。</p>
+<p>拟合前构建数值矩阵；请将 data.frame 转为数值矩阵。拒绝重复的表达样本列表头、重复的metadata字段名，以及空/带首尾空格的 ID 和总量为零的样本列。保留原始文件，单位来自定量处理记录，不能根据数值猜测。</p>
+<p>拟合前把基因 ID 设为表达矩阵行名并移除第一列；作图前把样本 ID 设为 metadata 行名。始终保留文本 ID。通路字典的基因 ID 与物种必须匹配。GMT 使用 Tab 分隔的集合名、描述、基因 ID，集合名必须唯一。</p>
+<h2 id="表达单位规则">表达单位规则</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>输入</th>
+<th>PathwaySpectra 前的处理</th>
+<th>拟合 log</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始整数 counts</td>
+<td><code>DGEList</code>、明确策略的 <code>filterByExpr</code>、<code>calcNormFactors(method="TMM")</code>、<code>cpm(log=FALSE, normalized.lib.sizes=TRUE)</code></td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>已核实的线性 CPM/TPM</td>
+<td>无</td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>已核实覆盖完整且可比基因集合的线性 FPKM</td>
+<td>筛选基因前，<code>sweep(fpkm,2,colSums(fpkm),"/")*1e6</code> 转 TPM</td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>已核实的 <code>log2(CPM+1)</code> 或 <code>log2(TPM+1)</code></td>
+<td>无</td>
+<td><code>FALSE</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ps_fit_bulk()</code> 不转换原始计数。在 <code>ps_quick_bulk()</code> 中选择原始计数时，程序会过滤基因，进行 TMM 标准化，再换算为线性 CPM。TMM 因子本身不是矩阵。Bulk 拟合使用经核实的 CPM 或 TPM。基因子集/差异基因 FPKM 不能用子集列和假装重建原始 TPM。不要对 TPM/FPKM 再做 TMM，不要重复 log、输入 z-score、负 logCPM、任意变换或猜测的单位。</p>
+<h2 id="公开接口与返回结果">公开接口与返回结果</h2>
+<p><strong>运行这些示例前，请先准备所需的数据和对象。</strong></p>
+<pre class="r"><code>ps_fit_bulk(expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE,
+  duplicate_genes = c(&quot;error&quot;, &quot;sum&quot;, &quot;max_mean&quot;),
+  gene_id_type = c(&quot;symbol&quot;, &quot;ensembl&quot;), ...)
+ps_pathways(psobj, type = c(&quot;all&quot;, &quot;known&quot;, &quot;unknown&quot;, &quot;background&quot;, &quot;unallocated&quot;))
+ps_overview_plot(psobj, metadata = NULL, group.by = NULL,
+  type = c(&quot;composition&quot;, &quot;unknown&quot;, &quot;phenotype&quot;), phenotype_type = NULL,
+  measure = c(&quot;activity&quot;, &quot;known_share&quot;), palette = NULL,
+  output = c(&quot;plot&quot;, &quot;table&quot;, &quot;both&quot;), ...)
+ps_pathway_plot(psobj, metadata, pathways = NULL,
+  type = c(&quot;lollipop&quot;, &quot;delta&quot;), paired_by = NULL, palette = NULL, ...,
+  group.by = NULL, group.1 = NULL, group.2 = NULL,
+  measure = &quot;activity&quot;)</code></pre>
+<p><code>ps_fit_bulk</code> <strong>没有 metadata 参数</strong>。<code>gene_sets</code> 接受 <code>hallmark/kegg/reactome</code> 之一（需要 <code>msigdbr</code>，可能下载）、本地 GMT 路径或命名 list。<code>species</code> 是 <code>"human"</code> 或 <code>"mouse"</code>。记录拟合种子（默认 <code>12345</code>）。复现已保存的工作流时，通过 <code>...</code> 传入该工作流记录的种子。发现 Unknown 模块的 HALS NMF 固定使用单线程。<code>num_cores</code> 设置 NNLS 和投影的线程数。不能猜测额外参数或 fit-control list。</p>
+<p>拟合返回 <code>psobj</code>。Activity 表是分析单位 × 拟合组分，Share 表是分析单位 × Known 通路。分别用 <code>psobj$analysis_activity</code> 和 <code>ps_known_coefficient_share(psobj)</code> 导出，CSV 中加上明确的 <code>sample_id</code>。逐细胞展示可指定 <code>unit = &quot;display&quot;</code>。Share 以百分数储存，两组差值用百分点。不要把 Activity 或 Share 解读为测得的资源使用。RDS 与 CSV 核对到序列化精度即可。</p>
+<p><strong>运行这些示例前，请先准备所需的数据和对象。</strong></p>
+<pre class="r"><code>library(PathwaySpectra)
+known_ids &lt;- PathwaySpectra::ps_pathways(psobj, &quot;known&quot;)
+overview &lt;- PathwaySpectra::ps_overview_plot(psobj, metadata = meta,
+  group.by = &quot;condition&quot;, type = &quot;composition&quot;, top_n = 10, output = &quot;both&quot;)
+contrast &lt;- PathwaySpectra::ps_pathway_plot(psobj, metadata = meta,
+  group.by = &quot;condition&quot;, group.2 = &quot;Control&quot;, group.1 = &quot;Treated&quot;,
+  pathways = known_ids, type = &quot;lollipop&quot;, measure = &quot;activity&quot;)</code></pre>
+<p><code>overview$plot</code> 是图，<code>overview$table</code> 是图源数值。保存组成图或 Unknown 图时，沿用默认的右侧图例，用 <code>attr(overview$plot, "ps_recommended_width_in")</code> 和 <code>attr(overview$plot, "ps_recommended_height_in")</code> 读取推荐宽度和高度，单位为英寸。<code>contrast</code> 是 ggplot，完整源表用 <code>attr(contrast, "ps_data")</code> 读取。</p>
+<p>组成图把显示的 Known 与合并 Unknown 重新归一化到 100%，排除 Background 与 Unallocated。两种 <code>ps_pathway_plot()</code> 默认比较分析单位的 Activity；配对时每个比较组观测减去同一患者的参照值。</p>
+<p><code>ps_pathway_plot()</code> 默认画<strong>中位数差</strong>（<code>diff_stat="median"</code>）。图源的 <code>delta</code> 另记录<strong>平均值差</strong>，<code>median_delta</code>/<code>plot_delta</code> 对应默认所画量。<code>ps_quick_bulk()</code> 批量出图时可以多选图，其中基础 Activity 棒棒糖图显示均值差，不做检验。两组逐样本图默认不检验。Quick bulk 可用 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 显示 BH q 值，<code>ps_pathway_plot(type = "delta")</code> 则用 <code>test = "wilcoxon", use_fdr = TRUE</code>。每张图的问题、分母和图源见 <a href="docs/zh/21-visualization-gallery.html">完整图形指南</a>。<a href="docs/zh/07-single-cell-10x.html">单细胞</a> 和 <a href="docs/zh/08-spatial-10x.html">空间</a>各有对应的输入要求。</p>
+<p>进阶调用 <code>ps_market_plot(psobj, metadata, group.by = group, group.2 = reference, group.1 = comparison, alpha=TRUE, output="both")</code> 使用 Known Activity / 总 Known Activity 的 Share，并返回超额收益 α 点估计。Alpha 不是因果效应或显著性检验。必须区分不同分母。</p>
+<h2 id="核验与保存">核验与保存</h2>
+<p>分析前用 <code>packageVersion("PathwaySpectra")</code> 确认版本，并核对标识符、表达值、分组标签和每组样本数。两组通路棒棒糖图默认展示 Wilcoxon P 值，源表也提供 BH 校正结果。</p>
+<p>保存 <code>ps_result.rds</code>、Activity、<code>known_share_percent.csv</code>、处理后的表达、基因过滤记录（如有）、输入/字典 hash、声明单位、变换、参数、版本和 <code>sessionInfo()</code>。有 metadata 时保存对齐表，做 counts 处理时保存 TMM 因子，作图时保存 PDF 与完整来源表。用 <code>ggplot2::ggsave(file, plot, device = grDevices::cairo_pdf)</code> 保存 PDF。新建输出目录，保留输入和其他结果。遇到失败或不可估计的结果时，报告该状态并保持拟合设置。</p>
+<p>只有 R 实际执行、检查退出状态并查看输出后，才能说“分析已经运行”。浏览器聊天不会因为看到路径就获得本地访问；本地 AI 需要项目目录访问与 R 安装。教程示例演示分析方法，结果随输入数据而变化。</p>
+<h2 id="作图与小样本规则">作图与小样本规则</h2>
+<ul>
+<li>通路图 <code>test</code>默认”wilcoxon”，支持”none”。基因先用 <code>ps_find_markers()</code>计算（method默认”limma”，另有”edger”/“wilcoxon”/“welch_t”/“none”），再用 <code>ps_gene_plot(markers, pathway=...)</code>绘图；绘图绝不重做DE。</li>
+<li>基因图默认BH q（<code>use_fdr=TRUE</code>），因为差异分析默认检验全部 PathwaySpectra 保留表达基因。通路和表型图默认未校正P（<code>FALSE</code>），用于先看效应量的探索性阅读；未校正P不控制多重比较，需要BH q时显式选 <code>TRUE</code>。</li>
+<li>通路圆点=<code>abs(plot_delta)</code>：median默认，mean须显式设置。通路差值用拟合 Activity 的单位。用 <code>ps_known_coefficient_share()</code> 提取 Known 通路的 Share。基因圆点=标准化效应绝对值；小样本显示Hedges’ g（配对g_z），保留d。CI由非中心t反演，目标为总体标准化效应δ，g/d共享该区间，不再乘J；要求相应正态/同方差假设，不是多重校正CI。</li>
+<li>limma在全部 PathwaySpectra 保留表达基因上用trend+robust建模，不是voom。edgeR需完整原始counts背景，不能从 CPM 恢复；模型用TMM+过滤+稳健QL。结果表及默认BH家族是 PathwaySpectra 保留且可检验的基因。<code>adjustment_scope="selected"</code>须明确标为选择家族。</li>
+<li><code>duplicate_genes="error"</code>默认不合并；显式 <code>sum</code>仅用于线性输入（<code>log=TRUE</code>），<code>max_mean</code>保留跨样本均值最高行。空名/NA不能聚合，记录来源。counts优先在归一化前按确认的Symbol求和。</li>
+</ul>
+<p>自己的counts数据从<a href="docs/zh/26-my-data-workflow.html">26完整流程</a>开始。</p>
+<p>小样本任一组n&lt;6整图用g，配对用有效对数。结果可saveRDS/readRDS复用；<code>markers$table</code>导出完整DE表，q非NA且&lt;0.05导出差异列表。<code>psobj$gene_markers &lt;- markers</code>后，α敏感性结果附加DE列，不重算DE；DE P不是α敏感性的P。细胞/SuperCell/spot基因推断仅允许method=“none”；正式组间DE用donor/sample pseudobulk。</p>
+<p>两组比较用 <code>group.by</code> 指定分组列，<code>group.1</code> 指比较组，<code>group.2</code> 指参照组。方向为 1−2，组名以样本表为准。绘制 <code>ps_pathway_plot(type = "delta")</code> 时，可将 <code>group.1</code> 设为 <code>all_others</code> 或指定比较水平。<code>ps_share_stack_plot(display = "dumbbell")</code> 需要恰好两组。按组计算 condition cost 时传入 <code>metadata</code>，需要时附 <code>sample_col</code>。只有自行提供对比权重时才使用 <code>contrast_weights</code>。参见<a href="docs/zh/28-explicit-groups-and-cost.html">分组与权重示例</a>。</p>
+<p>Share 的定义和 α 支持条件见 <a href="docs/zh/24-alpha.html#technical-details">α 专章</a>。</p>
+<p>报告结果时，可用 <code>ps_market_plot(output="table", alpha=TRUE)</code> 报告超额收益 α；<code>ps_condition_cost()</code> 显式指定比较组与参照组，报告 condition cost κ；<code>ps_known_coefficient_share()</code> 展示 Known 通路的 Share。<code>ps_alpha_exclude_target()</code> 可用于检查单条通路对市场拟合的影响。</p>
+</main></body></html>

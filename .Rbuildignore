@@ -1,0 +1,7 @@
+^docs$
+^\.git$
+^\.github$
+^LICENSE$
+^AGENTS\.md$
+^inst/extdata$
+^\.gitattributes$

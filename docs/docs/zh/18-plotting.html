@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>解读结果</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/18-plotting.html">English</a></nav><main><p><a id="tutorial-page-toc"></a> <a id="plot-reading-guide"></a> <a id="tutorial-section-01"></a> <a id="continue-example"></a> <a id="tutorial-section-02"></a> <a id="read-the-results"></a> <a id="读懂结果"></a></p>
+<h1 id="解读结果">解读结果</h1>
+<p>本章沿用<a href="15-paired-treatment-workflow.html">第 15 章配对练习</a>中生成的 <code>psobj</code> 和 <code>metadata</code>。GSE196793 的拟合包括 28 名参与者的 56 份 PBMC 样本。第一张图按参与者 ID 匹配基线和随访样本。</p>
+<p>入门时先看 Activity 和 Share。Share 可用 <code>ps_known_coefficient_share()</code> 读取，各图的分母见<a href="25-choosing-plots-and-share.html#share-guide">第 25 章</a>。</p>
+<p><a id="tutorial-section-03"></a> <a id="which-pathways-change-between-visits"></a></p>
+<h2 id="从基线到随访同一参与者的-ifn-γ-响应通路如何变化">接种后第 3 天与接种前的 IFN-γ 响应活性</h2>
+
+<p><a id="两组之间通路如何变化"></a> <a id="first-rstudio-plot"></a></p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)
+print(p)</code></pre>
+<p><img src="../../assets/native_gallery/paired_delta_intro.png" alt="28 名参与者的 IFN-γ 响应通路活性配对差值，接种后第 3 天减去接种前" width="647"></p><p>每个点是一名参与者的 IFN-γ 响应通路 Activity 差值（Day3 − Pre）。28 个差值中有 19 个为正，中位数为 +0.0511。</p>
+<p>逐样本图默认不检验。要在上图显示配对 Wilcoxon 检验的 BH q 值，可在 <code>type = "delta"</code> 后加 <code>, test = "wilcoxon", use_fdr = TRUE</code>。配对检验至少需要 3 个完整配对。</p>
+<p><a id="tutorial-section-04"></a> <a id="how-do-member-genes-change"></a></p>
+<h2 id="成员基因如何变化">IRF1、CXCL10 和 STAT1 表达量</h2>
+
+<p>先计算配对差异。</p>
+<pre class="r"><code>markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, method = &quot;wilcoxon&quot;, wilcoxon_exact = FALSE,
+  pathway = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;)</code></pre>
+<p>绘制成员基因图。</p>
+<pre class="r"><code>ps_gene_plot(markers, pathway = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  genes = c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;), type = &quot;boxplot&quot;,
+  use_fdr = TRUE, label = &quot;fdr&quot;)</code></pre>
+<p><img src="../../assets/symbol_paired/paired_gene_box.png" alt="同一参与者接种前与接种后第 3 天的 IRF1、CXCL10 和 STAT1 表达量" width="854"></p><p>对每名参与者，比较基线和随访时的成员基因表达量。图中标注对全部 14,785 个受检基因进行 Benjamini-Hochberg 校正后的 P 值。</p>
+<p><a id="condition-cost-after-equalizing-group-mean-activity"></a> <a id="condition-cost拉平组间平均-activity-后损失多少拟合"></a></p>
+<h2 id="令两组均值-activity-相等后的-condition-cost">IFN-γ 通路的活性差异与基因贡献</h2>
+<p>把 Day3 和 Pre 各 28 份样本作为两组比较，不按参与者配对。</p>
+<details>
+<summary>
+查看计算代码
+</summary>
+<pre class="r"><code>cost &lt;- ps_condition_cost(psobj, target = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  metadata = metadata, sample_col = &quot;sample_id&quot;, group.by = &quot;visit&quot;,
+  group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;)
+cost$delta_point  # condition cost κ
+head(ps_condition_gene(cost)$signed_rank)</code></pre>
+</details>
+<p>让两组的 IFN-γ 响应通路平均活性相等，拟合误差增加了 1.1315。这就是条件代价（condition cost）。运行最后一行可查看各基因的贡献。</p>
+<p>怎么读基因贡献图？看<a href="29-condition-cost.html#example-tnf">第 29 章的 HEK293 示例</a>。</p>
+<p><a id="α-departure-from-the-reference-relationship"></a> <a id="α相对参照关系的偏离"></a></p>
+<h2 id="如何读-α-图">接种前后补体通路的变化</h2>
+<p>比较接种后第 3 天（Day3）与接种前（Pre）两组样本。</p>
+<pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = TRUE, top_per_quadrant = 0, label_unknown_top_n = 0,
+  label_pathways = &quot;HALLMARK_COMPLEMENT&quot;)</code></pre>
+<p><img src="../../assets/symbol_paired/complement_alpha.png" alt="接种后第 3 天与接种前相比，各通路的份额变化与 α，图中标出补体通路" width="699"></p><p>横轴是平均份额之差（ΔShare）。纵轴是 α，即观测关联减去相应 ΔShare 下的预期关联。</p>
+
+<p><a href="../../assets/symbol_paired/complement_alpha.csv">各通路数值</a> · <a href="../../scripts/plot_complement_example.R">作图脚本</a></p>
+<p>补体通路的 ΔShare 为 −0.00063 个百分点，α 为 −0.0222。由于 ΔShare 的绝对值小于 0.01 个百分点，这条通路落在<a href="24-alpha.html#four-quadrants">边界带</a>内。</p>
+<a id="save-plot"></a> <p>用 Cairo 把图对象（如 <code>p</code>）保存为 PDF，以正确显示 α、Δ 和 ≥ 等符号。</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;IFNG_paired_Day3_vs_Pre.pdf&quot;, p, device = grDevices::cairo_pdf)</code></pre>
+<p><a id="display-helper"></a></p>
+<a id="single-cell-spatial-result"></a>
+<p><a href="21-visualization-gallery.html#composition">组成图、通路图与基因图</a> · <a href="21-visualization-gallery.html#spatial_activity">空间图</a> <a id="tutorial-section-05"></a> <a href="25-choosing-plots-and-share.html">结果里的数是什么？</a> · <a href="29-condition-cost.html">Condition cost</a> · <a href="24-alpha.html">α</a> · <a href="21-visualization-gallery.html">图库与完整代码</a> · <a href="14-technical-reference.html">函数参考</a></p>
+<p><a id="own-bulk-result"></a></p>
+<p><a id="continue-with-a-saved-bulk-result"></a></p>
+<h2 id="继续使用已保存的-bulk-结果">继续使用已保存的 bulk 结果</h2>
+<p><a href="../../articles/replot-zh.html">用同一份拟合结果换组、换通路或改配色，每次画一张图</a>。</p>
+<p>把保存结果的文件夹设为工作目录。<a href="../../articles/quick-bulk-zh.html">弹窗流程</a>、<a href="15-paired-treatment-workflow.html">第 15 章配对练习</a>和<a href="27-quickstart.html#bulk-csv">第 27 章 bulk 示例</a>都会保存下面两个文件。从<a href="17-run-ps.html">第 17 章</a>来时，把 <code>aligned_metadata.csv</code> 换成自己的样本表文件名。样本表要包含准备比较的分组。如果样本 ID 列名不同，请替换下方两处 <code>sample_id</code>。运行条件代价示例时，也要把 <code>sample_col</code> 设为实际列名。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 读回拟合结果和样本表
+psobj &lt;- readRDS(&quot;ps_result.rds&quot;)
+metadata &lt;- read.csv(&quot;aligned_metadata.csv&quot;, colClasses = &quot;character&quot;,
+                     check.names = FALSE)
+
+# 按拟合结果的样本顺序排列表格
+metadata &lt;- metadata[match(rownames(psobj$analysis_activity), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id</code></pre>
+<p>用自己的数据时，请替换上面代码中的分组列、组名和通路名。同一参与者的两次采样需要配对时，用 <code>paired_by</code> 指定参与者编号列。Share 的分母和百分点的含义见<a href="25-choosing-plots-and-share.html">第 25 章</a>。</p>
+<p><a id="plot-to-experiment"></a></p>
+<h2 id="从图到实验验证">从图到实验验证</h2>
+<ol type="1">
+<li>先看通路效应图，再看每个样本或每对样本的点，确认均值差是否主要由单个样本带动。</li>
+<li>打开 <code>ps_gene_plot()</code> 的成员基因图，检查表达变化在各个独立重复之间是否一致。</li>
+<li>用 <code>ps_condition_gene()</code> 为 qPCR 或 WB 挑选候选基因时，先核对各重复的表达方向，再判断适合测 RNA 还是蛋白。见<a href="29-condition-cost.html#example-ly">第 29 章的 LY294002 示例</a>。</li>
+</ol>
+
+</main></body></html>

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>在你的数据上运行 PathwaySpectra 并获取 psobj</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/17-run-ps.html">English</a></nav><main><p><a id="run-pathwayspectra-on-your-data-and-get-psobj"></a> <a id="把数据交给-pathwayspectra得到-psobj"></a></p>
+<h1 id="在你的数据上运行-pathwayspectra-并获取-psobj">在你的数据上运行 PathwaySpectra 并获取 psobj</h1>
+<p>按数据类型选择拟合函数。文件就绪后也可直接进入<a href="27-quickstart.html">使用已有表达表或 Seurat 对象</a>。</p>
+<p>做过<a href="15-paired-treatment-workflow.html">配对数据练习</a>后，可以沿用当时的 R 环境。如果已经拟合了自己的数据，可直接查看<a href="18-plotting.html">绘图指南</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="27-quickstart.html">使用已有表达表或 Seurat 对象</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/17-run-ps.html">English</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#gene-overlap-check">拟合之前：标识符是否匹配？</a></li>
+<li><a href="#tutorial-section-01">我有一个 bulk 表达矩阵</a></li>
+<li><a href="#bulk-parameters">ps_fit_bulk 中可以设置哪些参数？</a></li>
+<li><a href="#tutorial-section-02">从单细胞或空间矩阵开始</a></li>
+<li><a href="#tutorial-section-03">进阶快捷方式：我已有 Seurat 对象</a></li>
+<li><a href="#tutorial-section-04">运行完成后做什么？</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>下文用 <code>psobj</code> 表示拟合结果。 <a href="15-paired-treatment-workflow.html">配对数据练习</a></p>
+<p><a id="gene-overlap-check"></a></p>
+<p><a id="before-fitting-do-the-identifiers-match"></a> <a id="拟合前基因名对得上吗"></a></p>
+<h2 id="拟合之前标识符是否匹配">拟合之前：标识符是否匹配？</h2>
+<p>先确认矩阵是按基因×样本排布的，再检查物种和 ID 类型。如果 <code>gene_sets</code> 已经是加载到 R 中的命名列表，请运行：</p>
+<pre class="r"><code>dim(exp)
+head(rownames(exp))
+sum(rownames(exp) %in% unique(unlist(gene_sets)))</code></pre>
+<p>这里的 <code>gene_sets</code> 必须是列表，不能是包含 GMT 路径的字符串。基因重叠度没有通用的截断值，但如果重叠接近零，请排查是 Symbol 还是 Ensembl、物种、字母大小写、版本后缀，以及矩阵方向是否正确。切勿直接把名称全部转为大写或强行剥离后缀，详见<a href="26-my-data-workflow.html#errors">检查与报错</a>。</p>
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="i-have-a-bulk-expression-matrix"></a> <a id="我有-bulk-表达矩阵"></a></p>
+<h2 id="我有一个-bulk-表达矩阵">我有一个 bulk 表达矩阵</h2>
+<p>先按<a href="27-quickstart.html#bulk-csv">使用已有表达表或 Seurat 对象</a>从 CSV 读入 <code>exp</code>。这里使用的矩阵行为人类基因 Symbol，列为样本，数值为线性 CPM 或 TPM。如果手头是原始计数，需先完成归一化。数据格式说明见<a href="03-input-formats.html">输入指南</a>，原始 counts 的过滤与 TMM 见<a href="03-input-formats.html#conversion-code">原始 counts 的转换步骤</a>。本例通过 msigdbr 调用人类 Symbol Hallmark 预设。若数据采用 Entrez ID，请提供匹配的 <code>gene_sets</code> 列表。若采用 Ensembl ID，可提供匹配的列表，或配合 <code>gene_id_type = "ensembl"</code> 使用预设。</p>
+<p>预设 <code>gene_sets = "hallmark"</code> 通过 msigdbr 读取，可能需要联网。如需离线使用，请提前下载 <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a>，将本地路径传给 <code>gene_sets</code>。该文件保留 msigdbr 7.5.1 人类 Symbol 预设中的通路顺序和通路内基因顺序。复现第 15 章时请用该章提供的 RDS 文件。</p>
+<p><a href="05-gene-sets.html">选择基因集与下载 GMT</a></p>
+<p>复现已有拟合时，请沿用原来的基因集顺序和种子。保存的拟合对象在 <code>psobj$gene_sets_source$value</code> 里记录了实际使用的列表。配对练习及其 AI 提示词使用 <code>pinned_hallmark_symbol.rds</code>。可选的 <code>hallmark_symbol.gmt</code> 保留 MSigDB 发布文件的顺序。</p>
+<pre class="r"><code>library(PathwaySpectra)</code></pre>
+<p><code>log = TRUE</code> 会把线性表达量转换为 log2(x+1)。如果 <code>exp</code> 中存放的已经是非负的 log2(CPM/TPM+1)，请改用 <code>log = FALSE</code>。</p>
+
+<pre class="r"><code>psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE)</code></pre>
+<pre class="r"><code># 或者用本地 GMT，与上一行二选一
+psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark_symbol_preset_7.5.1.gmt&quot;,
+  species = &quot;human&quot;, log = TRUE)</code></pre>
+
+
+<p><a id="bulk-parameters"></a></p>
+<p><a id="what-can-i-set-in-ps_fit_bulk"></a> <a id="ps_fit_bulk-有哪些参数"></a></p>
+<h2 id="ps_fit_bulk-中可以设置哪些参数">ps_fit_bulk 中可以设置哪些参数？</h2>
+<p>核对物种、基因 ID 和输入尺度后，其余参数可从默认值开始。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>含义及何时修改</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expression</code></td>
+<td>必填</td>
+<td>非负的基因×样本矩阵。线性 CPM/TPM 需配合 <code>log = TRUE</code> 使用，原始计数必须先归一化。</td>
+</tr>
+<tr>
+<td><code>gene_sets</code></td>
+<td><code>"hallmark"</code></td>
+<td>可选 <code>hallmark</code>、<code>kegg</code>（KEGG Legacy）、<code>reactome</code>、本地 GMT 文件或命名列表。预设内容取决于已安装的 msigdbr 资源。</td>
+</tr>
+<tr>
+<td><code>gene_id_type</code></td>
+<td><code>"symbol"</code></td>
+<td>用于为预设指定 <code>"symbol"</code> 或 <code>"ensembl"</code>。使用 GMT 或列表时该项为可选声明，ID 将按精确匹配处理。</td>
+</tr>
+<tr>
+<td><code>duplicate_genes</code></td>
+<td><code>"error"</code></td>
+<td>遇到重复基因 ID 时停止。在线性输入中可用 <code>"sum"</code> 合并重复行，也可用 <code>"max_mean"</code> 保留平均值最高的一行。</td>
+</tr>
+<tr>
+<td><code>species</code></td>
+<td><code>"human"</code></td>
+<td>人类 MSigDB ID 选 <code>"human"</code>，小鼠直系同源 ID 选 <code>"mouse"</code>。</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td><code>TRUE</code></td>
+<td>对线性 CPM/TPM 执行一次 <code>log2(x + 1)</code> 变换。如果矩阵已经做过完全相同的变换，请设为 <code>FALSE</code>。</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td><code>12345</code></td>
+<td>随机种子。比较不同设置时请保持同一数值，以确保结果可复现。</td>
+</tr>
+<tr>
+<td><code>num_cores</code></td>
+<td><code>1</code></td>
+<td>NNLS 和投影可用的线程数预算。用于学习 Unknown 模块的默认 HALS 步骤仅使用单线程。</td>
+</tr>
+<tr>
+<td><code>n_hvg</code></td>
+<td><code>2000</code></td>
+<td>用于发现 Unknown 模块的高变基因最大数量，Known 成员也会一并加入发现矩阵。</td>
+</tr>
+<tr>
+<td><code>k</code></td>
+<td><code>"bounded_dg"</code></td>
+<td>NMF 秩，默认在边界范围内自动选择。进阶用户可在数据允许的范围内指定不小于 2 的整数。</td>
+</tr>
+</tbody>
+</table>
+<p>如果打算拟合 Reactome 通路，请先查阅<a href="03-input-formats.html#tutorial-section-03">字典清理说明</a>。</p>
+<details>
+<summary>
+其他进阶参数与固定设置
+</summary>
+
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>含义及何时修改</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>detection_min_expression</code></td>
+<td><code>1</code></td>
+<td>基因在单份样本中被判定为检出所需达到的表达阈值，取值必须大于零。本例使用 log2(x + 1) 转换后的 CPM 或 TPM。默认阈值为 1，即线性尺度上达到 1 CPM 或 1 TPM 就计为检出。</td>
+</tr>
+<tr>
+<td><code>detection_min_fraction</code></td>
+<td><code>0.05</code></td>
+<td>单份样本里达到表达阈值的单元最少需占多少，取值为 (0, 1]。每份 bulk 样本只有一个分析单元，沿用默认即可。</td>
+</tr>
+<tr>
+<td><code>detection_min_samples</code></td>
+<td><code>2</code></td>
+<td>基因必须被检出的最少样本数，为正整数，上限为可用样本数。</td>
+</tr>
+<tr>
+<td><code>exclude_nmf_regex</code></td>
+<td><code>"(?i)^(MT-|RPL|RPS)"</code></td>
+<td>不区分大小写地从 NMF 发现池中排除匹配的 Symbol 前缀，包括小鼠 Symbol 中的 <code>mt-</code>、<code>Rpl</code> 和 <code>Rps</code>。自定义模式则按其自身的大小写设置处理。设为 <code>NULL</code> 或空字符串可禁用该过滤。需要注意，该过滤仅作用于发现池，无法从 Ensembl ID 识别这些类别。</td>
+</tr>
+<tr>
+<td><code>nmf_algo</code></td>
+<td><code>"HALS"</code></td>
+<td>NMF 算法，如需更改，请选用后端支持的算法名称。</td>
+</tr>
+<tr>
+<td><code>overlap_alpha</code></td>
+<td><code>0.5</code></td>
+<td>受 TF-IDF 启发、用于降低跨基因集共享基因权重的非负指数（默认 0.5），与图中的 alpha 评分无关。</td>
+</tr>
+<tr>
+<td><code>novelty_overlap_threshold</code></td>
+<td><code>0.15</code></td>
+<td>Unknown 候选模块与 Known 程序之间的重叠系数阈值。</td>
+</tr>
+<tr>
+<td><code>novelty_fdr</code></td>
+<td><code>0.10</code></td>
+<td>与 Known 程序进行超几何重叠检验的 BH-FDR 阈值，并非组间比较的阈值。</td>
+</tr>
+<tr>
+<td><code>tau</code></td>
+<td><code>0.08</code></td>
+<td>定义核心的累积 NMF 载荷比例。该参数在此接口中固定，保持默认即可。</td>
+</tr>
+<tr>
+<td><code>min_core_genes</code></td>
+<td><code>5</code></td>
+<td>核心中的最少基因数。该参数在此接口中固定，保持默认即可。</td>
+</tr>
+<tr>
+<td><code>dedup_jaccard</code></td>
+<td><code>0.95</code></td>
+<td>用于去除重复 Unknown 模块的 Jaccard 阈值。该参数在此接口中固定，保持默认即可。</td>
+</tr>
+</tbody>
+</table>
+<p>默认权重下，独有基因的系数权重为 1，共享于 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> 个程序的基因权重为 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>m</mi><mrow><mi>−</mi><mn>0.5</mn></mrow></msup><annotation encoding="application/x-tex">m^{-0.5}</annotation></semantics></math>。</p>
+<p>每个候选 Unknown 模块都会与各条 Known 程序逐一配对。如果同一对的重叠系数达到 <code>novelty_overlap_threshold</code>，且其 BH 校正重叠 P 值低于 <code>novelty_fdr</code>，该候选模块就会因匹配 Known 程序而被排除。没有这样的匹配时，模块继续进入去重和拟合检查。</p>
+<p>进阶设置见<a href="20-model-and-estimands.html">模型与估计目标</a>。</p>
+</details>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="start-from-single-cell-or-spatial-matrices"></a></p>
+<h2 id="从单细胞或空间矩阵开始">从单细胞或空间矩阵开始</h2>
+<p>如果手头是原始 10x 矩阵，请参考<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单细胞矩阵教程</a>或<a href="08-spatial-10x.html">空间矩阵教程</a>。这两篇教程演示了如何直接加载计数以及细胞或 spot 元数据，空间流程还会一并加载图像文件。</p>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="advanced-shortcut-i-already-have-a-seurat-object"></a> <a id="进阶捷径我已经有-seurat-对象"></a></p>
+<h2 id="进阶快捷方式我已有-seurat-对象">进阶快捷方式：我已有 Seurat 对象</h2>
+<p>读入含原始 RNA counts 和 <code>sample_id</code> 的 Seurat 对象，样本 ID 应对应生物学样本。本例使用人类基因 Symbol。默认聚合需要 SuperCell 和 mcRigor。按<a href="../../reader_stage/docs/zh/07-single-cell-10x.html#supercell-dependencies">单细胞依赖配置</a>安装。有多个计数图层时，先看<a href="#multiple-samples">下方的输入准备步骤</a>。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 读取 Seurat 对象
+seuratobj &lt;- readRDS(file.choose())
+
+# 拟合通路
+psobj &lt;- ps_fit_sc(seuratobj, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, sample_column = &quot;sample_id&quot;)</code></pre>
+<p>默认先在每个样本内构建 SuperCells，再拟合计数汇总后的表达矩阵。 <a href="../../reader_stage/docs/zh/07-single-cell-10x.html">10x 单细胞教程</a></p>
+<p><a id="multiple-samples"></a></p>
+<p><a id="already-have-an-integrated-seurat-object"></a> <a id="你的-seurat-对象已经整合过"></a></p>
+<h3 id="已经有整合好的-seurat-对象">已经有整合好的 Seurat 对象？</h3>
+<p>在保留原始 RNA counts 的对象副本上准备单细胞输入。</p>
+<pre class="r"><code>ps_input &lt;- seuratobj
+SeuratObject::DefaultAssay(ps_input) &lt;- &quot;RNA&quot;
+if (inherits(ps_input[[&quot;RNA&quot;]], &quot;Assay5&quot;)) ps_input &lt;- SeuratObject::JoinLayers(ps_input, assay = &quot;RNA&quot;, layers = &quot;counts&quot;, new = &quot;counts&quot;)
+
+# 拟合通路
+psobj &lt;- ps_fit_sc(ps_input, assay = &quot;RNA&quot;, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = FALSE, sample_column = &quot;sample_id&quot;)</code></pre>
+<p><code>JoinLayers</code> 合并各样本的 RNA 计数图层。<code>supercell = FALSE</code> 直接拟合每个细胞的原始计数。用 <code>sample_id</code> 区分样本，同一供体有多个样本时另设 <code>patient_column</code>。</p>
+<details>
+<summary>
+进阶：拆分计数图层与现有 Harmony 嵌入
+</summary>
+<p><a href="https://satijalab.org/seurat/articles/seurat5_essential_commands.html">Seurat 图层指南</a></p>
+<p>默认情况下，SuperCell 使用 PCA。如果你在上面准备好的 <code>ps_input</code> 已经包含 Harmony 嵌入，以及真实的 <code>sample_id</code> 和 <code>donor_id</code> 字段，可以改用下面的调用。该嵌入必须至少具备 30 个维度，且按相同顺序包含每一个细胞。</p>
+<pre class="r"><code>psobj &lt;- ps_fit_sc(ps_input, assay = &quot;RNA&quot;, counts_layer = &quot;counts&quot;,
+                   gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = TRUE,
+                   reduction = &quot;harmony&quot;, n_pcs = 30,
+                   sample_column = &quot;sample_id&quot;, patient_column = &quot;donor_id&quot;,
+                   num_cores = 2, metacell_num_cores = 1,
+                   use_mcrigor = TRUE, drop_dubious = TRUE)</code></pre>
+<p>请将 <code>donor_id</code> 替换为你对象中实际的供体列。这里的 Harmony 嵌入仅用于指导如何在每个样本内构建 SuperCell，表达输入仍然是原始 RNA 计数。PathwaySpectra 不会替你运行 Harmony，准备方法详见 <a href="https://immunogenomics.r-universe.dev/harmony/doc/Seurat.html">Harmony 官方教程</a>。</p>
+</details>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-happens-after-it-finishes"></a> <a id="跑完以后做什么"></a></p>
+<h2 id="运行完成后做什么">运行完成后做什么？</h2>
+<p>保存 <code>psobj</code> 供后续作图。</p>
+<p>文件保存在 <code>getwd()</code> 显示的目录。</p>
+<pre class="r"><code>saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>下次用 <code>readRDS("ps_result.rds")</code> 读回。</p>
+<p>完成 bulk 拟合后，可按<a href="18-plotting.html#own-bulk-result">第 18 章的示例</a>读入样本表，对齐样本顺序，再画通路比较图。如果只有表达数据，可以先查看 Activity 和 Share。比较两组时需要分组信息，做配对比较时还需要配对 ID。</p>
+<p>对于单细胞或空间拟合，带着同一个 <code>psobj</code> 前往<a href="14-technical-reference.html#tutorial-section-05">通用绘图</a>即可：先从组成图入手，再结合记录的分组回答通路或基因层面的问题。若要绘制组织图，请参考<a href="08-spatial-10x.html">空间示例</a>。更多图表类型和导出选项见<a href="14-technical-reference.html">绘图 API</a>。</p>
+
+
+
+
+</main></body></html>

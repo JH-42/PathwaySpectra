@@ -1,0 +1,14 @@
+Write R code I can run locally to compare three exports of the same expression and sample tables. This task only reads and compares files.
+
+Environment report: [Paste the full report from the AI-assisted workflow.]
+Input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+Expression CSV and sample CSV: [Actual filenames, encoding, delimiters and header rows.]
+Expression text file and sample text file: [Actual filenames, encoding, delimiters and header rows.]
+Workbook: [Actual filename, worksheet names and header rows.]
+Identifier columns: [Where gene and sample IDs are stored in each format and the actual sample-key column.]
+Expression values: [Which columns are samples and how missing values are represented.]
+
+Read the gene IDs and sample IDs as text and preserve the exact sample-column names. Check that each expression table contains numeric measurements. Match expression columns and metadata rows by ID without dropping rows or columns. Report missing, duplicated or unmatched IDs. Compare the imported values, gene IDs, sample IDs and their order for all three formats. If order differs, report that before any reordering. Save the imports and comparison in a new format_read_results.rds file without overwriting anything.
+
+If a required detail or package is missing, tell me what I need to supply. When ready, give one complete R block and tell me where I will find its output. I will run it in R or RStudio.

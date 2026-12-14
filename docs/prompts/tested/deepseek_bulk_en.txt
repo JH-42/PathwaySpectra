@@ -1,0 +1,19 @@
+Example bulk prompt for the included Symbol data.
+
+This task is only to generate R code. You do not need to read or execute my local files; I will run it locally. Include checks for required packages in the generated R code.
+
+Input files
+The read-only folder is __INPUT_DIR__; the output folder __OUTPUT_DIR__ already exists.
+Use GSE196793 PBMC counts. The UTF-8 file expression.csv has 35,156 distinct human gene symbols in its first column (symbol) and 56 sample columns of integer counts. Read metadata.csv as text and keep sample_id, participant_id, visit and gsm. Each of 28 participants has one Pre and one Day3 sample. Preserve sample names such as 0029-0 and 0029-3 with check.names=FALSE. Match samples by sample_id and confirm one sample per participant_id and visit.
+
+Read pinned_hallmark_symbol.rds with readRDS() and supply the resulting list of 50 human Hallmark sets as gene_sets. Normalize all 56 samples together with edgeR TMM, compute linear CPM using effective library sizes and fit once with ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE). Use the default seed and record it. Keep all input rows for the package to filter. Do not log-transform CPM before fitting. Do not supply metadata to ps_fit_bulk. Save ps_result.rds and metadata_aligned.csv in the output directory. Retain all original metadata columns and align rows to expression columns. Leave inputs unchanged.
+
+Outputs:
+Save ps_result.rds and metadata_aligned.csv in the output folder. Match and reorder metadata by sample_id into expression-column order, retaining every sample and field, with sample_id as an ordinary named column. Combine duplicate/missing original-ID and sample-set checks in one necessary check; stop on inconsistencies and do not take an intersection. Do not modify inputs.
+
+Interface documentation (not a complete script):
+- read.csv with check.names=FALSE preserves original sample column names containing hyphens and must be used. Read ID columns as character. row.names can use the first column (symbol) as expression row names.
+- edgeR DGEList accepts the supplied count matrix. calcNormFactors calculates normalization factors on a DGEList using method="TMM". cpm applied to that normalized DGEList with log=FALSE returns linear CPM.
+
+Include necessary package loading or namespaces. Keep the code concise. Use only project_dir and output_dir as path variables; construct filenames with file.path directly where files are read. Omit extra file-path variables and repeated checks. Use normal line breaks.
+Respond in this order: one sentence saying to run the code in local R Console or RStudio; one complete R code block; one sentence explaining the output location after success and the use of the PS result. Do not plot, invent other PS functions, or claim that local execution or saving has already occurred.

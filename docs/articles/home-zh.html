@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra</title><link rel="stylesheet" href="../portal.css"><style>
+main > h2 { color: #B85C7A; }
+@media (width > 768px) { main > nav[aria-label="本页内容"] { display: none; } }
+@media (max-width: 768px) { main + aside { display: none; } }
+</style></head><body><a class="skip" href="#main">跳到正文</a><header class="navbar"><div class="container"><a class="brand" href="home-zh.html">PathwaySpectra</a><small class="version">1.0.0</small><nav aria-label="主导航"><a href="home-zh.html">首页</a><a href="../docs/zh/27-quickstart.html">使用自己的数据</a><a href="../docs/zh/18-plotting.html">读结果</a><a href="../docs/zh/index.html">教程</a><details><summary>核心概念</summary><div><a href="../docs/zh/25-choosing-plots-and-share.html">结果里的数是什么？</a><a href="../docs/zh/28-explicit-groups-and-cost.html">condition cost 与四象限</a></div></details><a href="../docs/zh/14-technical-reference.html">技术参考</a></nav><form action="../contents.html" role="search"><input type="search" name="q" aria-label="搜索章节" placeholder="搜索章节"></form><a href="../index.html" hreflang="en" lang="en">English</a><a id="portal-back" class="back" href="../docs/zh/index.html">← 返回</a></div></header><div class="container"><div class="layout"><main id="main"><div class="page-header"><h1 id="pathwayspectra">PathwaySpectra</h1><p class="language-entry"><a href="../articles/home-zh.html">中文</a> <span aria-hidden="true">|</span> <a href="../index.html">English</a></p></div>
+<p>用表达矩阵和样本表比较两组样本。先看哪些通路变化最大，再看其中哪些基因发生了变化。</p>
+<nav aria-label="本页内容"><p><a href="#dialog-route">用弹窗完成分析</a> · <a href="#use-an-ai-assistant">用 AI 辅助分析</a> · <a href="#code-route">用 R 代码分析</a> · <a href="#choose-a-tutorial">按输入选择教程</a> · <a href="#try-the-example">论文示例（Riaz）</a></p></nav>
+<p><a id="install-then-run-a-short-example"></a> <a id="tutorial-section-02"></a> <a id="installation"></a></p>
+<h2 id="安装">安装</h2>
+<p>推荐使用 R 4.6。Linux 用户请先安装<a href="../docs/zh/01-installation.html#linux">系统依赖</a>。<a href="../docs/zh/01-installation.html#source-backup">本地安装</a> · <a href="../dist/PathwaySpectra_1.0.0.tar.gz">下载源码包</a>。导出可编辑幻灯片需另装 <code>export</code>。</p>
+<pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
+install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
+BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
+library(PathwaySpectra)
+packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
+
+<h2 id="dialog-route">用弹窗完成分析</h2>
+<p>默认将全部样本一起拟合，作图时再选两组。</p>
+<p>下载<a href="../data/mouse_lps/expression.csv" download>表达矩阵</a>（原始计数）和<a href="../data/mouse_lps/metadata.csv" download>样本表</a>练习，也可选自己的表。<a href="quick-bulk-zh.html">弹窗指南</a> · <a href="quick-bulk-zh.html#reuse-fit">用 <code>ps_result.rds</code> 重新分组画图</a> · <a href="replot-zh.html"><strong>逐张选组、换通路和配色</strong></a>。</p>
+<pre class="r"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "zh")</code></pre>
+<!-- quick-bulk-screenshots:start -->
+<div class="quick-bulk-screenshots" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+<figure style="margin:0;max-width:180px"><a href="quick-bulk-zh.html"><img src="../assets/quick-bulk/zh/01-expression.png" alt="选择表达矩阵文件" width="180"></a><figcaption>选择表达矩阵文件</figcaption></figure>
+<figure style="margin:0;max-width:180px"><a href="quick-bulk-zh.html"><img src="../assets/quick-bulk/zh/03-sample-column.png" alt="选择样本名所在列" width="180"></a><figcaption>选择样本名所在列</figcaption></figure>
+<figure style="margin:0;max-width:180px"><a href="quick-bulk-zh.html"><img src="../assets/quick-bulk/zh/05-reference.png" alt="选择对照组" width="180"></a><figcaption>选择对照组</figcaption></figure>
+</div>
+<!-- quick-bulk-screenshots:end -->
+
+<p><a id="think-of-genes-as-stocks-and-pathways-as-funds"></a> <a id="what-questions-do-gene-set-analyses-ask"></a> <a id="joint-ledger"></a> <a id="安装后先跑一个例子"></a> <a id="从哪里读起"></a> <a id="帮助引用与许可"></a> <a id="analysis-routes"></a></p>
+<h2 id="use-an-ai-assistant">用 AI 辅助分析</h2>
+<p>把 <a href="https://raw.githubusercontent.com/JH-42/PathwaySpectra/main/AGENTS.md">AGENTS.md</a> 和下面这句话一起发给 AI。</p>
+<pre class="text" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>请先读 AGENTS.md，再用 PathwaySpectra 分析我的数据。表达单位、物种、基因 ID、分组、配对或基因集不清楚时先问我。能运行 R 就在本机分析，否则给我可运行的 R 代码。</code></pre>
+
+<h2 id="code-route">用 R 代码分析</h2>
+<p>这个例子比较两组小鼠的骨髓样本，一组未处理，另一组在 LPS 处理 12 小时后取样，每组 4 只。下载 <a href="../data/mouse_home/expression_cpm.csv" download>expression_cpm.csv</a> 和 <a href="../data/mouse_home/metadata.csv" download>metadata.csv</a> 到同一 R 工作目录。矩阵中的表达量是经 TMM 标准化的线性 CPM。</p>
+<h3>拟合通路</h3>
+<pre class="r"><code>library(PathwaySpectra)
+expr &lt;- as.matrix(read.csv(&quot;expression_cpm.csv&quot;, row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(&quot;metadata.csv&quot;, row.names = 1, check.names = FALSE)
+h &lt;- msigdbr::msigdbr(species = &quot;Mus musculus&quot;, collection = &quot;H&quot;)
+hallmark &lt;- split(h$gene_symbol, h$gs_name)
+fit &lt;- ps_fit_bulk(expr, gene_sets = hallmark, species = &quot;mouse&quot;, log = TRUE)</code></pre>
+<p>首次读取小鼠 Hallmark 基因集时可能需要联网。若 <code>msigdbr</code> 不支持 <code>collection</code>，用 <code>category = "H"</code>。</p>
+<h3>画图</h3>
+<p>图中显示 LPS 处理 12 小时组（d0.5）的平均 Activity 减去未处理组（d0）的平均 Activity。</p>
+<pre class="r"><code>ps_pathway_plot(fit, metadata, group.by = &quot;group&quot;,
+                group.1 = &quot;d0.5&quot;, group.2 = &quot;d0&quot;,
+                diff_stat = &quot;mean&quot;, test = &quot;none&quot;, top_n = 8)</code></pre>
+
+<p><a id="try-the-paired-example"></a> <a id="try-out-the-paired-example"></a> <a id="用配对数据试一试"></a> <a id="试试配对示例"></a> <a id="input"></a> <a id="输入"></a></p>
+<h2 id="choose-a-tutorial">按输入选择教程</h2>
+<table>
+<thead><tr><th>手上的数据</th><th>从哪里开始</th></tr></thead>
+<tbody>
+<tr><td>测序交付文件</td><td><a href="../docs/zh/11-from-sequencing-to-ps.html">辨认文件</a> · <a href="../docs/zh/19-excel-to-input.html">从 Excel 导出输入表</a></td></tr>
+<tr><td>Bulk 原始计数</td><td><a href="quick-bulk-zh.html">弹窗分析</a> · <a href="../docs/zh/26-my-data-workflow.html#optional-two-group">代码分析</a></td></tr>
+<tr><td>线性 CPM 或 TPM</td><td><a href="quick-bulk-zh.html">弹窗分析</a> · <a href="../docs/zh/27-quickstart.html">使用表达矩阵</a></td></tr>
+<tr><td>前后配对样本</td><td><a href="quick-bulk-zh.html">弹窗分析</a> · <a href="../docs/zh/15-paired-treatment-workflow.html">配对练习</a></td></tr>
+<tr><td>单细胞或空间</td><td><a href="../docs/zh/07-single-cell-10x.html">单细胞</a> · <a href="../docs/zh/08-spatial-10x.html">空间分析</a></td></tr>
+<tr><td>通路或细胞标志基因</td><td><a href="../docs/zh/05-gene-sets.html">选择基因集与下载 GMT</a></td></tr>
+</tbody>
+</table>
+
+<h2 id="four-quantities">怎么读结果</h2>
+<ul>
+<li>Activity 表示一条通路在每个样本中的信号强度。Share 是这条通路的 Activity 占所有已知通路 Activity 总和的比例。</li>
+<li>如果多条通路的 Activity 都升高，先看<a href="../docs/zh/29-condition-cost.html#using-condition-cost">条件代价（CC）</a>较高的通路，再看哪些基因对 CC 贡献最大。</li>
+<li>用 <a href="../docs/zh/28-explicit-groups-and-cost.html">α 四象限</a>找出 Share 更高且回报超出预期的通路。按 A 减 B 比较时，A 组看 Q1，B 组看 Q3。</li>
+</ul>
+
+<a id="usage"></a>
+<h2 id="try-the-example">论文示例（Riaz 研究）</h2>
+<p>这个例子使用 <a href="https://doi.org/10.1016/j.cell.2017.09.028">Riaz 研究</a>中 49 名黑色素瘤患者的治疗前活检样本，其中 10 人应答，39 人未应答。下图按应答组减未应答组比较。</p>
+<h3>IFN-γ 响应通路 Activity</h3>
+<p><img src="../assets/riaz_paper/home/activity.png" alt="39 名未应答者和 10 名应答者治疗前的 IFN-γ 响应通路 Activity" width="647"></p>
+<p>每个点代表一名患者。应答组的 Activity 中位数为 2.849，未应答组为 2.672。</p>
+<h3>各通路的 Share 差值与 α</h3>
+<p><img src="../assets/riaz_paper/home/market.png" alt="IFN-γ 响应通路位于 ΔShare 与 α 图的右下象限" width="699"></p>
+<p>每个点代表一条通路。横轴是两组的平均 Share 之差（百分点），纵轴是 α。IFN-γ 响应通路位于右下象限（Q4）。</p>
+<div style="overflow-x:auto"><table><thead><tr><th scope="col">ΔShare（百分点）</th><th scope="col">观测 δ</th><th scope="col">期望 δ</th><th scope="col">α</th></tr></thead><tbody><tr><td>+0.1513</td><td>+0.1487</td><td>+0.2333</td><td>−0.0846</td></tr></tbody></table></div>
+<details>
+<summary>下载数据并复现</summary>
+<p>请另建一个 <a href="../docs/zh/02-files-and-folders.html">R 工作目录</a>，以免与小鼠示例的 <code>metadata.csv</code> 混淆。把下面三个文件和 <a href="../scripts/quick_start.R" download>quick_start.R</a> 放入该目录，运行脚本即可保存两张图和对应的源表。</p>
+<p><a href="../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a> · <a href="../data/riaz_paper/metadata.csv" download>metadata.csv</a> · <a href="../data/riaz_paper/hallmark.rds" download>hallmark.rds</a> · <a href="../data/riaz_paper/README.html">数据说明</a></p>
+<p id="example-hallmark-sets">表达矩阵中的 TPM 值未经对数转换。拟合时使用 log₂(TPM + 1)，按 <code>hallmark.rds</code> 中保存的顺序读入 50 个 Hallmark 基因集。</p>
+<p><a href="../assets/riaz_paper/home/activity.csv" download>逐人数据（CSV）</a> · <a href="../assets/riaz_paper/home/market.csv" download>50 条通路的结果（CSV）</a> · <a href="../docs/zh/13-real-data-workflow.html#riaz-paper">在第 13 章核对 Fig. 5c 的数值</a></p>
+</details>
+
+<p><a id="tutorial-contents"></a> <a id="tutorial-section-03"></a> <a id="alpha"></a> <a id="where-do-i-start"></a> <a id="tutorial-section-01"></a> <a id="next-steps"></a> <a id="接下来"></a> <a id="后续步骤"></a> <a id="help-citation-and-license"></a> <a id="更新"></a> <a id="用股票和基金理解-pathwayspectra"></a> <a id="基因集分析各自回答什么问题"></a> <a id="tutorial-section-04"></a> <a id="update"></a> <a id="installation-and-citation"></a></p>
+<h2 id="安装与引用">版本与引用</h2>
+<p><code>citation("PathwaySpectra")</code> · <a href="../LICENSE">许可证</a></p>
+</main><aside><h2>本页内容</h2><ul><li><a href="#安装">安装</a></li><li><a href="#dialog-route">用弹窗完成分析</a></li><li><a href="#use-an-ai-assistant">用 AI 辅助分析</a></li><li><a href="#code-route">用 R 代码分析</a></li><li><a href="#choose-a-tutorial">按输入选择教程</a></li><li><a href="#four-quantities">怎么读结果</a></li><li><a href="#try-the-example">论文示例（Riaz）</a></li><li><a href="#安装与引用">版本与引用</a></li></ul><p><a href="../contents.html">中英文完整目录</a></p></aside></div><footer><p>Developed by Junhao Wang.</p></footer></div><script>document.getElementById("portal-back").addEventListener("click",event=>{const base=new URL("../",location.href);const previous=window.navigation?.entries().find(entry=>entry.index===window.navigation.currentEntry?.index-1)?.url||document.referrer;if(history.length>1 && previous && previous.startsWith(base.href)){event.preventDefault();history.back();}});</script></body></html>

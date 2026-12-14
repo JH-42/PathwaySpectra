@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>术语表：这些词汇的含义</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/10-glossary.html">English</a></nav><main><p><a id="glossary-what-these-words-mean"></a> <a id="术语表碰到这个词时它是什么意思"></a></p>
+<h1 id="术语表这些词汇的含义">术语表：这些词汇的含义</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/10-glossary.html">English</a> · <a href="00-start-here.html">从这里开始</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">实验与测序文件</a></li>
+<li><a href="#tutorial-section-02">表格与标识符</a></li>
+<li><a href="#tutorial-section-03">界面、代码与保存的文件</a></li>
+<li><a href="#tutorial-section-04">PathwaySpectra 结果</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>入门见<a href="12-understand-ps.html">基因、通路与 PathwaySpectra</a>，向测序服务商索取文件见<a href="11-from-sequencing-to-ps.html">数据准备</a>。</p>
+<p><a id="tutorial-section-01"></a> <a id="experiments-and-sequencing-files"></a></p>
+<h2 id="实验与测序文件">实验与测序文件</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+<th>常见来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gene（基因）</td>
+<td>遗传信息的基本单位，表达分析会逐一列出各个基因</td>
+<td>参考注释给出基因名称，实验测得它们的表达量</td>
+</tr>
+<tr>
+<td>RNA-seq</td>
+<td>用来估计样本中 RNA 含量的测序技术</td>
+<td>实验室或测序公司</td>
+</tr>
+<tr>
+<td>Bulk RNA-seq</td>
+<td>把大量细胞的 RNA 混合在一起测量</td>
+<td>由测序公司交付，所得 bulk 矩阵通常一列对应一个样本</td>
+</tr>
+<tr>
+<td>Single cell（单细胞）</td>
+<td>测量单个细胞的 RNA</td>
+<td>由测序公司交付，所得矩阵通常一列对应一个细胞</td>
+</tr>
+<tr>
+<td>Spatial sequencing（空间测序）</td>
+<td>在组织的不同位置测量 RNA，并保留空间坐标</td>
+<td>由测序公司交付，需同时向对方索取配套的位置文件和图像文件</td>
+</tr>
+<tr>
+<td>Read（读段）</td>
+<td>测序仪读出的一段短序列，双端测序会同时读取片段两端</td>
+<td>测序仪</td>
+</tr>
+<tr>
+<td>FASTQ、<code>.fastq</code>、<code>.fq</code></td>
+<td>存放读段序列以及每个碱基的测序质量</td>
+<td>测序公司的上游输出，进入 PathwaySpectra 前需先预处理</td>
+</tr>
+<tr>
+<td><code>.gz</code></td>
+<td>用 gzip 压缩以节省空间的文件，本身不是表达量单位</td>
+<td>常见于 FASTQ 和矩阵文件，按工具要求直接读取或解压</td>
+</tr>
+<tr>
+<td>BAM</td>
+<td>记录读段如何比对到参考序列及相关信息</td>
+<td>上游分析，多为中间文件</td>
+</tr>
+<tr>
+<td>Reference genome（参考基因组）</td>
+<td>用于定位读段的参考序列</td>
+<td>测序公司或分析人员应写明所用版本</td>
+</tr>
+<tr>
+<td>Annotation（注释）</td>
+<td>描述基因的位置、名称以及转录本</td>
+<td>测序公司或数据库，常见为 GTF/GFF 文件</td>
+</tr>
+<tr>
+<td>Transcript（转录本）</td>
+<td>由某个基因转录出的一种 RNA 形式，一个转录本不等于一个基因</td>
+<td>部分定量输出以转录本为行</td>
+</tr>
+<tr>
+<td>Counts（计数）</td>
+<td>每个样本中每个基因计得的读段、片段或分子数，具体视检测方法而定</td>
+<td>测序公司应说明具体的计数方式</td>
+</tr>
+<tr>
+<td>Raw counts（原始计数）</td>
+<td>尚未对测序深度及类似因素做任何校正的计数</td>
+<td>定量流程，bulk 入门脚本会负责预处理</td>
+</tr>
+<tr>
+<td>UMI</td>
+<td>用来标记来自同一原始分子的重复读段的标签</td>
+<td>常见于单细胞测序，UMI 计数估计的是去重后捕获到的分子数，而非全部 RNA，且与读段计数不同</td>
+</tr>
+<tr>
+<td>TPM</td>
+<td>校正过基因长度和总丰度的表达量单位</td>
+<td>测序公司，要确认是线性值还是已经做过变换</td>
+</tr>
+<tr>
+<td>FPKM/RPKM</td>
+<td>另外两种校正过基因长度和测序深度的表达量单位</td>
+<td>由测序公司提供，转换成 PathwaySpectra 所需格式前先核查数值的处理方式</td>
+</tr>
+<tr>
+<td>CPM</td>
+<td>按每百万尺度缩放后的计数</td>
+<td>测序公司或 R，可能包含额外的归一化步骤</td>
+</tr>
+<tr>
+<td>Normalization（归一化）</td>
+<td>按明确规则调整数值使其具有可比性，具体方法有多种</td>
+<td>测序公司或分析人员应写明所用方法</td>
+</tr>
+<tr>
+<td>TMM</td>
+<td>一种用于校正样本间计数尺度的方法</td>
+<td>edgeR，已包含在随附的 bulk 计数流程中</td>
+</tr>
+<tr>
+<td>Log（对数）</td>
+<td>用来压缩大范围数值的变换，<code>log2(x+1)</code> 是其中一种具体变换</td>
+<td>测序公司或代码，不要在未知的先前变换之上重复取对数</td>
+</tr>
+<tr>
+<td>Sequencing library（测序文库）</td>
+<td>准备好用于上机测序的生物材料</td>
+<td>实验室或测序公司，与 R 里的 <code>library()</code> 不是一回事</td>
+</tr>
+<tr>
+<td>Library size（文库大小）</td>
+<td>在表达分析中通常指单个样本的总计数</td>
+<td>定量结果或代码，不是文件大小</td>
+</tr>
+<tr>
+<td>Batch（批次）</td>
+<td>同一时间、同一实验轮次或同一平台上处理的样本</td>
+<td>实验记录或样本表</td>
+</tr>
+<tr>
+<td>Technical replicate（技术重复）</td>
+<td>对同一份生物材料再次测量，例如把同一份 RNA 重新测序</td>
+<td>实验记录，并非独立个体</td>
+</tr>
+<tr>
+<td>Biological replicate（生物学重复）</td>
+<td>独立的生物学单元，例如另一位供体</td>
+<td>研究设计，来自同一位供体的大量细胞不等于多个独立供体</td>
+</tr>
+<tr>
+<td>Spot</td>
+<td>空间数据里的一个测量位置，经典的 Visium spot 可能包含多个细胞</td>
+<td>空间测序平台</td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-02"></a> <a id="tables-and-identifiers"></a> <a id="输入表格与名字"></a></p>
+<h2 id="表格与标识符">表格与标识符</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+<th>常见来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matrix（矩阵）</td>
+<td>按行和列排布的数值</td>
+<td>测序公司，或用 R 读入文件得到</td>
+</tr>
+<tr>
+<td>Expression（表达量）</td>
+<td>表示某个基因在某个样本中信号的数值</td>
+<td>定量结果，具体含义取决于单位</td>
+</tr>
+<tr>
+<td><code>exp</code>, <code>expression.csv</code></td>
+<td>本教程用来指代表达表的名称，并非特殊格式。R 里的 <code>exp()</code> 是毫不相干的数学函数</td>
+<td>教程约定</td>
+</tr>
+<tr>
+<td>Row（行）</td>
+<td>表格中横向排列的一行条目</td>
+<td>输入表达表通常每行对应一个基因</td>
+</tr>
+<tr>
+<td>Column（列）</td>
+<td>纵向排列的一列条目</td>
+<td>输入表达表通常每列对应一个样本，输出结果可能正好相反</td>
+</tr>
+<tr>
+<td>Sample（样本）</td>
+<td>实际测量的生物材料，注意把供体与细胞或 spot 区分开</td>
+<td>实验记录或测序公司的标识符</td>
+</tr>
+<tr>
+<td>Metadata（元数据）</td>
+<td>记录样本、所属分组及其他信息的表格</td>
+<td>根据研究记录自行整理，测序公司有时会提供其中一部分</td>
+</tr>
+<tr>
+<td><code>sample_id</code></td>
+<td>样本 ID，在 bulk 数据中每行唯一并与表达矩阵的列对应，在细胞或 spot 行中可以重复</td>
+<td>教程 bulk 脚本要求的列名，调用其他函数时需显式指向实际的元数据字段</td>
+</tr>
+<tr>
+<td><code>gene_id</code></td>
+<td>ID 列的示例表头名，本身不是标识符类型</td>
+<td>表达表第一列的表头可任意命名，代码会按位置读取实际的 Symbol/Ensembl/Entrez 值并与字典匹配</td>
+</tr>
+<tr>
+<td>Gene Symbol（基因符号）</td>
+<td>可读的基因名，例如人类的 <code>TP53</code></td>
+<td>注释文件或测序公司，注意核对物种和版本</td>
+</tr>
+<tr>
+<td>Ensembl ID</td>
+<td>一种数据库标识符，例如人类的 <code>ENSG00000141510</code>，拼写为 Ensembl</td>
+<td>注释文件或测序公司，<code>ENST...</code> 代表转录本，点号后缀可能标示版本号</td>
+</tr>
+<tr>
+<td>Gene set（基因集）</td>
+<td>放在一起整体解读的一组基因</td>
+<td>数据库或研究定义</td>
+</tr>
+<tr>
+<td>Pathway（通路）</td>
+<td>某种生物学过程或相互作用系统，通常用基因集来表示</td>
+<td>数据库或研究定义，并非单个基因</td>
+</tr>
+<tr>
+<td>Dictionary（字典）</td>
+<td>为 PathwaySpectra 定义各程序的命名基因集集合</td>
+<td>预设数据库或本地 GMT 文件，物种和 ID 必须匹配</td>
+</tr>
+<tr>
+<td><code>.gmt</code></td>
+<td>每行存放一个基因集的文本文件</td>
+<td>数据库或分析人员</td>
+</tr>
+<tr>
+<td><code>.csv</code></td>
+<td>Excel 可导出的逗号分隔文本表</td>
+<td>测序公司或自行导出，直接重命名 <code>.xlsx</code> 并不能完成格式转换</td>
+</tr>
+<tr>
+<td><code>.tsv</code></td>
+<td>制表符分隔的文本表</td>
+<td>测序公司或数据库</td>
+</tr>
+<tr>
+<td><code>.mtx</code></td>
+<td>存放矩阵数值的文件，通常需配套单独的特征文件和条形码文件</td>
+<td>10x 或上游分析流程</td>
+</tr>
+<tr>
+<td>Barcode（条形码）</td>
+<td>细胞或空间测量单元的标识符</td>
+<td>由测序平台提供，读者可用该条形码把矩阵、元数据和空间位置对应起来</td>
+</tr>
+<tr>
+<td><code>.h5</code>、HDF5</td>
+<td>可同时存放大型矩阵及其标识符的容器格式</td>
+<td>10x 及其他平台，不同 H5 文件的内部结构未必一致</td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-03"></a> <a id="interface-code-and-saved-files"></a> <a id="操作界面代码和结果文件"></a></p>
+<h2 id="界面代码与保存的文件">界面、代码与保存的文件</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>负责计算的软件与编程语言</td>
+</tr>
+<tr>
+<td>Rscript</td>
+<td>直接从文件运行 R 代码的程序</td>
+</tr>
+<tr>
+<td>RStudio</td>
+<td>用来打开、编辑和运行 R 代码的界面</td>
+</tr>
+<tr>
+<td>Console</td>
+<td>RStudio 里标题为<strong>Console</strong>的窗格，R 命令、输出和报错都会显示在这里</td>
+</tr>
+<tr>
+<td>Terminal</td>
+<td>输入操作系统命令的区域，通常与 R Console 不是同一个</td>
+</tr>
+<tr>
+<td>Editor / Source 窗格</td>
+<td>编辑代码文本的区域，在里面输入或粘贴代码不会自动运行</td>
+</tr>
+<tr>
+<td>Script（脚本）</td>
+<td>写着某项任务代码指令的文本文件</td>
+</tr>
+<tr>
+<td><code>.R</code></td>
+<td>R 代码文件的扩展名，例如 <code>quick_start.R</code></td>
+</tr>
+<tr>
+<td>Source</td>
+<td>RStudio 里用来运行整个当前脚本的按钮</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>运行选中的代码，若未选中内容，通常运行当前行</td>
+</tr>
+<tr>
+<td>Package（软件包）</td>
+<td>扩展 R 功能的工具集合，例如 PathwaySpectra 或 Seurat</td>
+</tr>
+<tr>
+<td><code>library()</code></td>
+<td>将已安装的软件包加载到当前 R 会话的命令</td>
+</tr>
+<tr>
+<td>Dependency（依赖包）</td>
+<td>某个工具运行所需的其他软件包</td>
+</tr>
+<tr>
+<td>Object（对象）</td>
+<td>按名称存放在 R 内存中、供后续调用的数据或结果</td>
+</tr>
+<tr>
+<td><code>psobj</code></td>
+<td>本教程中 PathwaySpectra 结果对象的变量名</td>
+</tr>
+<tr>
+<td>Seurat</td>
+<td>用于单细胞和空间分析的 R 包，可将矩阵和注释信息保存在对象中</td>
+</tr>
+<tr>
+<td>Assay</td>
+<td>对象内用于存放某类测量数据（例如 RNA）的容器</td>
+</tr>
+<tr>
+<td>Layer（层）</td>
+<td>assay 内部保存的某个数据版本，例如计数或处理后的数据</td>
+</tr>
+<tr>
+<td><code>seuratobj</code></td>
+<td>存放矩阵和细胞信息的 Seurat 对象常用变量名</td>
+</tr>
+<tr>
+<td><code>.rds</code>、RDS</td>
+<td>用于保存单个 R 对象、便于日后重新读取的文件</td>
+</tr>
+<tr>
+<td><code>ps_result.rds</code></td>
+<td>本教程保存的 PathwaySpectra 拟合结果</td>
+</tr>
+<tr>
+<td>Folder / directory（文件夹 / 目录）</td>
+<td>存放文件和子文件夹的位置</td>
+</tr>
+<tr>
+<td>Path（路径）</td>
+<td>文件或文件夹的地址，例如 <code>C:/PS_learning/demo_01</code></td>
+</tr>
+<tr>
+<td>Project directory（项目目录）</td>
+<td>本次分析的主文件夹</td>
+</tr>
+<tr>
+<td>Input（输入）</td>
+<td>你在分析前提供的材料</td>
+</tr>
+<tr>
+<td>Output（输出）</td>
+<td>分析生成的图表、表格和保存的对象</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>固定版式的文档或图表，可用 PDF 阅读器打开</td>
+</tr>
+<tr>
+<td>Log file（日志文件）</td>
+<td>记录运行内容、进度和报错信息的文本文件，并非对数变换</td>
+</tr>
+<tr>
+<td>Error（错误）</td>
+<td>某条指令未能执行完成，需要排查处理</td>
+</tr>
+<tr>
+<td>Warning（警告）</td>
+<td>提示潜在问题，代码可能会继续运行，但应检查具体含义</td>
+</tr>
+<tr>
+<td>UTF-8</td>
+<td>支持中文及其他字符的文本编码</td>
+</tr>
+<tr>
+<td>File extension（文件扩展名）</td>
+<td>文件名末尾用于标识文件类型的后缀，例如 <code>.R</code> 或 <code>.csv</code></td>
+</tr>
+<tr>
+<td>Prompt（提示词）</td>
+<td>发送给 AI 的完整请求</td>
+</tr>
+<tr>
+<td>本地 AI</td>
+<td>获准打开文件并运行命令的 AI 工具</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>本教程的普通浏览器聊天路线</td>
+</tr>
+<tr>
+<td>AGENT</td>
+<td>提示词中表示由本地 AI 运行的标记</td>
+</tr>
+<tr>
+<td><code>&gt;</code></td>
+<td>R 的默认提示符，表示已就绪，可以接收下一条命令</td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td>R 等待未完成命令时的默认提示符</td>
+</tr>
+<tr>
+<td><code>[1]</code></td>
+<td>R 用来标示当前行首个元素位置的标签</td>
+</tr>
+<tr>
+<td>Scientific notation（科学计数法）</td>
+<td><code>1e-05</code> 表示 <code>0.00001</code></td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-04"></a> <a id="pathwayspectra-results"></a> <a id="pathwayspectra-结果里的词"></a></p>
+<h2 id="pathwayspectra-结果">PathwaySpectra 结果</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+<th>常见来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Program（程序）</td>
+<td>PathwaySpectra 拟合的一种表达模式。Known 通路用输入的基因集定义，Unknown 模块从数据中发现。</td>
+<td>基因集或 PathwaySpectra 模型输出</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td>一条通路或模块在一个分析单元中的拟合系数。模型联合拟合各通路，并考虑它们共有的基因。</td>
+<td>在同一字典和输入尺度下，逐样本比较<a href="25-choosing-plots-and-share.html#share-guide">同一条通路的 Activity</a>。</td>
+</tr>
+<tr>
+<td>Share</td>
+<td>这条已知通路的 Activity 占全部 Known 通路 Activity 总和的百分比。ΔShare 的单位是百分点。</td>
+<td>用 <code>ps_known_coefficient_share()</code> 读取。和 Activity 一起看，区分拟合系数和<a href="25-choosing-plots-and-share.html#share-denominators">占比</a>的变化。</td>
+</tr>
+<tr>
+<td>Known</td>
+<td>由字典中基因集命名并定义的程序</td>
+<td>字典和拟合结果</td>
+</tr>
+<tr>
+<td>Unknown</td>
+<td>现有字典中未命名的保留信号组分</td>
+<td>可能的拟合输出，不自动附带机制标签</td>
+</tr>
+<tr>
+<td>Background</td>
+<td>由已进入拟合、但未被 Known 通路或保留的 Unknown 模块覆盖的基因构成。</td>
+<td>在结果中叫 <code>Background_noncore</code>。</td>
+</tr>
+<tr>
+<td>Unallocated</td>
+<td>拟合组分分配完后剩余的输入</td>
+<td>PathwaySpectra 输出</td>
+</tr>
+<tr>
+<td>Allocation share within known pathways（Known 通路内的分配比例）</td>
+<td>分配给单条 Known 通路的表达量占所有 Known 通路分配信号总量的百分比</td>
+<td>也称为 within-Known 分配比例，采用的是分配到的表达量。</td>
+</tr>
+<tr>
+<td>Market（市场）</td>
+<td>本次比较中全部可计算的 Known 通路构成的整体关系，不含 Unknown 模块</td>
+<td>目标通路符合条件时也纳入共同参照。</td>
+</tr>
+<tr>
+<td>Alpha / α</td>
+<td>通路与分组的观测关联减去在其 ΔShare 下的参照预期。α = Cliff’s δ − E(ΔShare)。默认用校正后的 Activity 计算 δ。</td>
+<td>把 <a href="24-alpha.html#using-alpha">α</a> 和 ΔShare 放在一起看<a href="24-alpha.html#four-quadrants">四象限</a>。以下按 A 组减 B 组读。“性价比”是类比，指占比差值相同时，回报比预期高还是低。</td>
+</tr>
+<tr>
+<td>Q1 Double Down</td>
+<td>ΔShare &gt; 0，α &gt; 0。</td>
+<td>右上，A 组性价比高。</td>
+</tr>
+<tr>
+<td>Q2 Clean Cut</td>
+<td>ΔShare &lt; 0，α &gt; 0。</td>
+<td>左上，B 组性价比低。交换组别后为 Q4。</td>
+</tr>
+<tr>
+<td>Q3 Cash Drag</td>
+<td>ΔShare &lt; 0，α &lt; 0。</td>
+<td>左下，B 组性价比高。交换组别后为 Q1。</td>
+</tr>
+<tr>
+<td>Q4 Value Trap</td>
+<td>ΔShare &gt; 0，α &lt; 0。</td>
+<td>右下，A 组性价比低。</td>
+</tr>
+<tr>
+<td>边界带</td>
+<td>|ΔShare| ≤ 0.01 个百分点或 |α| ≤ 0.01。</td>
+<td>带内点不归入象限。</td>
+</tr>
+<tr>
+<td>Condition cost（CC，κ）</td>
+<td>把通路在两组的平均 Activity 约束为相等并重新拟合后，最小残差平方和增加的量。</td>
+<td>用 <code>ps_condition_cost()</code> 计算。优先查看较大的代价，再找出<a href="29-condition-cost.html#using-condition-cost">误差增幅最集中的基因</a>。</td>
+</tr>
+<tr>
+<td>Percentage point（百分点）</td>
+<td>两个百分数之间的直接差值，例如从 20% 升至 25% 即增加 5 个百分点</td>
+<td>用于组间比较 Share</td>
+</tr>
+<tr>
+<td>Composition plot（组成图）</td>
+<td>各展示程序分配到的拟合表达量百分比，在所展示程序内归一化为合计 100%</td>
+<td><code>composition.png</code></td>
+</tr>
+<tr>
+<td>Group comparison（组间比较）</td>
+<td>在遵循重复结构与实验设计的前提下，跨样本组比较结果</td>
+<td>样本表与分析过程，示例数据演示了具体步骤</td>
+</tr>
+<tr>
+<td><a id="analysis-unit"></a>Analysis unit（分析单元）</td>
+<td>比较中所用 Activity/Share 矩阵的一行，依所选路线可为 bulk 样本、伪批量（pseudobulk）、细胞、元细胞（metacell）或空间点（spot）</td>
+<td>拟合结果中的元数据标明每个分析单元来自哪个样本</td>
+</tr>
+<tr>
+<td><a id="load"></a>Load / total Known load（总负荷 / 总 Known 负荷）</td>
+<td>单个分析单元中全部 Known Activity 系数之和</td>
+<td>默认的两组 Activity 校正将 <code>asinh(Activity)</code> 对 <code>log1p(total Known Activity)</code> 进行回归</td>
+</tr>
+<tr>
+<td><a id="cliffs-delta"></a>Cliff’s δ / AUC</td>
+<td>带符号的两组效应量，即 <code>2 × AUC − 1</code>，其中 AUC 比较两组数值的排序，并对相等值赋予一半权重</td>
+<td>市场图中默认使用校正后的 Activity 计算这一效应量</td>
+</tr>
+<tr>
+<td><a id="nnls"></a>NNLS</td>
+<td>非负最小二乘，在固定字典下求取非负系数以最小化平方重构误差</td>
+<td>最终的联合表达拟合，详见 <a href="20-model-and-estimands.html">模型</a></td>
+</tr>
+<tr>
+<td><a id="nmf"></a>NMF</td>
+<td>非负矩阵分解，此处用于从表达数据中发掘候选 Unknown 模式</td>
+<td>在最终联合 NNLS 拟合之前，对训练表达值运行 NMF</td>
+</tr>
+<tr>
+<td><a id="hvg"></a>HVG</td>
+<td>高变基因，从表达数据中筛选出来用于发掘 Unknown</td>
+<td>发掘步骤同时使用 HVG 与 Known 成员，并遵循已记录的排除项</td>
+</tr>
+<tr>
+<td><a id="point-biserial"></a>Point-biserial correlation（点二列相关）</td>
+<td>连续数值与 0/1 类别指示变量之间的 Pearson 相关系数</td>
+<td>分类表型热图会将每个类别与其余类别逐一比较</td>
+</tr>
+<tr>
+<td><a id="metacell"></a>Metacell（元细胞）</td>
+<td>用作训练单元的相似细胞聚合体</td>
+<td><code>ps_fit_sc()</code> 默认在真实样本内聚合细胞，再把拟合结果投影回单个细胞</td>
+</tr>
+<tr>
+<td><a id="supercell"></a>SuperCell</td>
+<td><code>ps_fit_sc()</code> 默认用来聚合细胞的工具</td>
+<td>需另装，见<a href="../../reader_stage/docs/zh/07-single-cell-10x.html#supercell-dependencies">单细胞教程</a></td>
+</tr>
+<tr>
+<td><a id="mcrigor"></a>mcRigor</td>
+<td>开启对应选项后，用于评估可疑元细胞的工具</td>
+<td>评估过程与是否剔除被标记的元细胞分开设置</td>
+</tr>
+<tr>
+<td><a id="bor"></a>BOR</td>
+<td>最佳总体缓解，由研究作者提供</td>
+<td>在 Riaz 示例中，CR/PR 归为 R，SD/PD 归为 N，NE 不纳入基线响应比较</td>
+</tr>
+<tr>
+<td><a id="cyt"></a>CYT</td>
+<td>原始研究定义的 GZMA/PRF1 几何均值细胞溶解表达评分</td>
+<td>基线示例读取 GEO 提供的数值，由 RNA 表达计算</td>
+</tr>
+</tbody>
+</table>
+<p><a href="12-understand-ps.html">PathwaySpectra 简介</a>解释了各项拟合指标，<a href="21-visualization-gallery.html">完整作图指南</a>展示了它们在图表中的对应位置。</p>
+<p><a href="24-alpha.html#technical-details">第 24 章</a>给出 α 的定义和估计条件。</p>
+
+</main></body></html>

@@ -1,0 +1,22 @@
+Example prompt: read the included data in three formats
+
+Generate R code to read CSV, Tab-delimited text and Excel versions of the same data so their values, identifiers and order can be compared. Use your installed R environment and check that the required packages are available. Do not normalize, fit PS or plot.
+Read-only input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+
+Use the included expression.csv and metadata.csv as your source. Prepare the Tab-delimited and Excel copies from those files, keeping the same values, headers and order.
+
+Inputs:
+- expression.csv and metadata.csv: UTF-8, comma-delimited, with headers.
+- expression.txt and metadata.txt: UTF-8, Tab-delimited, with headers and the same contents as the CSV files.
+- expression_metadata.xlsx: two worksheets named exactly expression and metadata; the first row of each contains headers.
+
+Use GSE196793 PBMC counts. The UTF-8 file expression.csv has 35,156 distinct human gene symbols in its first column (symbol) and 56 sample columns of integer counts. Read metadata.csv as text and keep sample_id, participant_id, visit and gsm. Each of 28 participants has one Pre and one Day3 sample. Preserve sample names such as 0029-0 and 0029-3 with check.names=FALSE. Match samples by sample_id and confirm one sample per participant_id and visit. Keep the original headers and identifiers in all three formats. Read IDs as text to avoid date conversion.
+
+Read the Excel worksheets by name with openxlsx::read.xlsx(). Use an explicit Tab delimiter for the text files.
+
+Convert each expression table to a numeric gene × sample matrix with gene symbols as row names and sample names as column names. Keep every metadata column, including sample_id. Match metadata rows to the expression columns by sample ID. Compare the three imported versions and report any differences.
+
+Save format_read_results.rds in the output folder as a list with six named elements: csv_exp, csv_metadata, txt_exp, txt_metadata, xlsx_exp and xlsx_metadata.
+
+Reply with one complete R code block that I can run in R or RStudio, followed by the output location.

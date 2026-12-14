@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>可视化图库：示例与代码</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/21-visualization-gallery.html">English</a></nav><main>
+<a id="可选绘图练习"></a>
+<a id="载入绘图示例"></a>
+<p><a id="visualization-gallery-examples-and-code"></a> <a id="可视化图库和示例代码"></a></p>
+<h1 id="可视化图库示例与代码">可视化图库：示例与代码</h1>
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="25-choosing-plots-and-share.html">结果里的数是什么？</a> · <a href="../en/21-visualization-gallery.html">English</a></p>
+<p>Riaz 队列的 49 名患者各提供一份治疗前活检。免疫治疗后，10 人应答，39 人未应答。配对图使用 GSE196793 中 28 名参与者的 PBMC 样本。空间图来自一张 10x 乳腺切片。<a href="../../assets/native_gallery/README.html">图库说明</a></p>
+<p>通路图和基因图标注原始 P 值，富集图标注校正后的 FDR。</p>
+<p><a id="riaz-paper"></a></p>
+<h2 id="论文-fig-5criaz-治疗前应答">论文 Fig. 5c 中 Riaz 队列的教程示例图</h2>
+<p>图 03–04 以免疫治疗应答为二分类表型，R 表示应答者（10 人，CR/PR），N 表示未应答者（39 人，SD/PD）。图 05–07 的连续表型是根据 RNA 表达计算的细胞毒性评分（cytolytic score，CYT）。</p>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a></p>
+<p><a id="counts-practice"></a></p>
+<h2 id="其他示例与图库目录">其他示例与图库目录</h2>
+<p>图 01–20 使用 Riaz 论文拟合。图 21–23 比较 GSE196793 中的 Day3 和 Pre。图 24–25 展示 Visium 乳腺切片。</p>
+<a id="tutorial-page-toc"></a>
+<details open>
+<summary>
+图库目录
+</summary>
+<ul>
+<li><a href="#composition">01 · 已知通路和未知模块的表达占比</a></li>
+<li><a href="#unknown">02 · 各未知模块占总表达量的比例</a></li>
+<li><a href="#phenotype_categorical_activity">03 · 通路活性（Activity）与免疫治疗应答的相关性</a></li>
+<li><a href="#phenotype_categorical_share">04 · 通路份额（Share）与免疫治疗应答的相关性</a></li>
+<li><a href="#phenotype_continuous_pearson">05 · 通路活性与细胞毒性评分的 Pearson 相关性</a></li>
+<li><a href="#phenotype_continuous_spearman">06 · 通路活性与细胞毒性评分的 Spearman 相关性</a></li>
+<li><a href="#phenotype_continuous_share">07 · 通路份额与细胞毒性评分的 Spearman 相关性</a></li>
+<li><a href="#pathway_closed">08 · 应答组与未应答组的通路活性差异</a></li>
+<li><a href="#pathway_delta_box">09 · 两组患者的 IFN-γ 响应通路活性（箱线图）</a></li>
+<li><a href="#pathway_delta_violin">10 · 两组患者的 IFN-γ 响应通路活性分布（小提琴图）</a></li>
+<li><a href="#gene_lollipop">11 · IFN-γ 响应通路各基因的组间表达差异</a></li>
+<li><a href="#gene_boxplot">12 · 两组患者的 CXCL9、CXCL10 和 STAT1 表达</a></li>
+<li><a href="#alloplot_load_on">13 · 应答组与未应答组的通路份额和活性差异</a></li>
+<li><a href="#alloplot_load_off">14 · 通路与免疫治疗应答的关联（观测值与预期值）</a></li>
+<li><a href="#alloplot_alpha">15 · 通路与免疫治疗应答的关联（四象限图）</a></li>
+<li><a href="#alloplot_redraw">16 · 突出显示与预期相差最大的通路</a></li>
+<li><a href="#gsea_both">17 · 两组患者的通路富集分析（GSEA）</a></li>
+<li><a href="#gsea_up">18 · 应答组高表达基因的通路富集</a></li>
+<li><a href="#gsea_down">19 · 未应答组高表达基因的通路富集</a></li>
+<li><a href="#gsea_unknown">20 · 未知模块 1 的通路富集分析</a></li>
+<li><a href="#paired_pathway">21 · 流感疫苗接种前后的通路活性变化</a></li>
+<li><a href="#paired_delta">22 · 每位受试者接种前后的 IFN-γ 响应通路活性变化</a></li>
+<li><a href="#paired_gene">23 · 接种前后 IRF1、CXCL10 和 STAT1 的表达</a></li>
+<li><a href="#spatial_activity">24 · 乳腺组织中 EMT 通路活性的空间分布</a></li>
+<li><a href="#spatial_share">25 · 乳腺组织中 EMT 通路份额的空间分布</a></li>
+<li><a href="29-condition-cost.html#example-tnf">TNF-α 刺激后的通路排名与基因贡献</a></li>
+<li><a href="29-condition-cost.html#example-ly">LY294002 处理后基因贡献的正负抵消</a></li>
+</ul>
+</details>
+<p><a id="prepare"></a> <a id="prepare-variables-and-inputs"></a> <a id="载入用于示例的结果"></a> <a id="准备变量与输入"></a></p>
+<h2 id="载入论文拟合">载入论文拟合</h2>
+<p>运行第 13 章后，把绘图脚本下载到同一工作目录。脚本需要 <code>ragg</code> 和 <code>fgsea</code>。先安装缺少的包，再运行绘图代码。</p>
+<p><a href="13-real-data-workflow.html#riaz-paper">第 13 章论文流程</a> · <a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz 绘图脚本</a></p>
+<pre class="r"><code>if (!requireNamespace(&quot;ragg&quot;, quietly = TRUE)) install.packages(&quot;ragg&quot;)
+if (!requireNamespace(&quot;fgsea&quot;, quietly = TRUE))
+  BiocManager::install(&quot;fgsea&quot;, ask = FALSE, update = FALSE)</code></pre>
+<pre class="r"><code>source(&quot;plot_riaz_paper_walkthrough.R&quot;)
+psobj &lt;- fit
+pathway_id &lt;- target</code></pre>
+<p>脚本准备第 04 图所用的 <code>share</code>、<code>response_small</code> 和第 07 图所用的 <code>cyt_share</code>、<code>cyt_small</code>，并提供 <code>matched_rows()</code>。</p>
+<details>
+<summary>
+读入图 21 至图 23 的配对拟合
+</summary>
+<p>图 21–23 使用 GSE196793 的 28 对样本。首次运行时，先展开「从计数拟合配对样本」，再从 <code>gallery_paired</code> 读入拟合、样本表和配对基因分析结果。</p>
+<details>
+<summary>
+从计数拟合配对样本
+</summary>
+<p>将 GSE196793 的<a href="../../data/matrix_demo_symbol/expression.csv" download>原始计数</a>、<a href="../../data/matrix_demo_symbol/metadata.csv" download>样本表</a>和<a href="../../scripts/pinned_hallmark_symbol.rds" download>固定 Hallmark 基因集</a>放入 <code>paired_symbol_inputs</code>。对全部 56 份样本一起做 TMM 归一化，用默认种子对线性 CPM 矩阵拟合一次。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+paired_output &lt;- &quot;gallery_paired&quot;
+if (file.exists(paired_output)) stop(&quot;Choose a new output folder.&quot;)
+pathway_id &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+
+# 读入配对 PBMC 样本的计数和样本表
+paired_input &lt;- &quot;paired_symbol_inputs&quot;
+paired_counts &lt;- as.matrix(read.csv(file.path(paired_input, &quot;expression.csv&quot;),
+  row.names = 1, check.names = FALSE))
+paired_metadata &lt;- read.csv(file.path(paired_input, &quot;metadata.csv&quot;),
+  check.names = FALSE, colClasses = &quot;character&quot;)
+
+# 按表达矩阵的列顺序排列样本信息
+stopifnot(!anyDuplicated(paired_metadata$sample_id),
+          setequal(colnames(paired_counts), paired_metadata$sample_id),
+          all(table(paired_metadata$participant_id, paired_metadata$visit) == 1L))
+paired_metadata &lt;- paired_metadata[match(colnames(paired_counts), paired_metadata$sample_id), , drop = FALSE]
+rownames(paired_metadata) &lt;- paired_metadata$sample_id
+
+# 归一化计数并拟合通路 Activity
+paired_expression &lt;- edgeR::cpm(edgeR::calcNormFactors(edgeR::DGEList(paired_counts)))
+paired_psobj &lt;- ps_fit_bulk(paired_expression,
+  gene_sets = readRDS(file.path(paired_input, &quot;pinned_hallmark_symbol.rds&quot;)),
+  species = &quot;human&quot;, log = TRUE)
+
+# 计算基因的配对差异
+paired_markers &lt;- ps_find_markers(paired_psobj, paired_metadata, group.by = &quot;visit&quot;,
+  group.2 = &quot;Pre&quot;, group.1 = &quot;Day3&quot;, paired_by = &quot;participant_id&quot;, method = &quot;wilcoxon&quot;,
+  pathway = pathway_id, wilcoxon_exact = FALSE)
+
+# 保存结果
+dir.create(paired_output)
+saveRDS(paired_psobj, file.path(paired_output, &quot;ps_result.rds&quot;))
+write.csv(paired_metadata, file.path(paired_output, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
+saveRDS(paired_markers, file.path(paired_output, &quot;paired_gene_markers.rds&quot;))</code></pre>
+</details>
+<pre class="r"><code>library(PathwaySpectra)
+
+paired_output &lt;- &quot;gallery_paired&quot;
+pathway_id &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+
+paired_psobj &lt;- readRDS(file.path(paired_output, &quot;ps_result.rds&quot;))
+paired_metadata &lt;- read.csv(file.path(paired_output, &quot;aligned_metadata.csv&quot;),
+  colClasses = &quot;character&quot;, check.names = FALSE)
+paired_markers &lt;- readRDS(file.path(paired_output, &quot;paired_gene_markers.rds&quot;))
+
+# 按拟合结果的样本顺序排列表格
+paired_metadata &lt;- paired_metadata[
+  match(rownames(paired_psobj$activity), paired_metadata$sample_id), , drop = FALSE]
+rownames(paired_metadata) &lt;- paired_metadata$sample_id</code></pre>
+</details>
+<details>
+<summary>
+读入图 24 和图 25 的空间拟合
+</summary>
+<p>运行 <a href="08-spatial-10x.html">10x 空间工作流</a>后，选择它保存的 <code>ps_result.rds</code>。</p>
+<pre class="r"><code>spatial_psobj &lt;- readRDS(file.choose())</code></pre>
+</details>
+<a id="composition"></a>
+<details>
+<summary>
+01 · 已知通路和未知模块的表达占比
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="已知通路和未知模块的表达占比" width="432"></p>
+<p>对比应答组和未应答组的同色区段。每根柱只计入已知通路和未知模块，两者合计 100%。</p>
+<pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;composition&quot;, top_n = 8)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">完整源数据表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="unknown"></a>
+<details>
+<summary>
+02 · 各未知模块占总表达量的比例
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="各未知模块占总表达量的比例" width="432"></p>
+<p>同一颜色代表同一个未知模块。色块越高，该模块分到的表达量占总输入的比例越大。</p>
+<pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;unknown&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">完整源数据表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="phenotype_categorical_activity"></a>
+<details>
+<summary>
+03 · 通路活性（Activity）与免疫治疗应答的相关性
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity.png" alt="通路活性（Activity）与免疫治疗应答的相关性" width="581"></p>
+<p>应答组记为 1，未应答组记为 0。正相关表示应答组治疗前的平均活性更高，如 IFN-γ 响应通路（r = 0.165）。</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;response&quot;,
+  phenotype_type = &quot;categorical&quot;, measure = &quot;activity&quot;, top_n = 12,
+  use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity_table.csv">完整源数据表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="phenotype_categorical_share"></a>
+<details>
+<summary>
+04 · 通路份额（Share）与免疫治疗应答的相关性
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_categorical_share.png" alt="通路份额（Share）与免疫治疗应答的相关性" width="581"></p>
+<p>对照图 03 看同一条通路。IFN-γ 响应通路在应答组中不仅平均活性更高，平均份额也更高（r = 0.155）。</p>
+<details><summary>查看计算相关系数的代码</summary>
+<p>此图用 <code>ps_phenotype_plot(psobj, metadata, group.by = "response", phenotype_type = "categorical", measure = "known_share")</code> 计算相关系数。图中 7 条已知通路的顺序与图 03 一致。</p>
+</details>
+<pre class="r"><code>matched_rows(share, response_small)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_share_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="phenotype_continuous_pearson"></a>
+<details>
+<summary>
+05 · 通路活性与细胞毒性评分的 Pearson 相关性
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_pearson.png" alt="通路活性与细胞毒性评分的 Pearson 相关性" width="581"></p>
+<p>看通路活性与细胞毒性评分（CYT）是否呈线性关系。IFN-γ 响应通路的 r = 0.724。</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;cytolytic_score&quot;, phenotype_type = &quot;continuous&quot;,
+  measure = &quot;activity&quot;, method = &quot;pearson&quot;, top_n = 12)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_pearson_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="phenotype_continuous_spearman"></a>
+<details>
+<summary>
+06 · 通路活性与细胞毒性评分的 Spearman 相关性
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman.png" alt="通路活性与细胞毒性评分的 Spearman 相关性" width="581"></p>
+<p>比较患者排名。细胞毒性评分越高，IFN-γ 响应通路活性往往也越高（ρ = 0.790）。</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;cytolytic_score&quot;,
+  phenotype_type = &quot;continuous&quot;, measure = &quot;activity&quot;, method = &quot;spearman&quot;,
+  top_n = 12, use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="phenotype_continuous_share"></a>
+<details>
+<summary>
+07 · 通路份额与细胞毒性评分的 Spearman 相关性
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_share.png" alt="通路份额与细胞毒性评分的 Spearman 相关性" width="581"></p>
+<p>对照图 06 看同一条通路。细胞毒性评分越高，IFN-γ 响应通路在已知通路中所占的份额通常也越大（ρ = 0.898）。</p>
+<details><summary>查看计算相关系数的代码</summary>
+<p>用 <code>ps_phenotype_plot(psobj, metadata, group.by = "cytolytic_score", phenotype_type = "continuous", measure = "known_share", method = "spearman")</code> 计算相关系数。图中 10 条已知通路的顺序与图 06 一致。</p>
+</details>
+<pre class="r"><code>matched_rows(cyt_share, cyt_small)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_share_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="pathway_within_known"></a> <a id="pathway_closed"></a>
+<details>
+<summary>
+08 · 应答组与未应答组的通路活性差异
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_closed.png" alt="应答组与未应答组的通路活性差异" width="581"></p>
+<p>零线右侧的通路在应答组中平均活性更高，左侧的在未应答组中更高。离零线越远，两组相差越大。</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;R&quot;,
+  diff_stat = &quot;mean&quot;, top_n = 12)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_closed_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="pathway_delta_box"></a>
+<details>
+<summary>
+09 · 两组患者的 IFN-γ 响应通路活性（箱线图）
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="两组患者的 IFN-γ 响应通路活性（箱线图）" width="581"></p>
+<p>每个点代表一位患者。看零线上方的点，就能找出活性高于未应答组平均值的患者。</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;all_others&quot;,
+  pathways = pathway_id, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="pathway_delta_violin"></a>
+<details>
+<summary>
+10 · 两组患者的 IFN-γ 响应通路活性分布（小提琴图）
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_violin.png" alt="两组患者的 IFN-γ 响应通路活性分布（小提琴图）" width="581"></p>
+<p>和图 09 一样，零线代表未应答组的平均活性。图形越宽，患者的活性值越集中在这个范围。</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;all_others&quot;,
+  pathways = pathway_id, type = &quot;delta&quot;, plot_type = &quot;violin&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="gene_lollipop"></a>
+<details>
+<summary>
+11 · IFN-γ 响应通路各基因的组间表达差异
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_lollipop.png" alt="IFN-γ 响应通路各基因的组间表达差异" width="581"></p>
+<p>先找两组平均表达量相差最大的基因。正值表示应答组更高，负值表示未应答组更高。</p>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;response&quot;,
+  group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, method = &quot;wilcoxon&quot;,
+  pathway = pathway_id, wilcoxon_exact = FALSE)
+ps_gene_plot(gene_markers, pathway = pathway_id, top_n = 12, use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="gene_boxplot"></a>
+<details>
+<summary>
+12 · 两组患者的 CXCL9、CXCL10 和 STAT1 表达
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="两组患者的 CXCL9、CXCL10 和 STAT1 表达" width="673"></p>
+<p>逐个基因比较两组的表达中位数和分布。图中标注的是 Wilcoxon 秩和检验的原始 P 值。</p>
+<pre class="r"><code>ps_gene_plot(gene_markers, pathway = pathway_id, genes = c(&quot;CXCL9&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;),
+  type = &quot;boxplot&quot;, use_fdr = FALSE, label = &quot;p&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="alloplot_load_on"></a>
+<details>
+<summary>
+13 · 应答组与未应答组的通路份额和活性差异
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/alloplot_load_on.png" alt="应答组与未应答组的通路份额和活性差异" width="581"></p>
+<p>右上角的通路在应答组中份额更大，活性也往往更高。纵轴已校正全部已知通路的总活性。实心点表示已知通路，空心点表示未知模块。</p>
+<pre class="r"><code>patients &lt;- ps_aggregate_units(psobj, metadata, unit = &quot;patient_id&quot;)
+response &lt;- metadata[, c(&quot;patient_id&quot;, &quot;response&quot;)]
+rownames(response) &lt;- response$patient_id
+ps_market_plot(patients, response, group.by = &quot;response&quot;,
+  group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, alpha = FALSE, control_total_load = TRUE,
+  top_per_quadrant = 0, label_unknown_top_n = 0, label_pathways = pathway_id)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/alloplot_load_on_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="alloplot_load_off"></a></p>
+<details>
+<summary>
+14 · 通路与免疫治疗应答的关联（观测值与预期值）
+</summary>
+<p><img src="../../assets/riaz_paper/fig5c_reference.png" alt="通路与免疫治疗应答的关联（观测值与预期值）" width="497"></p>
+<p>实心点表示校正后的通路活性与应答的关联（Cliff’s δ）。空心点表示按两组的份额差推算的预期值，参照本队列的 50 条通路。</p>
+<pre class="r"><code>market$table[market$table$role == &quot;known&quot;,
+  c(&quot;Pathway&quot;, &quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;)]</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="alpha-guide"></a> <a id="common-loo"></a> <a id="pathway-economics"></a> <a id="alloplot_alpha"></a></p>
+<details>
+<summary>
+15 · 通路与免疫治疗应答的关联（四象限图）
+</summary>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="通路与免疫治疗应答的关联（四象限图）" width="497"></p>
+<p>看右上角，找应答组份额更大、关联也高于预期的通路。右下角的 IFN-γ 响应通路份额更大，关联却低于预期（α = 0.1487 − 0.2333 = −0.0846）。</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+market$plot</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="alloplot_redraw"></a></p>
+<details>
+<summary>
+16 · 突出显示与预期相差最大的通路
+</summary>
+<p>用第 13 章的结果重画图 15。点越大，实际关联与预期相差越大。零线上方高于预期（α &gt; 0），下方低于预期（α &lt; 0）。</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+PathwaySpectra::ps_market_plot(market, size_by = &quot;abs_alpha&quot;)</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="target_loo"></a> <a id="gene_sensitivity"></a></p>
+<p>如需查看可选诊断与辅助函数，请参阅<a href="14-technical-reference.html#secondary-functions">不常用函数</a>。</p>
+<a id="gsea_both"></a>
+<details>
+<summary>
+17 · 两组患者的通路富集分析（GSEA）
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_both.png" alt="两组患者的通路富集分析（GSEA）" width="663"></p>
+<p>看 NES 的正负判断富集方向。正值指向应答组高表达的基因，负值指向未应答组高表达的基因。再看 FDR。</p>
+<pre class="r"><code>X &lt;- log2(readRDS(&quot;exp_TPM.rds&quot;)[, rownames(metadata)] + 1)
+gene_results &lt;- data.frame(gene = rownames(X), delta =
+  rowMeans(X[, metadata$response == &quot;R&quot;, drop = FALSE]) -
+  rowMeans(X[, metadata$response == &quot;N&quot;, drop = FALSE]))
+ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="gsea_up"></a>
+<details>
+<summary>
+18 · 应答组高表达基因的通路富集
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_up.png" alt="应答组高表达基因的通路富集" width="663"></p>
+<p>从图 17 中挑出 NES 为正的通路，看哪些通路的成员基因集中在应答组高表达的一端。</p>
+<pre class="r"><code>ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;, direction = &quot;up&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="gsea_down"></a>
+<details>
+<summary>
+19 · 未应答组高表达基因的通路富集
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_down.png" alt="未应答组高表达基因的通路富集" width="663"></p>
+<p>从图 17 中挑出 NES 为负的通路，看哪些通路的成员基因集中在未应答组高表达的一端。</p>
+<pre class="r"><code>ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;, direction = &quot;down&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="gsea_unknown"></a>
+<details>
+<summary>
+20 · 未知模块 1 的通路富集分析
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="未知模块 1 的通路富集分析" width="663"></p>
+<p>用权重较高的基因判断这个模块可能涉及哪些功能。本例中，MYC Targets V1 排在第一位（NES = 1.692）。</p>
+<p>本例中有 23.93% 的基因得分并列，顺序可能影响富集排名。</p>
+<pre class="r"><code>unknown_id &lt;- sort(ps_pathways(psobj, &quot;unknown&quot;), method = &quot;radix&quot;)[[1L]]
+ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="paired_pathway"></a>
+<details>
+<summary>
+21 · 流感疫苗接种前后的通路活性变化
+</summary>
+<p><img src="../../assets/native_gallery/paired_pathway.png" alt="流感疫苗接种前后的通路活性变化" width="647"></p>
+<p>比较同一个人接种后第 3 天和接种前的活性。每个点是一条通路在 28 人中的平均变化，正值表示接种后升高。</p>
+<pre class="r"><code>ps_pathway_plot(paired_psobj, paired_metadata, group.by = &quot;visit&quot;, group.2 = &quot;Pre&quot;,
+  group.1 = &quot;Day3&quot;, paired_by = &quot;participant_id&quot;, diff_stat = &quot;mean&quot;, top_n = 12,
+  type = &quot;lollipop&quot;, use_fdr = FALSE, title = &quot;Paired Activity differences&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_pathway_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="paired_delta"></a>
+<details>
+<summary>
+22 · 每位受试者接种前后的 IFN-γ 响应通路活性变化
+</summary>
+<p><img src="../../assets/native_gallery/paired_delta.png" alt="每位受试者接种前后的 IFN-γ 响应通路活性变化" width="647"></p>
+<p>28 人中有 19 人的 IFN-γ 响应通路活性在接种后第 3 天高于接种前。</p>
+<pre class="r"><code>ps_pathway_plot(paired_psobj, paired_metadata, group.by = &quot;visit&quot;, group.2 = &quot;Pre&quot;,
+  group.1 = &quot;Day3&quot;, pathways = pathway_id, paired_by = &quot;participant_id&quot;, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;, title = &quot;Paired IFN-γ response&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_delta_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="paired_gene"></a>
+<details>
+<summary>
+23 · 接种前后 IRF1、CXCL10 和 STAT1 的表达
+</summary>
+<p><img src="../../assets/native_gallery/paired_gene.png" alt="接种前后 IRF1、CXCL10 和 STAT1 的表达" width="802"></p>
+<p>每条线连接同一人接种前和接种后第 3 天的样本。线向上表示该基因表达升高。</p>
+<pre class="r"><code>ps_gene_plot(paired_markers, pathway = pathway_id, genes = c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;),
+  type = &quot;boxplot&quot;, use_fdr = FALSE, label = &quot;p&quot;, title = &quot;Paired member-gene expression&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_gene_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="spatial_activity"></a>
+<details>
+<summary>
+24 · 乳腺组织中 EMT 通路活性的空间分布
+</summary>
+<p><img src="../../assets/native_gallery/spatial_activity.png" alt="乳腺组织中 EMT 通路活性的空间分布" width="647"></p>
+<p>按色标找到上皮间质转化（EMT）通路活性较高的区域，再和图 25 对照。</p>
+<pre class="r"><code>ps_spatial_plot(spatial_psobj, &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;activity&quot;, spot_alpha = 1)</code></pre>
+<p><a href="../../assets/native_gallery/spatial_activity_table.csv.gz">完整源表 (CSV.gz)</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<a id="spatial_share"></a>
+<details>
+<summary>
+25 · 乳腺组织中 EMT 通路份额的空间分布
+</summary>
+<p><img src="../../assets/native_gallery/spatial_share.png" alt="乳腺组织中 EMT 通路份额的空间分布" width="647"></p>
+<p>对照图 24，看看 EMT 活性较高的区域是否也有较高的 EMT 份额。这里的分母是同一位置所有已知通路的总活性。</p>
+<pre class="r"><code>ps_spatial_plot(spatial_psobj, &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;known_share&quot;, spot_alpha = 1)</code></pre>
+<p><a href="../../assets/native_gallery/spatial_share_table.csv.gz">完整源表 (CSV.gz)</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="condition-cost-saved"></a> <a id="条件代价condition-cost"></a></p>
+<h2 id="condition-cost">刺激后的通路排名与基因贡献</h2>
+<p><a href="29-condition-cost.html">查看 TNF-α 和 LY294002 两个例子</a>。左图看通路排名，右图找贡献最大的基因。</p>
+<p><a id="coverage"></a> <a id="export"></a> <a id="batch-reproduction-and-source-data"></a> <a id="批量复现和源表"></a></p>
+<h2 id="批量复现与源数据">批量复现与源数据</h2>
+<p>在第 13 章的工作目录运行 Riaz 绘图脚本。绘制配对图和空间图时，请用另一个图库脚本分别读入两项分析保存的拟合结果。</p>
+<p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz 绘图脚本</a> · <a href="../../scripts/render_native_gallery.R">配对与空间图库脚本</a></p>
+<p>如只需图 21–23，将下载的 <code>render_native_gallery.R</code> 和保存的 <code>gallery_paired</code> 文件夹放在当前目录，在终端运行以下命令。</p>
+<pre><code>Rscript --vanilla render_native_gallery.R - gallery_figures gallery_paired</code></pre>
+<p>下面两条命令在 R Console 中运行。绘制配对图和空间图需要 <code>openssl</code> 和 <code>ragg</code>，可用 <code>install.packages(c("openssl", "ragg"))</code> 安装。第二条命令中，脚本名后的参数 <code>"-"</code> 保持不变，表示该脚本只绘制配对图和空间图。把 <code>NEW_OUTPUT_DIR</code> 换成尚未存在的输出文件夹，<code>PAIRED_DIR</code> 换成 <code>gallery_paired</code> 的路径，<code>SPATIAL_PSOBJ_RDS</code> 换成空间流程保存的 <code>ps_result.rds</code>。</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(
+  &quot;plot_riaz_paper_walkthrough.R&quot;, &quot;riaz_paper_output/riaz_fit.rds&quot;, &quot;.&quot;,
+  &quot;riaz_paper_output/walkthrough&quot;)))
+
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(
+  &quot;render_native_gallery.R&quot;, &quot;-&quot;, &quot;NEW_OUTPUT_DIR&quot;, &quot;PAIRED_DIR&quot;, &quot;SPATIAL_PSOBJ_RDS&quot;)))</code></pre>
+<p><a id="choosing-the-plotted-measure"></a> <a id="选择绘图量"></a></p>
+<h2 id="选择绘图指标">选择绘图指标</h2>
+<p>表型图、通路差异图和空间图中的 Share 均以全部已知通路的 Activity 之和为分母。<a href="25-choosing-plots-and-share.html#share-denominators">函数对照表</a></p>
+</main></body></html>

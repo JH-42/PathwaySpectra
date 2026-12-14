@@ -1,0 +1,6 @@
+bibentry(bibtype = "Unpublished",
+  title = "PathwaySpectra frames pathway analysis as competitive allocation",
+  author = c(person("Junhao", "Wang"), person("Dafei", "Chai"),
+             person("Yifei", "Wang"), person("Yue", "Xu"),
+             person("Yuting", "Huang"), person("Yong", "Li")),
+  year = "2026", note = "Manuscript")

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Run PathwaySpectra on your data</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/17-run-ps.html">中文</a></nav><main><p><a id="run-pathwayspectra-on-your-data-and-get-psobj"></a></p>
+<h1 id="run-pathwayspectra-on-your-data-and-obtain-psobj">Run PathwaySpectra on your data</h1>
+<p>Choose the fitting function for your data type. If you already have an expression table or a Seurat object, start with <a href="27-quickstart.html">Chapter 27</a>.</p>
+<p>If you completed the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>, you already have R and PathwaySpectra set up. If you have a fitted object for your data, go straight to the <a href="18-plotting.html">plotting guide</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="27-quickstart.html">Use an existing expression table or Seurat object</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/17-run-ps.html">中文</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On This Page
+</summary>
+<ul>
+<li><a href="#gene-overlap-check">Before fitting: do the identifiers match?</a></li>
+<li><a href="#tutorial-section-01">I have a bulk expression matrix</a></li>
+<li><a href="#bulk-parameters">What parameters can be set in ps_fit_bulk?</a></li>
+<li><a href="#tutorial-section-02">Start from single-cell or spatial matrices</a></li>
+<li><a href="#tutorial-section-03">Advanced shortcut: I already have a Seurat object</a></li>
+<li><a href="#tutorial-section-04">What happens after the run finishes?</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>Each example names the fitted object <code>psobj</code>. <a href="15-paired-treatment-workflow.html">Paired-data exercise</a></p>
+<p><a id="gene-overlap-check"></a></p>
+<h2 id="before-fitting-do-the-identifiers-match">Before fitting: do the identifiers match?</h2>
+<p>First verify that the matrix is arranged as genes × samples, then check the species and ID type. If <code>gene_sets</code> is already a named list loaded in R, run:</p>
+<pre class="r"><code>dim(exp)
+head(rownames(exp))
+sum(rownames(exp) %in% unique(unlist(gene_sets)))</code></pre>
+<p>For this check, <code>gene_sets</code> must contain the gene lists in memory. A string containing the path to a GMT file will not work. There is no universal overlap cutoff. If you find almost no matches, check the matrix orientation, species and ID type (Symbol or Ensembl), then check letter case and version suffixes against the annotation. Verify what differs before changing case or stripping a suffix. See <a href="26-my-data-workflow.html#errors">checks and errors</a>.</p>
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="i-have-a-bulk-expression-matrix">I have a bulk expression matrix</h2>
+<p>To begin, <a href="27-quickstart.html#bulk-csv">read your CSV into <code>exp</code> (Chapter 27)</a>. Rows are human gene symbols, columns are samples and entries are linear CPM or TPM. For raw counts, <a href="03-input-formats.html#conversion-code">convert the counts to CPM</a> first. For Entrez IDs, supply a matching <code>gene_sets</code> list. For Ensembl IDs, supply a matching list or use a preset with <code>gene_id_type = "ensembl"</code>.</p>
+<p>The preset <code>gene_sets = "hallmark"</code> loads through msigdbr and may need internet access. For offline use, download <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a> and pass its local path to <code>gene_sets</code>. It preserves the order of pathways and their member genes in the human Symbol preset from msigdbr 7.5.1. To reproduce Chapter 15, use its saved RDS file.</p>
+<p><a href="05-gene-sets.html">Choose gene sets and download GMT files</a></p>
+<p>To repeat a saved fit, reuse its ordered gene-set list and seed. A saved fit stores the list in <code>psobj$gene_sets_source$value</code>. The paired exercise and its AI prompts use <code>pinned_hallmark_symbol.rds</code>. The optional <code>hallmark_symbol.gmt</code> preserves the MSigDB release order.</p>
+<pre class="r"><code>library(PathwaySpectra)</code></pre>
+<p><code>log = TRUE</code> converts linear expression values to log2(x+1). If <code>exp</code> already contains non-negative log2(CPM/TPM+1), use <code>log = FALSE</code> instead.</p>
+
+<pre class="r"><code>psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE)</code></pre>
+<pre class="r"><code># Or use the local GMT instead of the line above
+psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark_symbol_preset_7.5.1.gmt&quot;,
+  species = &quot;human&quot;, log = TRUE)</code></pre>
+
+
+<p><a id="bulk-parameters"></a></p>
+<p><a id="what-can-i-set-in-ps_fit_bulk"></a></p>
+<h2 id="what-parameters-can-be-set-in-ps_fit_bulk">What parameters can be set in ps_fit_bulk?</h2>
+<p>Match the species, gene IDs and expression scale to your input. Start with the defaults for other settings.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Meaning and when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expression</code></td>
+<td>Required</td>
+<td>Non-negative gene × sample matrix. Linear CPM/TPM requires <code>log = TRUE</code>, and raw counts must be normalized first.</td>
+</tr>
+<tr>
+<td><code>gene_sets</code></td>
+<td><code>"hallmark"</code></td>
+<td>Choose <code>hallmark</code>, <code>kegg</code> (KEGG Legacy), <code>reactome</code>, a local GMT file, or a named list. Preset contents depend on the installed msigdbr resource.</td>
+</tr>
+<tr>
+<td><code>gene_id_type</code></td>
+<td><code>"symbol"</code></td>
+<td>Specifies <code>"symbol"</code> or <code>"ensembl"</code> for presets. When using a GMT file or list, this is an optional declaration, and IDs are matched exactly.</td>
+</tr>
+<tr>
+<td><code>duplicate_genes</code></td>
+<td><code>"error"</code></td>
+<td>Stops on duplicate gene IDs. With linear input, <code>"sum"</code> combines duplicate rows. <code>"max_mean"</code> retains the row with the highest mean.</td>
+</tr>
+<tr>
+<td><code>species</code></td>
+<td><code>"human"</code></td>
+<td>Select <code>"human"</code> for human MSigDB IDs, or <code>"mouse"</code> for mouse ortholog IDs.</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td><code>TRUE</code></td>
+<td>Applies one <code>log2(x + 1)</code> transformation to linear CPM/TPM. If the matrix has already undergone the exact same transformation, set this to <code>FALSE</code>.</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td><code>12345</code></td>
+<td>Random seed. Use the same seed when comparing settings.</td>
+</tr>
+<tr>
+<td><code>num_cores</code></td>
+<td><code>1</code></td>
+<td>Thread budget available for NNLS and projection. The default HALS step that learns Unknown modules uses a single thread only.</td>
+</tr>
+<tr>
+<td><code>n_hvg</code></td>
+<td><code>2000</code></td>
+<td>Maximum number of highly variable genes used to discover Unknown modules, with Known members also added to the discovery matrix.</td>
+</tr>
+<tr>
+<td><code>k</code></td>
+<td><code>"bounded_dg"</code></td>
+<td>NMF rank, chosen automatically within bounds by default. Advanced users can specify an integer of at least 2 within the limits allowed by the data.</td>
+</tr>
+</tbody>
+</table>
+<p>After fitting Reactome pathways, inspect <code>psobj$fit$reactome_cleanup</code> to see which gene sets were merged or removed.</p>
+<details>
+<summary>
+Other advanced parameters and fixed settings
+</summary>
+
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Meaning and when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>detection_min_expression</code></td>
+<td><code>1</code></td>
+<td>Positive expression threshold for counting a gene as detected in a sample. This example uses CPM or TPM on the log2(x + 1) scale. The default threshold of 1 counts a gene as detected at or above 1 CPM or 1 TPM on the linear scale.</td>
+</tr>
+<tr>
+<td><code>detection_min_fraction</code></td>
+<td><code>0.05</code></td>
+<td>Minimum fraction of units in a sample that must reach the expression threshold. Valid settings are in (0, 1]. In this bulk matrix, each sample is one column and has just one unit. A gene therefore has a detected fraction of 1 in a sample if it reaches the threshold and 0 otherwise. Every allowed fraction setting gives the same detection decision. The expression threshold <code>detection_min_expression</code> and the required number of samples <code>detection_min_samples</code> determine which genes pass this filter.</td>
+</tr>
+<tr>
+<td><code>detection_min_samples</code></td>
+<td><code>2</code></td>
+<td>Minimum number of samples in which a gene must be detected, given as a positive integer capped at the number of available samples.</td>
+</tr>
+<tr>
+<td><code>exclude_nmf_regex</code></td>
+<td><code>"(?i)^(MT-|RPL|RPS)"</code></td>
+<td>Excludes matching symbol prefixes from the NMF discovery pool case-insensitively, including <code>mt-</code>, <code>Rpl</code>, and <code>Rps</code> in mouse symbols. Custom patterns follow their own case settings. Set to <code>NULL</code> or an empty string to disable this filter. Note that this filter acts only on the discovery pool and cannot identify these categories from Ensembl IDs.</td>
+</tr>
+<tr>
+<td><code>nmf_algo</code></td>
+<td><code>"HALS"</code></td>
+<td>NMF algorithm. If you change it, choose an algorithm name supported by the backend.</td>
+</tr>
+<tr>
+<td><code>overlap_alpha</code></td>
+<td><code>0.5</code></td>
+<td>Non-negative exponent inspired by TF-IDF for down-weighting genes shared across gene sets (default 0.5), unrelated to the alpha score in the plots.</td>
+</tr>
+<tr>
+<td><code>novelty_overlap_threshold</code></td>
+<td><code>0.15</code></td>
+<td>Overlap-coefficient threshold between an Unknown candidate module and Known programs.</td>
+</tr>
+<tr>
+<td><code>novelty_fdr</code></td>
+<td><code>0.10</code></td>
+<td>BH-FDR threshold for hypergeometric overlap tests against Known programs, not a threshold for between-group comparisons.</td>
+</tr>
+<tr>
+<td><code>tau</code></td>
+<td><code>0.08</code></td>
+<td>Cumulative NMF loading proportion defining a core. This parameter is fixed in this interface, so keep the default.</td>
+</tr>
+<tr>
+<td><code>min_core_genes</code></td>
+<td><code>5</code></td>
+<td>Minimum number of genes in a core. This parameter is fixed in this interface, so keep the default.</td>
+</tr>
+<tr>
+<td><code>dedup_jaccard</code></td>
+<td><code>0.95</code></td>
+<td>Jaccard threshold for removing duplicate Unknown cores. This parameter is fixed in this interface, so keep the default.</td>
+</tr>
+</tbody>
+</table>
+<p>At the default exponent, a unique gene has weight 1 and a gene shared by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> programs has weight <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>m</mi><mrow><mi>−</mi><mn>0.5</mn></mrow></msup><annotation encoding="application/x-tex">m^{-0.5}</annotation></semantics></math> in each.</p>
+<p>For each candidate Unknown module, the model checks its overlap with one Known program at a time. A candidate is dropped if the <strong>same pair</strong> meets both criteria, an overlap coefficient at or above <code>novelty_overlap_threshold</code> and a BH-adjusted overlap P value below <code>novelty_fdr</code>. Without a qualifying match, the candidate moves on to the deduplication and fitting checks.</p>
+<p>For advanced settings, see <a href="20-model-and-estimands.html">Model and estimands</a>.</p>
+</details>
+<p><a id="tutorial-section-02"></a></p>
+<h2 id="start-from-single-cell-or-spatial-matrices">Start from single-cell or spatial matrices</h2>
+<p>If you have raw 10x matrices, refer to the <a href="../../reader_stage/docs/en/07-single-cell-10x.html">single-cell analysis tutorial</a> or the <a href="08-spatial-10x.html">spatial analysis tutorial</a>. Both tutorials demonstrate how to load counts along with cell or spot metadata directly, and the spatial workflow also loads the image files.</p>
+<p><a id="tutorial-section-03"></a></p>
+<h2 id="advanced-shortcut-i-already-have-a-seurat-object">Advanced shortcut: I already have a Seurat object</h2>
+<p>Open a Seurat object with raw RNA counts and a <code>sample_id</code> column identifying biological samples. This example uses human gene symbols. For the default <code>supercell = TRUE</code> route, install <a href="../../reader_stage/docs/en/07-single-cell-10x.html#supercell-dependencies">SuperCell and mcRigor</a> first. For split layers, follow the <a href="#multiple-samples">multi-sample steps</a>.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# Read the Seurat object.
+seuratobj &lt;- readRDS(file.choose())
+
+# Fit the pathways.
+psobj &lt;- ps_fit_sc(seuratobj, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, sample_column = &quot;sample_id&quot;)</code></pre>
+<p>By default, the fit uses counts pooled within SuperCells formed separately for each sample. <a href="../../reader_stage/docs/en/07-single-cell-10x.html">10x single-cell tutorial</a></p>
+<p><a id="multiple-samples"></a></p>
+<h3 id="already-have-an-integrated-seurat-object">Already have an integrated Seurat object?</h3>
+<p>Prepare the input on a copy of the object with the original RNA counts.</p>
+<pre class="r"><code>ps_input &lt;- seuratobj
+SeuratObject::DefaultAssay(ps_input) &lt;- &quot;RNA&quot;
+if (inherits(ps_input[[&quot;RNA&quot;]], &quot;Assay5&quot;)) ps_input &lt;- SeuratObject::JoinLayers(ps_input, assay = &quot;RNA&quot;, layers = &quot;counts&quot;, new = &quot;counts&quot;)
+
+# Fit the pathways.
+psobj &lt;- ps_fit_sc(ps_input, assay = &quot;RNA&quot;, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = FALSE, sample_column = &quot;sample_id&quot;)</code></pre>
+<p><code>JoinLayers</code> combines the RNA count layers. With <code>supercell = FALSE</code>, each cell is fitted from its raw counts. Set <code>sample_column</code> to your sample ID column. When one donor contributes several samples, also set <code>patient_column</code> to the donor ID column.</p>
+<details>
+<summary>
+Advanced: split count layers and existing Harmony embeddings
+</summary>
+<p><a href="https://satijalab.org/seurat/articles/seurat5_essential_commands.html">Seurat layer guide</a></p>
+<p>By default, SuperCell uses PCA. If the <code>ps_input</code> prepared above already contains a Harmony embedding along with real <code>sample_id</code> and <code>donor_id</code> fields, you can use the call below instead. The embedding must have at least 30 dimensions and include every cell in the same order.</p>
+<pre class="r"><code>psobj &lt;- ps_fit_sc(ps_input, assay = &quot;RNA&quot;, counts_layer = &quot;counts&quot;,
+                   gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = TRUE,
+                   reduction = &quot;harmony&quot;, n_pcs = 30,
+                   sample_column = &quot;sample_id&quot;, patient_column = &quot;donor_id&quot;,
+                   num_cores = 2, metacell_num_cores = 1,
+                   use_mcrigor = TRUE, drop_dubious = TRUE)</code></pre>
+<p>Replace <code>donor_id</code> with the donor field in your object. Prepare the embedding as described in the <a href="https://immunogenomics.r-universe.dev/harmony/doc/Seurat.html">official Harmony tutorial</a>. Harmony coordinates guide the construction of SuperCells within samples, while their expression values come from raw RNA counts.</p>
+</details>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-happens-after-it-finishes"></a></p>
+<h2 id="what-happens-after-the-run-finishes">What happens after the run finishes?</h2>
+<p>Save <code>psobj</code> for plotting.</p>
+<p>The file is written to the folder shown by <code>getwd()</code>.</p>
+<pre class="r"><code>saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>In a new session, reopen the fit with <code>readRDS("ps_result.rds")</code>.</p>
+<p>For a bulk fit, <a href="18-plotting.html#own-bulk-result">Chapter 18</a> shows how to align your sample table with the fit and plot a pathway comparison. You can inspect Activity and Share without group labels. Group comparisons require the recorded labels, and paired comparisons also require matching IDs.</p>
+<p>For single-cell or spatial fits, take the same <code>psobj</code> to <a href="14-technical-reference.html#tutorial-section-05">shared plotting</a>: start with the composition plot, then combine recorded groups to answer pathway-level or gene-level questions. To make a tissue map, refer to the <a href="08-spatial-10x.html">spatial example</a>. For more plot types and export options, see the <a href="14-technical-reference.html">plotting API</a>.</p>
+
+
+
+
+</main></body></html>

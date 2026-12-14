@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reproducing the Riaz results in Fig. 5c</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/13-real-data-workflow.html">中文</a></nav><main><a id="complete-a-full-pathwayspectra-analysis-using-real-patient-data"></a>
+<a id="read-fig-5c"></a>
+<a id="riaz-pretreatment-response-saved-paper-results"></a>
+<p><a id="a-full-pathwayspectra-analysis-with-real-patient-data"></a></p>
+<h1 id="riaz-pretreatment-response-reproduce-fig-5c">Reproducing the Riaz results in Fig. 5c</h1>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="../zh/13-real-data-workflow.html">中文</a></p>
+<p><a id="riaz-paper"></a> <a id="reproduce-the-paper-comparison"></a></p>
+<h2 id="riaz-pretreatment-response-reproduce-fig-5c-of-the-pathwayspectra-paper">Run the Riaz analysis</h2>
+<p>The analysis uses one pretreatment melanoma biopsy per patient. It compares 10 responders (R, CR or PR) with 39 nonresponders (N, SD or PD). The contrast is R minus N.</p>
+<p>Save the <a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">three input files</a> (<code>exp_TPM.rds</code>, <code>metadata.csv</code> and <code>hallmark.rds</code>) in the same folder as the <a href="../../scripts/run_riaz_paper.R">R script</a>. The file <code>exp_TPM.rds</code> contains the 56,269-gene × 49-biopsy linear TPM matrix. The fit applies log₂(TPM + 1).</p>
+<p>In RStudio, set that folder as the working directory. Open <code>run_riaz_paper.R</code> and click <strong>Source</strong> once. The script runs PathwaySpectra 1.0.0 and leaves <code>market</code> in the current R session for the plots in <a href="24-alpha.html#real-example">Chapter 24</a>.</p>
+<h3 id="fitting-and-market-steps-in-the-script">How the script fits the model and runs the market analysis</h3>
+<p>The script aligns the TPM columns with the sample table, fits the pathways, groups Activity by patient, and compares R with N.</p>
+<pre class="r"><code>fit &lt;- ps_fit_bulk(expression, gene_sets = hallmark, log = TRUE,
+                   seed = 12345L, exclude_nmf_regex = &quot;^(MT-|RPL|RPS)&quot;, num_cores = 1L)
+patients &lt;- ps_aggregate_units(fit, metadata, unit = &quot;patient_id&quot;)
+market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
+                         group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, alpha = TRUE,
+                         control_total_load = TRUE, market_model = &quot;bounded_logit_lm&quot;,
+                         market_weighting = &quot;energy&quot;, output = &quot;both&quot;)</code></pre>
+<p><a id="read-alpha-from-delta-and-share"></a> <a id="read-α-from-δ-and-δshare"></a></p>
+<h2 id="compare-the-run-with-fig-5c">Compare your results with the Riaz values in Fig. 5c</h2>
+<p>The run writes <code>riaz_fit.rds</code>, <code>riaz_market.rds</code>, the 50 Known pathway rows and the α plot to <code>riaz_paper_output</code>. The observed δ uses load-adjusted Activity.</p>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 13%" />
+</colgroup>
+<thead>
+<tr>
+<th>Hallmark program</th>
+<th style="text-align: right;">ΔShare (percentage points)</th>
+<th style="text-align: right;">Observed Cliff’s δ</th>
+<th style="text-align: right;">Expected δ</th>
+<th style="text-align: right;">α</th>
+<th>Quadrant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IFN-γ response</td>
+<td style="text-align: right;">+0.1513</td>
+<td style="text-align: right;">+0.1487</td>
+<td style="text-align: right;">+0.2333</td>
+<td style="text-align: right;">−0.0846</td>
+<td>Q4 · Value Trap</td>
+</tr>
+</tbody>
+</table>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="Riaz α quadrant plot from the PathwaySpectra run, with IFN-γ response highlighted" width="497"></p>
+<p>Find the IFN-γ response pathway in the lower right. Its Share is larger in responders, but the association with response is below expectation (α = −0.0846).</p>
+<p><a href="../../data/riaz_paper/fig5c_riaz_hallmark50.csv">Download the Fig. 5c source table</a> · <a href="24-alpha.html#real-example">Read the association and α plots</a> · <a href="../../scripts/render_riaz_paper.R">Plot the saved results</a></p>
+<a id="counts-practice"></a>
+<a id="optional-exercise-with-geo-counts"></a>
+<a id="tutorial-page-toc"></a>
+<a id="tutorial-section-01"></a>
+<a id="data-and-what-you-need-first"></a>
+<a id="data-and-prerequisites"></a>
+<a id="tutorial-section-02"></a>
+<a id="run-it-all-at-once-or-learn-it-section-by-section"></a>
+<a id="full-script-route-run-the-entire-workflow-at-once"></a>
+<a id="run-the-optional-steps"></a>
+<a id="tutorial-section-03"></a>
+<a id="before-you-run-the-r-blocks"></a>
+<a id="step-by-step-route-before-running-the-r-code-blocks"></a>
+<a id="tutorial-section-04"></a>
+<a id="1-read-and-check-patient-inputs"></a>
+<a id="1-read-the-expression-matrix-and-align-the-patient-sample-sheet"></a>
+<a id="tutorial-section-05"></a>
+<a id="2-prepare-counts-for-pathwayspectra"></a>
+<a id="2-prepare-count-data-for-pathwayspectra"></a>
+<a id="tutorial-section-06"></a>
+<a id="3-fit-once-and-save-results"></a>
+<h2 id="paper-fit-plots">More plots from the saved Riaz fit</h2>
+<p>Install fgsea first with <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code>. Download the plotting script to the same folder as the three inputs above. With that folder still open in RStudio, open the plotting script and click <strong>Source</strong>. It uses the fit saved in <code>riaz_paper_output</code> and writes figures and tables to <code>riaz_paper_output/walkthrough</code>.</p>
+<p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Plotting script</a> · <a href="21-visualization-gallery.html#riaz-paper">Visualization gallery</a> · <a href="16-full-reproduction.html">Paired vaccination samples</a></p>
+<a id="tutorial-section-07"></a>
+<a id="4-start-with-phenotype-heatmaps"></a>
+<h3 id="paper-fit-phenotypes">How pathway Activity and Share relate to immunotherapy response and the cytolytic score</h3>
+<p>Use treatment response for a two-group comparison and the cytolytic score (CYT) for a continuous measure.</p>
+
+<p>Response is coded as 1 and nonresponse as 0.</p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_response_activity_preview.png" alt="Correlation between pathway Activity and response to immunotherapy" width="581"></p>
+<p><strong>Correlation between pathway Activity and response to immunotherapy.</strong> Mean IFN-γ response Activity was higher in responders before treatment (r = 0.165).</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_response_share_preview.png" alt="Correlation between pathway Share and response to immunotherapy" width="581"></p>
+<p><strong>Correlation between pathway Share and response to immunotherapy.</strong> Its mean Share was also higher in responders (r = 0.155).</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_share_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_prior_ipilimumab_activity.png" alt="Activity and prior ipilimumab treatment" width="623"></p>
+<p>Compare pathway Activity in patients with and without prior ipilimumab treatment.</p>
+<p><a href="../../assets/riaz_paper/walkthrough/riaz_prior_ipilimumab_activity.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_subtype_activity.png" alt="Activity and recorded subtype" width="623"></p>
+<p>Compare Activity across tumor subtypes in the 44 biopsies with subtype information. There were 13 BRAF, 2 NF1, 9 RAS and 20 TripleWt samples.</p>
+<p><a href="../../assets/riaz_paper/walkthrough/riaz_subtype_activity.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_cyt_activity.png" alt="Spearman correlation between pathway Activity and the cytolytic score" width="623"></p>
+<p><strong>Spearman correlation between pathway Activity and the cytolytic score.</strong> Compare patient ranks. Patients with higher cytolytic scores tended to have higher IFN-γ response Activity (ρ = 0.790).</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to known pathways and unknown modules" width="432"></p>
+<p>Compare matching colors in responders and nonresponders. Known pathways and unknown modules together account for 100% of each bar.</p>
+<p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">Source table</a></p>
+<a id="tutorial-section-08"></a>
+<a id="5-follow-the-chosen-ifn-γ-program-down-to-its-genes"></a>
+<a id="5-trace-the-selected-ifn-γ-program-down-to-its-member-genes"></a>
+<h3 id="paper-fit-ifng">IFN-γ Activity and member genes</h3>
+<p>The pathway plot shows mean Activity differences (R minus N). The IFN-γ boxplot centers each patient on the nonresponder mean. The member-gene plots use log₂(TPM + 1).</p>
+<p>Median IFN-γ Activity was 2.672 in nonresponders and 2.849 in responders. Six of 10 responders had Activity above the nonresponder mean. The mean expression differences (R minus N) were +1.291 for CXCL9, +0.884 for CXCL10 and +0.221 for STAT1. The corresponding unadjusted Wilcoxon P values were 0.219, 0.327 and 0.629.</p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_pathways.png" alt="Differences in pathway Activity between responders and nonresponders" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_closed_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="IFN-γ response Activity by group (boxplot)" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_genes.png" alt="Expression differences for genes in the IFN-γ response pathway" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">Source table</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="CXCL9, CXCL10 and STAT1 expression by response group" width="673"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">Source table</a></p>
+<a id="tutorial-section-09"></a>
+<a id="6-look-at-unknown-and-keep-the-complete-outputs"></a>
+<a id="6-inspect-unknown-modules-and-keep-the-complete-outputs"></a>
+<h3 id="paper-fit-unknown">Unknown modules and enrichment</h3>
+<p>The composition of the Unknown allocation is shown by response group. The enrichment plot ranks the discovery genes by their loadings in the first retained Unknown module.</p>
+<p>The input contained 56,269 genes, of which 29,046 entered the solver. The fit retained eight Unknown modules.</p>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each unknown module" width="432"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">Source table</a></p>
+<p>MYC Targets V1 ranked first for Unknown_Core_001 (NES +1.692, BH q = 1.66 × 10⁻²²).</p>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in unknown module 1" width="663"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">Source table</a></p>
+<a id="tutorial-section-10"></a>
+<a id="what-to-open-when-its-done"></a>
+<a id="what-to-open-after-the-run-finishes"></a>
+<p>The <a href="21-visualization-gallery.html">visualization gallery</a> shows plots from the Riaz fit and other tutorial examples.</p>
+
+</main></body></html>

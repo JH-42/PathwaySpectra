@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Riaz 治疗前应答：复现论文 Fig. 5c 中该队列的数值</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/13-real-data-workflow.html">English</a></nav><main><a id="riaz-治疗前响应论文保存结果"></a>
+<a id="一键跑完或分步骤阅读"></a>
+<a id="用真实患者数据完成一次-pathwayspectra-完整分析"></a>
+<a id="读取论文-fig-5c"></a>
+<p><a id="a-full-pathwayspectra-analysis-with-real-patient-data"></a> <a id="用真实患者数据完整跑一次-pathwayspectra"></a></p>
+<h1 id="riaz-治疗前应答复现论文-fig-5c">Riaz 治疗前应答：复现论文 Fig. 5c 中该队列的数值</h1>
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="../en/13-real-data-workflow.html">English</a></p>
+<p><a id="riaz-paper"></a></p>
+<h2 id="复现论文中的比较">运行 Riaz 分析</h2>
+<p>Riaz 队列中，49 名黑色素瘤患者各提供一份治疗前活检样本。计算组间差异时，用 10 名应答者（R，CR 或 PR）的结果减去 39 名未应答者（N，SD 或 PD）的结果。</p>
+<p>从<a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">论文输入下载区</a>下载三个输入文件，与<a href="../../scripts/run_riaz_paper.R">完整 R 脚本</a>放在同一个文件夹。<code>exp_TPM.rds</code> 是 56,269 个基因 × 49 份活检的线性 TPM 矩阵，拟合时做 log₂(TPM + 1)。</p>
+<p>在 RStudio 中将该文件夹设为工作目录，打开 <code>run_riaz_paper.R</code>，点击 <strong>Source</strong>。脚本运行完后，当前 R 会话中会保留 <code>market</code>，可接着按<a href="24-alpha.html#real-example">第 24 章</a>的示例作图。</p>
+<h3 id="脚本中的拟合与市场步骤">脚本中的拟合与市场步骤</h3>
+<p>脚本先将 TPM 各列与样本表对齐，再拟合通路、按患者汇总 Activity，并比较 R 与 N。</p>
+<pre class="r"><code>fit &lt;- ps_fit_bulk(expression, gene_sets = hallmark, log = TRUE,
+                   seed = 12345L, exclude_nmf_regex = &quot;^(MT-|RPL|RPS)&quot;, num_cores = 1L)
+patients &lt;- ps_aggregate_units(fit, metadata, unit = &quot;patient_id&quot;)
+market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
+                         group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, alpha = TRUE,
+                         control_total_load = TRUE, market_model = &quot;bounded_logit_lm&quot;,
+                         market_weighting = &quot;energy&quot;, output = &quot;both&quot;)</code></pre>
+<p><a id="read-alpha-from-delta-and-share"></a> <a id="用-δ-和-δshare-读-α"></a></p>
+<h2 id="与论文-fig-5c-核对">与论文 Fig. 5c 的 Riaz 队列数值核对</h2>
+<p>运行后，<code>riaz_paper_output</code> 中有拟合对象 <code>riaz_fit.rds</code>、市场结果 <code>riaz_market.rds</code>、50 条 Known 通路的数值表和 α 图。计算观测 δ 时，先用每份样本的 Known 通路 Activity 总和校正各通路的 Activity，再用校正后的残差计算 Cliff’s δ。</p>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 13%" />
+</colgroup>
+<thead>
+<tr>
+<th>Hallmark 通路</th>
+<th style="text-align: right;">ΔShare（百分点）</th>
+<th style="text-align: right;">观测 Cliff’s δ</th>
+<th style="text-align: right;">预期 δ</th>
+<th style="text-align: right;">α</th>
+<th>象限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IFN-γ 响应</td>
+<td style="text-align: right;">+0.1513</td>
+<td style="text-align: right;">+0.1487</td>
+<td style="text-align: right;">+0.2333</td>
+<td style="text-align: right;">−0.0846</td>
+<td>Q4 · Value Trap</td>
+</tr>
+</tbody>
+</table>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="由 PathwaySpectra 实跑生成的 Riaz α 象限图，突出 IFN-γ 响应" width="497"></p>
+<p>看右下角的 IFN-γ 响应通路。应答组的份额更大，但与应答的关联低于预期（α = −0.0846）。</p>
+<p><a href="../../data/riaz_paper/fig5c_riaz_hallmark50.csv">下载 Fig. 5c 源表</a> · <a href="24-alpha.html#real-example">读观测关联图和 α 图</a> · <a href="../../scripts/render_riaz_paper.R">用本次运行的结果重绘</a></p>
+<a id="counts-practice"></a>
+<a id="可选练习从-geo-counts-开始"></a>
+<a id="tutorial-page-toc"></a>
+<a id="tutorial-section-01"></a>
+<a id="data-and-what-you-need-first"></a>
+<a id="数据和运行前准备"></a>
+<a id="数据与前置准备"></a>
+<a id="tutorial-section-02"></a>
+<a id="run-it-all-at-once-or-learn-it-section-by-section"></a>
+<a id="完整脚本路线一次运行全部流程"></a>
+<a id="运行可选练习"></a>
+<a id="tutorial-section-03"></a>
+<a id="before-you-run-the-r-blocks"></a>
+<a id="0-确认输入软件包和输出位置"></a>
+<a id="改走分步路线运行各段-r-代码块之前"></a>
+<a id="tutorial-section-04"></a>
+<a id="1-read-and-check-patient-inputs"></a>
+<a id="1-读取并核对患者数据"></a>
+<a id="1-读取表达矩阵并对齐患者样本信息"></a>
+<a id="tutorial-section-05"></a>
+<a id="2-prepare-counts-for-pathwayspectra"></a>
+<a id="2-将计数整理成输入"></a>
+<a id="2-为-pathwayspectra-准备计数数据"></a>
+<a id="tutorial-section-06"></a>
+<a id="3-fit-once-and-save-results"></a>
+<a id="3-拟合一次并保存结果"></a>
+<h2 id="paper-fit-plots">用论文拟合继续作图</h2>
+<p>把绘图脚本下载到上面三个输入文件所在的文件夹。 绘制 Unknown 富集图前，先运行 <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code>。在 RStudio 仍以该文件夹为工作目录，打开绘图脚本，点击 <strong>Source</strong>。脚本读取 <code>riaz_paper_output</code> 中的拟合，将图和表保存到 <code>riaz_paper_output/walkthrough</code>。</p>
+<p><a href="../../scripts/plot_riaz_paper_walkthrough.R">绘图脚本</a> · <a href="21-visualization-gallery.html#riaz-paper">可视化图库</a> · <a href="16-full-reproduction.html">疫苗接种配对示例</a></p>
+<a id="tutorial-section-07"></a>
+<a id="4-start-with-phenotype-heatmaps"></a>
+<a id="4-先看表型热图"></a>
+<a id="4-从表型热图入手"></a>
+<h3 id="paper-fit-phenotypes">通路活性和份额与免疫治疗应答、细胞毒性评分的相关性</h3>
+<p>比较两组患者时看免疫治疗应答，分析连续指标时看细胞毒性评分（CYT）。</p>
+
+<p>应答记为 1，未应答记为 0。</p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_response_activity_preview.png" alt="通路活性（Activity）与免疫治疗应答的相关性" width="581"></p>
+<p><strong>通路活性（Activity）与免疫治疗应答的相关性。</strong>应答组治疗前的 IFN-γ 响应通路平均活性更高（r = 0.165）。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_response_share_preview.png" alt="通路份额（Share）与免疫治疗应答的相关性" width="581"></p>
+<p><strong>通路份额（Share）与免疫治疗应答的相关性。</strong>应答组中这条通路的平均份额也更高（r = 0.155）。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_share_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_prior_ipilimumab_activity.png" alt="Activity 与既往伊匹木单抗治疗" width="623"></p>
+<p>按患者是否接受过伊匹木单抗治疗，比较通路活性。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/riaz_prior_ipilimumab_activity.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_subtype_activity.png" alt="Activity 与记录的亚型" width="623"></p>
+<p>比较不同肿瘤亚型的通路活性。44 份活检有亚型记录，BRAF 13 份、NF1 2 份、RAS 9 份、TripleWt 20 份。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/riaz_subtype_activity.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_cyt_activity.png" alt="通路活性与细胞毒性评分的 Spearman 相关性" width="623"></p>
+<p><strong>通路活性与细胞毒性评分的 Spearman 相关性。</strong>比较患者排名。细胞毒性评分越高，IFN-γ 响应通路活性往往也越高（ρ = 0.790）。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="已知通路和未知模块的表达占比" width="432"></p>
+<p>对比应答组和未应答组的同色区段。每根柱只计入已知通路和未知模块，两者合计 100%。</p>
+<p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">来源表</a></p>
+<a id="tutorial-section-08"></a>
+<a id="5-follow-the-chosen-ifn-γ-program-down-to-its-genes"></a>
+<a id="5-从-ifn-γ-响应通路读到成员基因"></a>
+<a id="5-将选定的-ifn-γ-程序一路追溯到成员基因"></a>
+<h3 id="paper-fit-ifng">IFN-γ Activity 与成员基因</h3>
+<p>通路图显示平均 Activity 差（应答组减未应答组）。IFN-γ 箱图以未应答组均值为基准。成员基因图用 log₂(TPM + 1) 表达量。</p>
+<p>IFN-γ Activity 的中位数在未应答组为 2.672，在应答组为 2.849。10 名应答者中有 6 名的 Activity 高于未应答组均值。应答组减去未应答组的平均表达差，CXCL9 为 +1.291、CXCL10 为 +0.884、STAT1 为 +0.221。对应的 Wilcoxon 原始 P 值为 0.219、0.327 和 0.629。</p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_pathways.png" alt="应答组与未应答组的通路活性差异" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_closed_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="两组患者的 IFN-γ 响应通路活性（箱线图）" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/riaz_genes.png" alt="IFN-γ 响应通路各基因的组间表达差异" width="581"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">来源表</a></p>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="两组患者的 CXCL9、CXCL10 和 STAT1 表达" width="673"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">来源表</a></p>
+<a id="tutorial-section-09"></a>
+<a id="6-look-at-unknown-and-keep-the-complete-outputs"></a>
+<a id="6-查看-unknown-模块和完整输出"></a>
+<a id="6-查看-unknown-并保留完整输出"></a>
+<h3 id="paper-fit-unknown">Unknown 模块与富集</h3>
+<p>按应答组查看分配到 Unknown 模块的表达比例。富集图把参与发现 Unknown 模块的基因，按它们在第一个保留 Unknown 模块里的 NMF 载荷排序。</p>
+<p>输入共 56,269 个基因，其中 29,046 个进入求解。拟合保留了 8 个 Unknown 模块。</p>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="各未知模块占总表达量的比例" width="432"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">来源表</a></p>
+<p>Unknown_Core_001 的富集结果中，MYC Targets V1 排在首位（NES +1.692，BH q = 1.66 × 10⁻²²）。</p>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="未知模块 1 的通路富集分析" width="663"></p>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">来源表</a></p>
+<a id="tutorial-section-10"></a>
+<a id="what-to-open-when-its-done"></a>
+<a id="运行结束后看什么"></a>
+<a id="运行完成后可以打开什么"></a>
+<p>可在<a href="21-visualization-gallery.html">可视化图库</a>查看 Riaz 拟合的示例图和其他教程示例。</p>
+
+</main></body></html>

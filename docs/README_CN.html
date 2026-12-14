@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra</title><link rel="stylesheet" href="tutorial.css"></head><body><nav><a href="articles/home-zh.html">教程首页</a><a href="docs/zh/index.html">章节目录</a><a href="README.html">English</a></nav><main>
+<h1 id="pathwayspectra">PathwaySpectra</h1>
+<p><a href="articles/home-zh.html">中文教程</a> · <a href="articles/home-en.html">English tutorial</a></p>
+<p>PathwaySpectra 是一个用于分析 bulk、单细胞和空间转录组数据的 R 包。当多条通路共享基因时，它通过联合拟合已知通路、从数据中识别的模块和背景成分，估计每条通路对观测表达量的贡献。</p>
+<p>每条通路的拟合系数称为<strong>活性</strong>（Activity）。用 <code>ps_known_coefficient_share()</code> 可以查看每条已知通路的<strong>份额</strong>（Share），即它的活性占所有已知通路总活性的百分比。</p>
+<p>如果让一条通路在两组中的平均活性相等，拟合误差会增加多少？增加的部分就是<strong>条件代价</strong>（Condition cost），可以追溯到单个基因。根据通路的份额变化，可以估计它与表型的预期关联。实际关联减去预期关联，就是<strong>超额回报</strong>（Excess return，α）。</p>
+<h2 id="安装">安装</h2>
+<p>推荐使用 R 4.6。PathwaySpectra 在 R 4.3.1 下开发，已在 Windows 和 Linux 上用 R 4.6.2 测试。以下命令也会安装处理原始计数所需的 edgeR。</p>
+<p>Linux 用户请先看 <a href="#linux">Linux 安装说明</a>。其他安装方式见<a href="docs/zh/01-installation.html#source-backup">安装指南</a>。</p>
+<pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
+install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
+BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
+library(PathwaySpectra)
+packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
+<a id="usage"></a>
+<h2 id="快速上手">快速上手</h2>
+<p>在交互式 R 会话中运行以下命令。</p>
+<pre class="r"><code>PathwaySpectra::ps_quick_bulk()</code></pre>
+<p>选择表达矩阵、样本信息表和要比较的两组。如果没有弹窗，请按 R 控制台的提示操作。</p>
+<h2 id="可选安装包">可选安装包</h2>
+<p>如需导出可编辑的 PowerPoint 图，请运行 <code>install.packages("export")</code>。</p>
+<p>在 Windows 上，如果 export、flextable、gdtools 或 Seurat 安装失败，可以试试下面的预编译包。如需从源码编译，请使用与 R 版本对应的 <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a>。</p>
+<pre class="r"><code>install.packages(c(&quot;officer&quot;, &quot;flextable&quot;, &quot;export&quot;), type = &quot;binary&quot;)
+install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;binary&quot;)</code></pre>
+<h2 id="linux">Linux</h2>
+<p>以下两种方式均已在 Ubuntu 24.04 上测试。</p>
+<p><strong>Ubuntu 或 Debian，有 sudo 权限。</strong> 要安装 R 4.6.x，请先按 <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu</a> 或 <a href="https://cran.r-project.org/bin/linux/debian/">Debian</a> 的说明添加 CRAN 的 apt 源。在终端中运行以下命令，再执行「安装」中的 R 命令。</p>
+<pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
+<p><strong>没有 sudo 权限时使用 conda。</strong> 在 Bash 中运行以下命令即可安装并加载 PathwaySpectra，无需再执行「安装」中的 R 命令。请在主目录预留约 2.9 GB 空间。</p>
+<pre class="bash"><code>curl -fsSLo Miniforge3.sh &quot;https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh&quot;
+bash Miniforge3.sh -b -p &quot;$HOME/miniforge3&quot;
+eval &quot;$(&quot;$HOME/miniforge3/bin/conda&quot; shell.bash hook)&quot;
+conda create -y -n ps -c conda-forge --override-channels r-base=4.6 compilers make cmake pkg-config libcurl openssl libxml2 libxml2-devel zlib expat libuv fontconfig freetype harfbuzz fribidi libpng libtiff libjpeg-turbo libwebp hdf5 libhwloc
+conda activate ps
+Rscript -e &#39;options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;)); install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;)); BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)&#39;
+Rscript -e &#39;library(PathwaySpectra); packageVersion(&quot;PathwaySpectra&quot;)&#39;</code></pre>
+<p>请确认最后一条命令能加载 PathwaySpectra。即使有包安装失败，Rscript 也可能返回退出码 0。</p>
+<p>如需在新终端使用 conda，请运行一次 <code>"$HOME/miniforge3/bin/conda" init bash</code>。每次使用前先运行 <code>conda activate ps</code>。系统 R 和 conda 中的 R 请在不同终端中运行。</p>
+<p>此环境中的 R 包从源码编译。如需并行编译，可在安装包的 R 命令开头加上 <code>options(Ncpus = 4)</code>。</p>
+<h2 id="引用与反馈">引用与反馈</h2>
+<p>在 R 中运行 <code>citation("PathwaySpectra")</code> 可查看引用信息。问题可通过 <a href="https://github.com/JH-42/PathwaySpectra/issues">GitHub Issues</a> 反馈。本软件采用 <a href="LICENSE">GPL-3.0 许可证</a>。</p>
+</main></body></html>

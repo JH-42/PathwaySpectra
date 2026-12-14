@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>准备 Excel 表格且不损坏基因 ID</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/19-excel-to-input.html">English</a></nav><main><p><a id="prepare-excel-tables-without-damaging-gene-ids"></a> <a id="从-excel-准备表达表保护好基因编号"></a></p>
+<h1 id="准备-excel-表格且不损坏基因-id">准备 Excel 表格且不损坏基因 ID</h1>
+<p>在工作簿副本上操作。已有 CSV 时可直接进入<a href="27-quickstart.html">27“使用你自己的数据”</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/19-excel-to-input.html">English</a> · <a href="03-input-formats.html">输入准备</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">xlsx 或 xls 中的 ID 完好无损：导出两张表</a></li>
+<li><a href="#tutorial-section-02">导入 CSV 或 TXT 时将 ID 列设为文本</a></li>
+<li><a href="#tutorial-section-03">如果基因名称已经变成日期怎么办？</a></li>
+<li><a href="#tutorial-section-04">TXT 或直接 Excel 输入必须指定什么？</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>表达单位和基因 ID 见<a href="03-input-formats.html">输入准备</a>。示例文件见<a href="15-paired-treatment-workflow.html">配对数据练习</a>。</p>
+<p><a id="tutorial-section-01"></a> <a id="intact-ids-in-xlsx-or-xls-export-two-tables"></a> <a id="编号完好的-xlsx-或-xls两张表分别导出"></a></p>
+<h2 id="xlsx-或-xls-中的-id-完好无损导出两张表">xlsx 或 xls 中的 ID 完好无损：导出两张表</h2>
+<p>每张表只留一行表头。表达表第一列放基因 ID，其余列是样本的表达量。样本表的 <code>sample_id</code> 对应表达表列名。</p>
+<ol type="1">
+<li>打开工作簿副本，选中<strong>表达工作表</strong>。</li>
+<li>依次选择<strong>文件 → 另存为 → CSV UTF-8（逗号分隔）</strong>，并将文件命名为 <code>expression.csv</code>。</li>
+<li>如果 Excel 弹出提示，请确认当前选中的工作表确为表达表，因为每次导出 CSV 只会保存当前打开的那张工作表。</li>
+<li>回到保留的工作簿中，选中<strong>样本信息工作表</strong>，并将其导出为 <code>metadata.csv</code>。</li>
+</ol>
+<p>Excel 每次只导出当前工作表。<a href="https://support.microsoft.com/en-us/excel/save-a-workbook-to-text-format-txt-or-csv">Microsoft：另存为文本或 CSV</a></p>
+<p>如果没有「CSV UTF-8」选项，例如使用 Windows 版 Excel 2013 时，可先将每张工作表分别存为 CSV。用记事本打开，核对样本 ID 和分组名称，再选「文件 → 另存为」，将编码设为 UTF-8，保留 <code>.csv</code> 扩展名。</p>
+<p>用文本编辑器核对 CSV 的分隔符、表头和 ID。<a href="https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files">Microsoft：导入、导出与分隔符</a></p>
+
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="import-csv-or-txt-with-id-columns-set-to-text"></a> <a id="打开-csv-或-txt-时先把编号列设成文本"></a></p>
+<h2 id="导入-csv-或-txt-并将-id-列设为文本">导入 CSV 或 TXT 并将 ID 列设为文本</h2>
+<p>在 Excel 中导入时，将 ID 列设为文本，表达量列设为数值。</p>
+<ol type="1">
+<li>选择 <strong>数据 → 从文本/CSV</strong>，并在预览界面中确认编码和分隔符。</li>
+<li>在预览窗口中点击 <strong>转换数据</strong>。</li>
+<li>如果预览中仍是原始 ID，将 ID 列设为<strong>文本</strong>。如有提示，选择<strong>替换当前转换</strong>。表达量列应保持数值类型。</li>
+<li>如果预览中出现日期，请在<strong>应用的步骤</strong>中找到把 ID 转为日期的<strong>更改的类型</strong>步骤。删除该步骤后，确认原始 ID 已重新显示，再将 ID 列设为文本。检查表达量列的类型。若某列已不是数值类型，请选用适合原始数据的数值类型，含小数的表达量应设为“小数”。</li>
+<li>确认预览无误后，点击<strong>关闭并上载</strong>。与原始文件对照，核对数据行数、列数，并抽查几个基因 ID 和表达值。使用教程数据时，可以核对 SEPTIN7 和 MARCHF1 这两个原始名称。最后，确认表达量表的样本列名与样本信息表中的样本 ID 一一对应，顺序相同。</li>
+</ol>
+<p>重新打开已保存的 CSV 时，先用文本编辑器对照原始 ID。<a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">Microsoft：使用 Power Query 保留标识符</a></p>
+<p>在 Microsoft 365 和 Excel 2024 中，可通过“文件 → 选项 → 数据”设置自动数据转换。<a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">Microsoft：版本与设置</a></p>
+<p>使用 Excel 文本导入向导时，在第 3 步把 ID 列设为文本。手动输入时先将单元格设为文本。<a href="https://support.microsoft.com/en-us/excel/text-import-wizard">文本导入向导</a> · <a href="https://support.microsoft.com/en-us/excel/stop-automatically-changing-numbers-to-dates">输入 ID 前先设为文本</a></p>
+<p>核对后，在 Excel 中选择「文件 → 另存为 → CSV UTF-8（逗号分隔）」，分别保存 <code>expression.csv</code> 和 <code>metadata.csv</code>。</p>
+
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="what-if-gene-names-have-already-become-dates"></a> <a id="基因名已经变成日期了怎么办"></a></p>
+<h2 id="基因名称已经变成日期怎么办">基因名称已经变成日期怎么办？</h2>
+<p>如果还有未被转换的原始 CSV 或 TSV，优先直接读取，并将基因 ID 列作为文本导入。</p>
+<p>也可按原物种和注释版本，用独立保存的 Ensembl 或 Entrez ID 找回 Symbol。无独立 ID 时，向服务商索取原表。</p>
+<p>如果只剩被 Excel 转成日期的人类基因符号，可用 <a href="https://exif.tools/excel-escape-gene#tool">Gene Updater</a> 按 HGNC 查找候选。只扫描基因符号列，逐项核对后再导出。遇到多个候选时，用原始注释或独立保存的 Ensembl ID 确认。</p>
+<p>要检查基因名有没有被改成日期，可先看 <code>SEPT...</code> 和 <code>MARCH...</code> 这类基因符号。HGNC 提醒，这些名称仍可能出现在曾用符号字段里。是否更新某个符号，要与所用基因集的注释规范保持一致。<strong>Entrez ID 本来就可以是纯数字，不能仅凭这一点判定数据损坏。</strong> <a href="https://www.genenames.org/help/faq/#download-problems">HGNC：Excel 与基因符号</a></p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-must-txt-or-direct-excel-input-specify"></a> <a id="用-txt-或直接读-excel要交代什么"></a></p>
+<h2 id="使用-txt-或直接导入-excel-时必须说明哪些内容">使用 TXT 或直接导入 Excel 时必须说明哪些内容？</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>文件</th>
+<th>编写导入代码或请 AI 协助时需说明的信息</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV</td>
+<td>实际使用的分隔符、文件编码、表头情况，以及第一列存放的内容。这里建议使用 UTF-8 编码。</td>
+</tr>
+<tr>
+<td>TXT / TSV</td>
+<td>说明文件采用 <strong>制表符分隔</strong> 以及具体编码。单改文件扩展名并不会把逗号变成制表符。</td>
+</tr>
+<tr>
+<td>XLSX / XLS</td>
+<td>表达量表和元数据表确切的 <strong>工作表名称</strong>、表头所在行，以及两张表第一列各自存放的内容。</td>
+</tr>
+</tbody>
+</table>
+<p>如果使用 TXT，另存为制表符分隔的文本，分别命名为 <code>expression.txt</code> 和 <code>metadata.txt</code>。读取时使用文件的实际编码。<a href="https://support.microsoft.com/en-us/excel/save-a-workbook-to-text-format-txt-or-csv">Microsoft：文本格式</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/intl/using-byte-order-marks">Unicode 编码</a></p>
+<p>直接导入 XLSX 时，注明工作表名称、表头行、基因 ID 列和样本 ID 列。XLS 文件可先逐表导出 CSV。</p>
+<p>用<a href="../../prompts/format_read_web_zh.txt">格式读取模板</a>读取同一份数据的不同格式，核对 ID、数值和顺序。示例见<a href="../../data/matrix_demo_symbol/README.html">配对数据 CSV</a>。</p>
+<p><a href="04-ai-assisted.html">AI 帮助</a></p>
+<details>
+<summary>
+可以直接发给 AI 的简短请求
+</summary>
+<p><strong>请将以下内容复制给 AI，不要在 R 中运行：</strong></p>
+<pre class="text"><code>请检查我的表达表和样本表，说明分隔符、编码或Excel工作表名；按文本保留基因和样本编号，确认表达列为数值，核对样本名称一一对应。遇到疑似日期化基因名，请列出原值和需要的原始证据，不要猜测、自动修复或覆盖原文件。</code></pre>
+</details>
+<p>先按<a href="03-input-formats.html">输入格式</a>核对表达量单位和基因集，再按<a href="27-quickstart.html#bulk-csv">使用已有表达表或 Seurat 对象</a>读入表达表和样本表。</p>
+
+</main></body></html>

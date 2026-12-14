@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mouse bone-marrow LPS example</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="../../docs/en/index.html">Contents</a></nav><main><h1 id="mouse-bone-marrow-lps-example">Mouse bone-marrow LPS example</h1>
+<p><a href="README.html">中文说明</a> · <a href="../../docs/en/26-my-data-workflow.html">English workflow</a></p>
+<p>Bone marrow RNA-seq from <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE224127">GSE224127</a>. Four mice were sampled at baseline and four different mice at 12 hours.</p>
+<p><code>expression.csv</code> contains raw counts for 53,468 genes across eight samples. Its column names match <code>sample_id</code> in <code>metadata.csv</code>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Count-table column</th>
+<th>GEO sample title</th>
+<th>GEO accession</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM_d0_1</td>
+<td>BM_m1</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013637">GSM7013637</a></td>
+</tr>
+<tr>
+<td>BM_d0_2</td>
+<td>BM_m2</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013638">GSM7013638</a></td>
+</tr>
+<tr>
+<td>BM_d0_3</td>
+<td>BM_m3</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013639">GSM7013639</a></td>
+</tr>
+<tr>
+<td>BM_d0_4</td>
+<td>BM_m4</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013640">GSM7013640</a></td>
+</tr>
+<tr>
+<td>BM_d0.5_9</td>
+<td>BM_m9</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013645">GSM7013645</a></td>
+</tr>
+<tr>
+<td>BM_d0.5_10</td>
+<td>BM_m10</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013646">GSM7013646</a></td>
+</tr>
+<tr>
+<td>BM_d0.5_11</td>
+<td>BM_m11</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013647">GSM7013647</a></td>
+</tr>
+<tr>
+<td>BM_d0.5_12</td>
+<td>BM_m12</td>
+<td><a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7013648">GSM7013648</a></td>
+</tr>
+</tbody>
+</table>
+<p>The table maps count columns to sample accessions using the <a href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE224nnn/GSE224127/soft/GSE224127_family.soft.gz">GEO SOFT family file</a>.</p>
+<p>The source is <a href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE224nnn/GSE224127/suppl/GSE224127_1_counts_LPS_timecourse.txt.gz">GSE224127_1_counts_LPS_timecourse.txt.gz</a>; only the eight columns above were selected. The compressed source SHA256 is <code>b186397bf22002573b72fbafd4ea3d24b0297d79f8886d92ef738e3ad1cb92d0</code>; this folder’s <code>expression.csv</code> SHA256 is <code>04ec992ba2f8b991991edc34b5abfa13dd4facc3e885eaf8b6ebd2029d4dc067</code>.</p>
+<p>Source publication: Takahama M, Patil A, Richey G, et al. <em>A pairwise cytokine code explains the organism-wide response to sepsis.</em> Nature Immunology 25, 226–239 (2024). <a href="https://doi.org/10.1038/s41590-023-01722-8">DOI: 10.1038/s41590-023-01722-8</a>; <a href="https://pubmed.ncbi.nlm.nih.gov/38191855/">PMID: 38191855</a>. Cite the original study and GEO accession when reusing these data.</p>
+<p>The <a href="https://www.ncbi.nlm.nih.gov/home/about/policies/#molecular">NCBI molecular-data policy</a> says NCBI itself places no restrictions on use or distribution, while noting possible submitter intellectual-property rights and that NCBI cannot grant unrestricted permissions. No dataset-specific restrictive terms were found on the examined GEO record or SOFT metadata. Public deposition is not a newly granted CC license; the repository software license does not relicense these research data.</p>
+<p>The <a href="../../scripts/lps_quick_start.R">LPS workflow</a> applies <code>filterByExpr</code>, TMM and linear CPM, then fits the mouse Hallmark sets from <code>msigdbr</code>. With msigdbr 7.5.1, 2,037 of the 5,800 retained genes matched the 50 sets.</p>
+</main></body></html>

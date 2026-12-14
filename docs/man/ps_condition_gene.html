@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ps_condition_gene</title><link rel="stylesheet" href="../tutorial.css"></head><body><nav><a href="../docs/en/29-condition-cost.html">Condition cost tutorial</a><a href="../docs/zh/29-condition-cost.html" lang="zh-CN">中文教程</a></nav><main><h1>ps_condition_gene</h1>
+<h2 id='ps_condition_gene'>Signed gene and profile contributions to condition cost</h2><span id='topic+ps_condition_gene'></span>
+
+<h3>Description</h3>
+
+<p>Compute signed gene-by-profile terms <i>(X-DH_b)^2-(X-DH_0)^2</i> using the same expression and dictionary matrices for both solutions. Row, column and total sums describe the condition cost (kappa) evaluated at the supplied coefficients.
+</p>
+
+
+<h3>Usage</h3>
+
+<pre><code class='language-R'>ps_condition_gene(result, detail = c("all", "gene", "sample", "gene_sample"))
+</code></pre>
+
+
+<h3>Arguments</h3>
+
+<table>
+<tr><td><code id="ps_condition_gene_:_result">result</code></td>
+<td>
+<p>A result returned by <code>ps_condition_cost</code>.</p>
+</td></tr>
+<tr><td><code id="ps_condition_gene_:_detail">detail</code></td>
+<td>
+<p>Return all results or contributions by gene, by sample, or by
+each gene and sample together.</p>
+</td></tr>
+</table>
+
+
+<h3>Details</h3>
+
+<p>Each contribution is the change in squared fit error. Negative
+contributions are retained. The ratio is undefined when the cost is near
+zero, its interval includes zero, or the numerical checks fail.
+</p>
+
+
+<h3>Value</h3>
+
+<p>Signed contributions, a check that they sum to the condition cost,
+and the status of the calculation. With <code>detail = "all"</code> or
+<code>"gene"</code>, <code>signed_rank</code> gives <code>kappa_g</code> and
+<code>kappa_ratio</code>, the contribution divided by the total condition cost.
+</p>
+
+
+<h3>See Also</h3>
+
+<p><code>ps_condition_cost</code>
+</p>
+
+
+<h3>Examples</h3>
+
+<pre><code class='language-R'>if (interactive() &amp;&amp; requireNamespace("edgeR", quietly = TRUE)) {
+  archive &lt;- tempfile(fileext = ".zip")
+  inputs &lt;- tempfile("pathwayspectra-lps-")
+  utils::download.file(
+    "https://jh-42.github.io/PathwaySpectra/data/lps-help.zip",
+    archive, mode = "wb"
+  )
+  utils::unzip(archive, exdir = inputs)
+  counts &lt;- as.matrix(read.csv(file.path(inputs, "expression.csv"),
+    row.names = 1, check.names = FALSE))
+  sets &lt;- readRDS(file.path(inputs, "gene_sets.rds"))
+  metadata &lt;- read.csv(file.path(inputs, "metadata.csv"), row.names = 1, check.names = FALSE)
+  dge &lt;- edgeR::calcNormFactors(edgeR::DGEList(counts))
+  fit &lt;- ps_fit_bulk(edgeR::cpm(dge), gene_sets = sets,
+    species = "mouse", k = 2L)
+  target &lt;- ps_pathways(fit, "known")[[1L]]
+  cost &lt;- ps_condition_cost(fit, target = target, metadata = metadata,
+    group.by = "group", group.1 = "d0.5", group.2 = "d0")
+  genes &lt;- ps_condition_gene(cost, detail = "gene")
+  head(genes$signed_rank)
+}
+</code></pre>
+
+</main></body></html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mapping single-cell results onto a UMAP</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/22-single-cell-visualization.html">中文</a></nav><main>
+<p><a id="single-cell-plots-put-pathwayspectra-values-on-a-umap"></a></p>
+<h1 id="single-cell-plotting-mapping-pathwayspectra-values-onto-umap">Mapping single-cell results onto a UMAP</h1>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial index</a> · <a href="../../reader_stage/docs/en/07-single-cell-10x.html">Single-cell analysis of one sample</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="../zh/22-single-cell-visualization.html">中文</a></p>
+<p>These six plots map pathway results onto the original RNA UMAP and summarize them by cluster.</p>
+<details>
+<summary>
+Data and clusters used in these plots
+</summary>
+<p>The PBMC3k analysis uses 2,638 cells that passed quality control and 50 Hallmark programs. The plots use the eight original Seurat RNA clusters (0–7).</p>
+</details>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#prepare">Link your results</a></li>
+<li><a href="#choose-plot">Choose a question and plot</a></li>
+<li><a href="#clusters">1 · PBMC3k clusters</a></li>
+<li><a href="#activity">2 · IFN-γ response Activity on UMAP</a></li>
+<li><a href="#share">3 · IFN-γ response Share on UMAP</a></li>
+<li><a href="#violins">4 and 5 · Activity and Share by cluster</a></li>
+<li><a href="#heatmap">6 · Six pathways by cluster</a></li>
+<li><a href="#metadata">FeaturePlot denominator pitfall</a></li>
+</ul>
+</details>
+<p><a id="prepare"></a> <a id="prepare-values-for-your-umap"></a></p>
+<h2 id="prepare-values-for-umap">Prepare values for UMAP</h2>
+<p>For your own data, run Seurat clustering and <code>RunUMAP()</code> before trying the inline Seurat examples. The full script in Chapter 07 saves counts and metadata in <code>output/pbmc3k/seurat_input.rds</code>. The PBMC3k plotting script combines the fit with the supplied coordinates and cluster labels by barcode and exports figures and tables.</p>
+<p>Use <code>seu</code> with a UMAP and <code>psobj</code> for the same cells. Match by barcode. The heatmap uses the <a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">cluster table</a>.</p>
+<pre class="r"><code>library(Seurat)
+
+# Match pathway activity to UMAP coordinates by cell barcode
+cells &lt;- colnames(seu)
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+seu$PS_selected_Activity &lt;- psobj$activity[cells, target]
+seu$PS_selected_Share &lt;- PathwaySpectra::ps_known_coefficient_share(psobj, unit = &quot;display&quot;)[cells, target]</code></pre>
+<details>
+<summary>
+Reproduce the six saved example plots
+</summary>
+<h2 id="reproduce-the-pbmc3k-example">
+Reproduce the PBMC3k example
+</h2>
+<p>You can select the downloaded <code>.csv.gz</code> file directly. R decompresses it when reading the table.</p>
+<p>Select the <a href="../../scripts/render_single_cell_gallery.R">plotting script</a>, the <code>seurat_input.rds</code> and <code>ps_result.rds</code> from the same run, and the <a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">fixed coordinates (.csv.gz)</a>, in that order. The script aligns plotting data by cell barcode.</p>
+<p>Install Seurat, PathwaySpectra, ggplot2, ragg and openssl before running the script. If you need ragg or openssl, run <code>install.packages(c("ragg", "openssl"))</code>. For editable PowerPoint output, install <code>export</code> with <code>install.packages("export")</code>. The figures are saved in <code>NEW_OUTPUT</code> beside the fit.</p>
+<pre class="r"><code>script_file &lt;- file.choose() # render_single_cell_gallery.R
+seurat_file &lt;- file.choose() # seurat_input.rds from the same run
+ps_file &lt;- file.choose()     # ps_result.rds from the same run
+coords_file &lt;- file.choose() # cell_plot_values.csv.gz
+Sys.setenv(PS_TUTORIAL_COORDINATES_CSV = coords_file)
+out &lt;- file.path(dirname(ps_file), &quot;NEW_OUTPUT&quot;)
+Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+        args = shQuote(c(script_file, seurat_file, ps_file, out)))
+list.files(out)</code></pre>
+</details>
+<p>Visualization method reference: <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a>.</p>
+<p>The six plots use the Hallmark programs listed below. To display another program with FeaturePlot, change <code>target</code> and the plot titles.</p>
+<p><strong>Choose the programs before looking at the plots.</strong> Both score UMAPs and both violin plots display <code>HALLMARK_INTERFERON_GAMMA_RESPONSE</code>. The heatmap uses six preselected Hallmark programs: IFN-γ, IFN-α, TNF-α/NF-κB, IL6-JAK-STAT3, oxidative phosphorylation, and glycolysis.</p>
+<a id="choose-plot"></a>
+<h2 id="what-does-each-plot-answer">
+What question does each plot answer?
+</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Question</th>
+<th>Plot</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where is each group located in the embedding?</td>
+<td>PBMC3k cluster UMAP</td>
+<td>Note where each group sits first, and annotate cell types only after you have marker gene evidence</td>
+</tr>
+<tr>
+<td>Where is the program signal stronger?</td>
+<td>IFN-γ response Activity UMAP</td>
+<td>Check how values vary within each group against the color scale, then inspect the overall distribution of cells in that group with the violin plot</td>
+</tr>
+<tr>
+<td>Where is Share higher?</td>
+<td>IFN-γ response Share UMAP</td>
+<td>Compare with the Activity plot to check whether changes in share accompany changes in signal strength</td>
+</tr>
+<tr>
+<td>Are differences between groups driven by most cells or pulled up by a few high-value cells?</td>
+<td>Activity and Share violin plots</td>
+<td>Inspect the individual points, distribution shapes, and cell counts, and compare at the donor level if the data include multiple donors</td>
+</tr>
+<tr>
+<td>In which groups is each of several programs relatively higher?</td>
+<td>Mean Activity heatmap</td>
+<td>Compare across the same row first, then verify against the underlying values and member genes</td>
+</tr>
+</tbody>
+</table>
+<p>Nearby cells have similar RNA profiles. All three UMAPs use the same coordinates, so each cell stays in the same place.</p>
+</details>
+<a id="clusters"></a>
+<details>
+<summary>
+PBMC3k clusters on UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_clusters.png" alt="UMAP of 2,638 PBMC3k cells colored by their eight Seurat clusters" width="518"></p>
+<p>Each point represents one cell, colored by its original Seurat cluster.</p>
+<pre class="r"><code>Seurat::DimPlot(seu, reduction = &quot;umap&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">Coordinates, clusters, and IFN-γ response values (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+</details>
+<a id="activity"></a>
+<details>
+<summary>
+IFN-γ response Activity on UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_ifng_activity.png" alt="UMAP of PBMC3k cells shaded by IFN-γ response Activity" width="518"></p>
+<p>Darker cells have higher fitted IFN-γ response Activity.</p>
+<pre class="r"><code>Seurat::FeaturePlot(seu, features = &quot;PS_selected_Activity&quot;, reduction = &quot;umap&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">Source CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+</details>
+<a id="share"></a>
+<details>
+<summary>
+IFN-γ response Share on UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_ifng_known_share_percent.png" alt="UMAP of PBMC3k cells shaded by the percentage of known pathway Activity attributed to the IFN-γ response" width="518"></p>
+<p>Color shows IFN-γ Activity as a percentage of total Known Activity in each cell. For other denominators, see the <a href="25-choosing-plots-and-share.html#share-guide">Share guide</a>.</p>
+<pre class="r"><code>Seurat::FeaturePlot(seu, features = &quot;PS_selected_Share&quot;, reduction = &quot;umap&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">Source CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+</details>
+<a id="violins"></a>
+<details>
+<summary>
+IFN-γ response Activity by cluster
+</summary>
+<p><img src="../../assets/single_cell_gallery/violin_ifng_activity.png" alt="Violin plots of individual cells’ IFN-γ response Activity across eight Seurat clusters" width="559"></p>
+<p>Wider parts of a violin indicate more cells at that Activity level within a cluster.</p>
+<pre class="r"><code>Seurat::VlnPlot(seu, features = &quot;PS_selected_Activity&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+</details>
+<details>
+<summary>
+IFN-γ response Share by cluster
+</summary>
+<p><img src="../../assets/single_cell_gallery/violin_ifng_known_share_percent.png" alt="Violin plots of individual cells’ IFN-γ response Share across eight Seurat clusters" width="559"></p>
+<p>The y-axis now shows Share (%). These distributions describe cells from one donor.</p>
+<pre class="r"><code>Seurat::VlnPlot(seu, features = &quot;PS_selected_Share&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+<p>Clusters 6 and 7 contain 34 and 14 cells. Read their violins alongside the individual points.</p>
+<table>
+<thead>
+<tr>
+<th>Cluster</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+<th>7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cell count</td>
+<td>1183</td>
+<td>466</td>
+<td>342</td>
+<td>282</td>
+<td>173</td>
+<td>144</td>
+<td>34</td>
+<td>14</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">Per-cell source data CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+</details>
+<a id="heatmap"></a>
+<details>
+<summary>
+Mean Activity of six pathways by cluster
+</summary>
+<p><img src="../../assets/single_cell_gallery/cluster_activity_heatmap.png" alt="Heatmap of mean Activity across eight Seurat clusters, standardized separately for each of six Hallmark pathways" width="580"></p>
+<p>Read across one pathway at a time. A positive z-score indicates above-average cluster mean Activity for that pathway.</p>
+<pre class="r"><code>means &lt;- read.csv(file.path(out, &quot;cluster_pathway_means.csv&quot;), check.names = FALSE)
+ggplot2::ggplot(means, ggplot2::aes(x = cluster, y = pathway, fill = Activity_cluster_mean_z)) +
+  ggplot2::geom_tile()</code></pre>
+<details>
+<summary>
+Optional: how the colors are calculated
+</summary>
+<p>Each row is centered on the unweighted mean of its cluster means and scaled by their sample standard deviation. Gray indicates zero variance.</p>
+</details>
+<p>The CSV includes raw cluster means, mean Share, cell counts and z-scores. For individual genes, see <a href="21-visualization-gallery.html#gene_boxplot">member gene plot</a>.</p>
+<p><a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">Means and z-scores</a> · <a href="../../assets/single_cell_gallery/selected_pathway_cell_values.csv.gz">Per-cell values for the six programs (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+<details>
+<summary>
+Seurat value alignment and denominator details
+</summary>
+<a id="metadata"></a>
+<h2 id="avoid-the-default-assay-denominator-trap">
+Avoiding the default assay denominator pitfall
+</h2>
+<p>Select the Seurat object with a UMAP, then the matching fitted result. Change <code>target</code> and the titles to plot another program.</p>
+<pre class="r"><code>library(Seurat)
+
+# Read the UMAP object and its matching fit
+seu &lt;- readRDS(file.choose()) # Select a Seurat RDS that already has UMAP
+psobj &lt;- readRDS(file.choose()) # Select its matching PS result RDS
+
+# Match pathway activity to UMAP coordinates by cell barcode
+cells &lt;- colnames(seu)
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+seu$PS_selected_Activity &lt;- psobj$activity[match(cells, rownames(psobj$activity)), target]
+seu$PS_selected_Share &lt;- PathwaySpectra::ps_known_coefficient_share(psobj, unit = &quot;display&quot;)[cells, target]</code></pre>
+<pre class="r"><code>p &lt;- Seurat::FeaturePlot(seu, features = &quot;PS_selected_Activity&quot;, reduction = &quot;umap&quot;, combine = FALSE)[[1]] +
+  ggplot2::coord_fixed() + ggplot2::labs(title = &quot;IFN-γ response&quot;, colour = &quot;Activity&quot;)
+print(p)</code></pre>
+<h3>IFN-γ response Activity across cells</h3>
+<p><img src="../../assets/single_cell_gallery/featureplot_default_activity.png" alt="UMAP with a continuous color scale for IFN-γ response Activity in each cell" width="345"></p>
+<pre class="r"><code>p &lt;- Seurat::FeaturePlot(seu, features = &quot;PS_selected_Share&quot;, reduction = &quot;umap&quot;, combine = FALSE)[[1]] +
+  ggplot2::coord_fixed() + ggplot2::labs(title = &quot;IFN-γ response&quot;, colour = &quot;Share (%)&quot;)
+print(p)</code></pre>
+<h3>IFN-γ response Share across cells</h3>
+<p><img src="../../assets/single_cell_gallery/featureplot_default_share.png" alt="UMAP with a continuous color scale for IFN-γ response Share in each cell" width="345"></p>
+<p>The PathwaySpectra assay stores Activity in its counts layer. The data layer normalizes over all attached Activity columns. For Share, use <code>ps_known_coefficient_share(psobj, unit = "display")</code> and join the values to Seurat metadata by cell barcode.</p>
+<p>For a SuperCell or pseudobulk fit, use scores mapped back to individual cells on the UMAP. Use independent donors or samples for group inference.</p>
+<p>Data and plotting references: <a href="https://www.10xgenomics.com/datasets/3-k-pbm-cs-from-a-healthy-donor-1-standard-1-1-0">10x PBMC3k</a>, <a href="https://satijalab.org/seurat/reference/featureplot">Seurat FeaturePlot</a>, <a href="https://satijalab.org/seurat/reference/addmodulescore">AddModuleScore</a> and <a href="https://bioconductor.org/packages/release/bioc/vignettes/UCell/inst/doc/UCell_Seurat.html">UCell Seurat guide</a>.</p>
+<p><a href="#tutorial-page-toc">Back to page contents</a> · <a href="index.html">Tutorial contents</a></p>
+</details>
+</main></body></html>

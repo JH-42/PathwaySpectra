@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>从原始计数复现 GSE196793 配对示例</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/16-full-reproduction.html">English</a></nav><main><p><a id="reproduce-the-gse196793-paired-example-from-raw-counts"></a></p>
+<h1 id="从原始计数复现-gse196793-配对示例">从原始计数复现 GSE196793 配对示例</h1>
+<p>本章从原始计数复现<a href="15-paired-treatment-workflow.html">第 15 章的配对数据练习</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/16-full-reproduction.html">English</a> · <a href="01-installation.html">安装</a> · <a href="13-real-data-workflow.html">治疗前比较</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">输出内容</a></li>
+<li><a href="#tutorial-section-02">下载文件</a></li>
+<li><a href="#tutorial-section-04">0. 准备软件包</a></li>
+<li><a href="#tutorial-section-03">运行流程</a></li>
+<li><a href="#tutorial-section-05">1. 下载计数并识别完整配对</a></li>
+<li><a href="#tutorial-section-06">2. 将基线和随访样本一并归一化</a></li>
+<li><a href="#tutorial-section-07">3. 读取已保存的拟合</a></li>
+<li><a href="#tutorial-section-08">4. 接种后第 3 天与接种前的通路活性</a></li>
+<li><a href="#tutorial-section-09">5. 接种前后的 IRF1、CXCL10 和 STAT1 表达量</a></li>
+<li><a href="#tutorial-section-10">6. 接种前后的通路份额与活性</a></li>
+<li><a href="#tutorial-section-11">需要打开的文件</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="输出内容">输出内容</h2>
+<p>本例选用<a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">一项流感疫苗研究</a>中 28 名参与者的外周血单个核细胞（PBMC）样本（<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>）。每人在接种前（Pre）和接种后第 3 天（Day3）随访时各提供一份样本。</p><p>完整流程保存计数矩阵、样本表、拟合对象、图和源表。也可以直接用<a href="15-paired-treatment-workflow.html">整理好的输入文件</a>做配对练习。</p>
+<p><a id="tutorial-section-02"></a></p>
+<h2 id="下载文件">下载文件</h2>
+<p>将以下四个文件保存在同一个文件夹中。</p><p><a href="../../scripts/run_gse196793_paired.R" download>run_gse196793_paired.R</a> · <a href="../../scripts/prepare_gse196793_paired.R" download>prepare_gse196793_paired.R</a> · <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a> · <a href="../../data/matrix_demo_symbol/geo_ensembl_symbol_map.csv" download>geo_ensembl_symbol_map.csv</a></p>
+<p><a id="tutorial-section-04"></a></p>
+<h2 id="0-准备软件包">0. 准备软件包</h2>
+<p>按<a href="01-installation.html">安装指南</a>安装 PathwaySpectra 和 edgeR。绘图还需安装 ragg。如需可编辑的 PowerPoint 图，请另装 <code>export</code>。</p><pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
+install.packages(&quot;ragg&quot;)</code></pre>
+<p><a id="tutorial-section-03"></a></p>
+<h2 id="运行流程">运行流程</h2>
+<p>在下载文件夹中运行以下代码。脚本从 GEO 下载 HTSeq 计数表和样本记录。每次运行请使用新的输出目录。</p><pre class="r"><code>out &lt;- &quot;gse196793_output&quot;
+files &lt;- c(&quot;run_gse196793_paired.R&quot;, out, &quot;geo_ensembl_symbol_map.csv&quot;)
+Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+status &lt;- system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), shQuote(files))
+if (status != 0L) stop(&quot;The workflow did not complete.&quot;)
+cat(&quot;Results saved in:&quot;, normalizePath(out), &quot;\n&quot;)
+</code></pre>
+<p><a id="tutorial-section-05"></a></p>
+<h2 id="1-下载计数并识别完整配对">1. 下载计数并识别完整配对</h2>
+<p>GEO 记录了 28 名参与者在接种前和接种后两次随访时采集的样本。本例使用接种前和接种后第 3 天的 28 对样本，第 7 天样本不参与比较。</p><p>用 <code>org.Hs.eg.db</code> 3.17.0 生成的映射表将 58,306 个 Ensembl 基因 ID 中的 35,190 个映射到唯一的基因符号。将同名基因的原始计数相加后，矩阵有 35,156 行。 <a href="../../data/matrix_demo_symbol/README.html">数据说明</a></p>
+<p><a id="tutorial-section-06"></a></p>
+<h2 id="2-将基线和随访样本一并归一化">2. 将基线和随访样本一并归一化</h2>
+<p>对 56 份样本一起进行 TMM 归一化。脚本保存线性 CPM，拟合时用 <code>log = TRUE</code> 取一次对数。</p><pre class="r"><code># 读取表达矩阵和样本表
+counts &lt;- as.matrix(read.csv(file.path(out, &quot;inputs&quot;, &quot;expression.csv&quot;),
+  row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(file.path(out, &quot;inputs&quot;, &quot;metadata.csv&quot;),
+  colClasses = &quot;character&quot;, check.names = FALSE)
+
+# 按表达矩阵的列顺序排列样本信息
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+# 读入脚本保存的线性 TMM-CPM
+exp &lt;- readRDS(file.path(out, &quot;paired_linear_TMM_CPM.rds&quot;))
+stopifnot(identical(colnames(exp), metadata$sample_id))</code></pre>
+<p><a id="tutorial-section-07"></a></p>
+<h2 id="3-读取已保存的拟合">3. 读取已保存的拟合</h2>
+<pre class="r"><code>library(PathwaySpectra)
+psobj &lt;- readRDS(file.path(out, &quot;ps_result.rds&quot;))
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;</code></pre><p>联合拟合保留了 14,785 个基因、50 条 Hallmark 通路和 8 个 Unknown 模块。</p>
+<p><a id="tutorial-section-08"></a></p>
+<h2 id="4-绘制通路变化">4. 接种后第 3 天与接种前的通路活性</h2>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, type = &quot;lollipop&quot;, diff_stat = &quot;mean&quot;, top_n = 16,
+  use_fdr = FALSE)</code></pre><h3>各通路的平均活性变化</h3>
+<p><img src="../../assets/paired/paired_pathways.png" alt="28 名参与者的通路活性平均配对差值，接种后第 3 天减去接种前" width="712"></p><p>每个点表示 28 个配对差值的均值。图例显示未经多重检验校正的 P 值。</p><a id="homepage-plot"></a><pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = target, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)</code></pre><h3>每位参与者的 IFN-γ 响应变化</h3>
+<p><img src="../../assets/paired/paired_ifng_delta.png" alt="28 名参与者各自的 IFN-γ 响应通路活性差值，接种后第 3 天减去接种前" width="647"></p><p>每个点表示一名参与者的 IFN-γ 响应通路 Activity 在接种后第 3 天与接种前的差值（Day3 − Pre）。28 人中有 19 人的差值为正，中位差为 +0.0511。平均差为 +0.0353。</p>
+<p><a id="tutorial-section-09"></a></p>
+<h2 id="5-绘制三个成员基因">5. 接种前后的 IRF1、CXCL10 和 STAT1 表达量</h2>
+<pre class="r"><code>genes &lt;- c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;)
+markers &lt;- readRDS(file.path(out, &quot;paired_gene_markers.rds&quot;))
+ps_gene_plot(markers, pathway = target, genes = genes, type = &quot;boxplot&quot;,
+  use_fdr = FALSE, label = &quot;p&quot;)</code></pre><p><img src="../../assets/paired/paired_gene_box.png" alt="同一参与者接种前与接种后第 3 天的 IRF1、CXCL10 和 STAT1 表达量" width="854"></p><p>每条线连接同一参与者的两份样本。图中标注配对 Wilcoxon 符号秩检验的原始 P 值。</p>
+<p><a id="tutorial-section-10"></a></p>
+<h2 id="6-解读市场图与-α-图">6. 接种前后的通路份额与活性</h2>
+<p>以下两张图比较接种后第 3 天与接种前的样本，不按参与者配对。</p><pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = FALSE, top_per_quadrant = 1, label_unknown_top_n = 0,
+  label_pathways = target)</code></pre><h3>通路份额和活性的变化</h3>
+<p><img src="../../assets/paired/paired_alloplot.png" alt="接种后第 3 天与接种前相比，各通路的份额变化和负荷校正后的 Cliff’s δ" width="699"></p>
+<p>右上角的通路在接种后第 3 天份额更大，校正后的活性也往往更高。</p><pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = TRUE, top_per_quadrant = 1, label_unknown_top_n = 0,
+  label_pathways = target)</code></pre><h3>接种后的通路变化与预期相比如何？</h3>
+<p><img src="../../assets/paired/paired_common_alpha.png" alt="接种后第 3 天与接种前相比，各通路的份额变化与超额回报（α），图中标出 IFN-γ 响应通路" width="699"></p>
+<p>横轴是接种前后的份额差。纵轴是观察到的关联减去该份额差对应的预期值（α）。</p><p>IFN-γ 响应通路的 ΔShare 为 +0.0211 个百分点。观测 δ 为 +0.1148，期望值为 +0.1795，α 为 −0.0647。</p>
+<p><a id="tutorial-section-11"></a></p>
+<h2 id="需要打开的文件">需要打开的文件</h2>
+<p>用 <code>ps_result.rds</code> 和 <code>aligned_metadata.csv</code> 继续分析。图保存在 <code>figures/</code>。以下源表也保存在 <code>tables/</code>。网页提供压缩版 <code>known_share_percent.csv.gz</code>，脚本在本地生成 <code>known_share_percent.csv</code>。</p><ul><li><a href="../../assets/paired/known_share_percent.csv.gz" download>known_share_percent.csv.gz</a></li>
+<li><a href="../../assets/paired/participant_known_share_delta.csv" download>participant_known_share_delta.csv</a></li>
+<li><a href="../../assets/paired/participant_Activity_delta.csv" download>participant_Activity_delta.csv</a></li>
+<li><a href="../../assets/paired/paired_pathways.csv" download>paired_pathways.csv</a></li>
+<li><a href="../../assets/paired/paired_gene_box.csv" download>paired_gene_box.csv</a></li>
+<li><a href="../../assets/paired/paired_common_alpha.csv" download>paired_common_alpha.csv</a></li></ul>
+</main></body></html>

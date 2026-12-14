@@ -1,0 +1,20 @@
+Record actual `packageVersion("PathwaySpectra")` and check the public interfaces required by the supplied script.
+This task only generates R code: do not read or execute files on my computer; I will run the code locally. The environment report below contains actual information. Choose available public interfaces accordingly. If a package required for this task is missing or a critical interface cannot be confirmed, identify the specific problem and the smallest remedy first. Do not automatically install, upgrade or downgrade software, and do not treat missing unrelated optional packages as a failure of every task.
+Environment report:
+[Paste the complete environment-check output, including the package-version table and sessionInfo()]
+Paths refer to data and result folders, not package libraries. I create them; installing software does not create them.
+
+I want to start from my own spatial expression matrix, spot metadata and original spatial images. Replace every bracketed field in this generic template first. Ask about unknown details; do not invent them.
+Read-only input directory: __INPUT_DIR__
+Existing output directory: __OUTPUT_DIR__
+Matrix: [exact names/compression of three 10x MTX files, or H5 filename]; feature columns: [ID/Symbol/optional feature-type positions]; species and identifiers: [fill in]; values: [confirm raw integer counts]; genes/spots: [fill in]; prior QC: [describe].
+Metadata: [UTF-8 CSV filename], one row per spot; unique key: [e.g. spot_id matching barcodes]; true sample/slice field: [e.g. sample_id and its real values].
+Spatial assets: [actual relative paths to image, coordinates and scale-factor files]; coordinate table: [header presence, column meanings and whether out-of-tissue spots occur]; image name: [fill in]. These assets must come from the same slice as the matrix.
+
+Task: read the matrix, construct a Seurat object with a Spatial assay, align all metadata by barcode, and load original images, coordinates and scale factors while retaining every input spot. Retain supplied genes. Do not add QC, normalize/log externally or invent sample IDs or coordinates. Gene sets: [matching species/ID GMT, or confirm hallmark for human Symbols]. Fit original spots with a fixed seed that you record. Save ps_spatial_result.rds in the output directory without overwriting inputs.
+Check the documented PathwaySpectra interfaces and the local R environment. If you cannot verify a function or argument, state what needs confirmation.
+Interface notes: ps_fit_spatial takes a spatial Seurat object first; gene_sets specifies the dictionary, species the species, assay the raw-count assay (constructed as Spatial here), and sample_column the true sample field. seed and num_cores set seed and cores. It returns a PS result object. It does not accept supercell or the bulk log parameter.
+Once the required environment and interfaces are confirmed, reply with one sentence about running in local R Console or RStudio, one complete R code block, and one sentence describing output location and later extraction/plotting use. Do not plot or claim execution now.
+Keep the code concise. Use normal line breaks. Match expression and metadata IDs one-to-one and retain all input samples (cells/spots). If IDs are missing, duplicated or inconsistent, explain and stop; do not silently discard samples by taking an intersection.
+
+10x genes/features/barcodes files are usually headerless: use the matching reader and confirmed feature-column positions, without inserting a gene_id header from a bulk-CSV convention. Map actual metadata fields to arguments such as sample_column. Cell/spot keys are unique; sample_id can repeat across cells/spots. Check the spatial-coordinate file's own header convention by version.

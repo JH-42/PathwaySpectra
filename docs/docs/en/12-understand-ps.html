@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Basic concepts: what PathwaySpectra computes</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/12-understand-ps.html">中文</a></nav><main><h1 id="basic-concepts-what-pathwayspectra-computes">Basic concepts: what PathwaySpectra computes</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/12-understand-ps.html">中文</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">From a gene table to biological processes</a></li>
+<li><a href="#tutorial-section-02">Uses of the four core measures</a></li>
+<li><a href="#tutorial-section-03">What you can explore after fitting</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="from-a-gene-table-to-biological-processes">From a gene table to biological processes</h2>
+<p>Gene expression measures RNA abundance. A pathway groups genes involved in a biological function.</p>
+<p>An expression matrix has genes in rows and samples in columns. A gene set lists the members of a pathway.</p>
+<p>PathwaySpectra fits the supplied pathways (Known) together with modules identified from the data (Unknown). In this tutorial, “programs” can refer to either.</p>
+<details>
+<summary>
+How does the interferon response show up in gene expression?
+</summary>
+<ol type="1">
+<li>Interferon binds receptors on the cell surface.</li>
+<li>Signaling proteins such as JAK and STAT change downstream gene expression.</li>
+<li>RNA sequencing measures these genes. PathwaySpectra estimates their collective expression signal.</li>
+</ol>
+</details>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="what-the-three-quantities-are-for"></a></p>
+<h2 id="uses-of-the-four-core-measures">Uses of the four core measures</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Output</th>
+<th>What it is</th>
+<th>What to check next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><a href="25-choosing-plots-and-share.html#share-guide">Activity</a></strong></td>
+<td>The strength of a pathway’s signal estimated from gene expression in one sample.</td>
+<td>Within a fit, check whether a few samples account for the group difference.</td>
+</tr>
+<tr>
+<td><strong><a href="25-choosing-plots-and-share.html#share-denominators">Share</a></strong></td>
+<td>The percentage of total Known Activity that this Known pathway accounts for.</td>
+<td>When Activity rises, check whether Share also rises.</td>
+</tr>
+<tr>
+<td><strong><a href="24-alpha.html#four-quadrants">Four quadrants</a> (ΔShare and <a href="24-alpha.html#using-alpha">α</a>)</strong></td>
+<td>Which group has the larger Share? Is the “return” above what we expect for that difference in Share?</td>
+<td>For A minus B, look for higher returns than expected in Q1 for A and Q3 for B. For lower returns, check Q4 for A and Q2 for B.</td>
+</tr>
+<tr>
+<td><strong><a href="29-condition-cost.html#using-condition-cost">Condition cost (CC, κ)</a></strong></td>
+<td>How much does the fit error increase if we require the same mean Activity in both groups?</td>
+<td>A large CC means other components struggle to account for the difference. Check genes with the largest increases in error first.</td>
+</tr>
+</tbody>
+</table>
+<p>Compare groups using the same dictionary and expression scale. See <a href="25-choosing-plots-and-share.html#share-denominators">Chapter 25</a> for plot denominators and a worked example.</p>
+
+
+<p><a id="tutorial-section-03"></a></p>
+<h2 id="what-you-can-explore-after-fitting">What you can explore after fitting</h2>
+<p>Check the plotted values in the CSV files. To change groups or plots, open <code>ps_result.rds</code> in the <a href="../../articles/quick-bulk-en.html#reuse-fit">quick bulk dialog</a>.</p>
+<p><a href="17-run-ps.html">Fit your data</a> and follow the <a href="18-plotting.html">plotting guide</a> from pathways to genes, or try the <a href="15-paired-treatment-workflow.html">paired example</a>.</p>
+<p>See <a href="20-model-and-estimands.html">Model and estimands</a> for the dictionary, joint fit and formulas.</p>
+
+
+
+</main></body></html>

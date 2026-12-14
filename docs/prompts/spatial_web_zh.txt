@@ -1,0 +1,20 @@
+记录实际 `packageVersion("PathwaySpectra")`，并核对所用脚本的公开接口要求。
+这是仅生成 R 代码的任务：不读取或执行我的本机文件，由我在本机运行代码。下方环境报告是实际信息，请据此选择可用公开接口。缺少本任务必要包或无法确认关键接口时，先指出具体问题和最小处理建议；不自动安装、升级或降级，不把无关可选包未安装当成整体失败。
+环境报告：
+[粘贴环境检查的完整输出，包括包版本表和 sessionInfo()]
+路径是数据与结果目录，不是软件包库；由我建立，安装软件不会自动创建。
+
+我希望从自己的空间表达矩阵、spot表及原始空间图像开始。以下是通用模板，请先替换全部方括号；未知项目向我询问，不编造。
+只读输入文件夹：__INPUT_DIR__
+结果文件夹（已存在）：__OUTPUT_DIR__
+矩阵：[10x MTX三文件准确文件名及压缩格式，或H5文件名]；features列：[编号/symbol/可选feature type位置]；物种与基因编号：[填写]；数值：[确认原始整数counts]；基因与spot数：[填写]；此前QC：[填写]。
+metadata：[UTF-8 CSV文件名]；每行一个spot，唯一键：[如spot_id，对应barcode]；真实样本/切片列：[如sample_id及真实值]。
+空间资产：[图像文件、坐标文件、缩放因子文件的实际相对路径]；坐标表：[是否有表头、各列含义、是否包含组织外spot]；图像命名：[填写]。这些资产应与表达矩阵来自同一切片。
+
+任务：自行读取矩阵，构建Spatial assay的Seurat对象，按barcode对齐全部metadata，加载原图像/坐标/缩放信息并保留匹配的全部输入spot。保留给定基因，不额外QC，不在外部归一化或取log，不编造样本编号或坐标。基因集：[与物种/编号匹配的GMT，或确认人Symbol使用hallmark]。按原spot拟合，使用并记录固定的随机种子；保存ps_spatial_result.rds到输出文件夹，不覆盖输入。
+核对 PathwaySpectra 的公开接口和本地 R 环境。无法核实函数或参数时，说明需要确认的具体内容。
+接口说明：ps_fit_spatial首个参数是Seurat空间对象；gene_sets指定字典，species指定物种，assay指定原始counts所在assay（本例构建为Spatial）；sample_column为真实样本列；seed和num_cores设置种子和核数。返回PS结果对象。接口不接受supercell，也不要加bulk的log参数。
+环境和关键接口已确认时，请一次给出：一句在本机R Console或RStudio运行的说明；一个完整R代码块；一句输出位置及psobj后续取数或作图用途。现在不作图，不声称已经执行。
+代码简洁，按步骤正常分行。表达矩阵与metadata必须按ID一一核对并保留全部输入样本（细胞/spot）；遇到缺失、重复或不匹配请明确说明并停止，不通过取交集静默丢弃。
+
+10x的genes/features/barcodes文件通常无表头，使用对应reader并按已确认列位置选择基因编号；不要套用bulk CSV规则插入gene_id表头。metadata列名须按真实字段映射到sample_column等参数；细胞/spot键唯一，sample_id可在多个细胞/spot行重复。空间坐标表有无表头须按文件版本单独核对。

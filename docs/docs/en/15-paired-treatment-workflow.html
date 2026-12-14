@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Paired-data exercise</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/15-paired-treatment-workflow.html">中文</a></nav><main><p><a id="tutorial-page-toc"></a> <a id="tutorial-section-01"></a></p>
+<h1 id="paired-data-exercise">Paired-data exercise</h1>
+<p>This example uses paired peripheral blood mononuclear cell (PBMC) samples from 28 participants in <a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">an influenza vaccination study</a> (<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>). Each participant provided one sample before vaccination (Pre) and one at the day 3 visit (Day3).</p>
+<p>After <a href="01-installation.html">installation</a>, save these three files in a folder named <code>GSE196793_paired</code>. In RStudio choose <strong>Session → Set Working Directory → Choose Directory</strong> and select that folder. Use <code>getwd()</code> to confirm the path.</p>
+<p><a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a> · <a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a> · <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a></p>
+<p>Match samples by <code>participant_id</code>. The table below should show a single sample for each participant at each visit. Fit both visits together and use <code>paired_by</code> to compare them within each participant.</p>
+<a id="tutorial-section-02"></a>
+<pre class="r"><code>library(PathwaySpectra)
+
+counts &lt;- as.matrix(read.csv(&quot;expression.csv&quot;, row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(&quot;metadata.csv&quot;, colClasses = &quot;character&quot;, check.names = FALSE)
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+print(table(metadata$participant_id, metadata$visit))
+exp &lt;- edgeR::cpm(edgeR::calcNormFactors(edgeR::DGEList(counts)))
+hallmark &lt;- readRDS(&quot;pinned_hallmark_symbol.rds&quot;)
+psobj &lt;- ps_fit_bulk(exp, gene_sets = hallmark, species = &quot;human&quot;, log = TRUE)
+
+saveRDS(psobj, &quot;ps_result.rds&quot;)
+write.csv(metadata, &quot;aligned_metadata.csv&quot;, row.names = FALSE)
+
+p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)
+print(p)</code></pre>
+<a id="tutorial-section-03"></a><a id="bulk-parameters"></a>
+<p><img src="../../assets/paired/paired_ifng_delta.png" alt="Paired differences in IFN-γ response Activity, Day3 minus Pre" width="647"></p>
+<p>Each point shows one participant’s Day3 minus Pre Activity for the IFN-γ response pathway. The difference was positive for 19 of 28 participants. The median difference was +0.0511.</p>
+<a id="tutorial-section-04"></a>
+<p><a href="../../data/matrix_demo_symbol/README_EN.html">Data sources</a> · <a href="16-full-reproduction.html">Reproduce from raw counts</a> · <a href="18-plotting.html">Read the plots</a></p>
+</main></body></html>

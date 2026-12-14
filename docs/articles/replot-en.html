@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make one plot at a time from a saved bulk fit · PathwaySpectra</title>
+<link rel="stylesheet" href="../tutorial.css">
+<style>
+nav{align-items:baseline;gap:.45rem 1rem}nav small{margin-left:auto}
+main h1{font-size:clamp(1.55rem,5vw,2rem);margin:0 0 .65rem}
+main h2{font-size:1.32rem;margin:1.65rem 0 .65rem}main h3{font-size:1.08rem;margin:1.35rem 0 .45rem}
+p,ol,pre,details{margin:.65rem 0}ol{padding-left:1.55rem}li+li{margin-top:.48rem}
+pre{padding:.75rem .95rem}pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{color:var(--ink);font-weight:600}aside{border-left-color:var(--ink);font-size:1rem}
+#all-samples,.options details{border:1px solid var(--line);border-radius:.3rem;padding:.6rem .85rem}
+#all-samples{margin:1rem 0;background:var(--tint)}#all-samples[open]{background:var(--bg)}
+a[download],button{display:inline-block;border:1px solid var(--ink);background:var(--tint);border-radius:.3rem;color:var(--ink);font:inherit;padding:.32rem .7rem;text-decoration:none;font-weight:600}
+button{font-size:.82rem;cursor:pointer;padding:.14rem .55rem;float:right;margin:0 0 .35rem .7rem}
+a[download]:is(:hover,:focus-visible),button:is(:hover,:focus-visible){background:var(--ink);color:var(--bg)}
+@media(max-width:35rem){body{padding:1rem}pre{font-size:.9rem;padding:.65rem}button{float:none;display:block;margin-left:auto}}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<nav><a href="home-en.html">Tutorial home</a><a href="quick-bulk-en.html">Quick bulk</a><a href="#dialogs">Use menus</a><a href="#code">Use R code</a><small><a href="replot-zh.html">中文</a></small></nav>
+<main>
+<h1>Make one plot at a time from a saved bulk fit</h1>
+<p><strong>Fit once. Choose the groups, pathway and colors for each plot.</strong></p>
+<details id="all-samples">
+<summary>Three or more groups? All samples are selected by default</summary>
+<p>In a <a href="quick-bulk-en.html">new analysis</a>, choose the grouping column and leave all samples checked. Save the full fit, then choose two groups for each plot. A paired comparison uses complete pairs without changing the original fit.</p>
+<p>Using the same fit keeps each sample’s Activity fixed across comparisons. Fitting samples together does not correct for batch effects.</p>
+<p><strong>Already fitted all samples?</strong> If you have an RDS file and a sample table, go to <a href="#dialogs">the menus</a>. If <code>psobj</code> and <code>metadata</code> are in R, skip to <a href="#save-fit">align and save</a>.</p>
+<p>Choose <strong>New analysis</strong> to include samples missing from the fit.</p>
+<h3>Fit 27 mouse bone marrow samples across seven time points</h3>
+<p>Download both files. When prompted, choose the RDS file first and the CSV second.</p>
+<p><a href="../data/lps_paper/BM_paper_input.rds" download>BM_paper_input.rds</a> <a href="../data/lps_paper/metadata.csv" download>metadata.csv</a></p>
+<pre class="r" data-example="many"><code>library(PathwaySpectra)
+input &lt;- readRDS(file.choose())
+metadata &lt;- read.csv(
+  file.choose(), check.names = FALSE, colClasses = "character",
+  fileEncoding = "UTF-8", na.strings = NULL
+)
+stopifnot(!anyDuplicated(metadata$sample_id),
+          setequal(colnames(input$linear_cpm), metadata$sample_id))
+psobj &lt;- ps_fit_bulk(
+  input$linear_cpm, gene_sets = input$hallmark,
+  species = "mouse", log = TRUE, seed = 12345, num_cores = 2
+)</code></pre>
+<p>For your own data, substitute your linear CPM or TPM matrix (genes in rows, samples in columns) and sample table. Match the species and gene sets to your gene IDs. For raw counts, follow the <a href="../docs/en/26-my-data-workflow.html#optional-two-group">Chapter 26 preprocessing steps</a> across all samples you plan to fit, including filtering, TMM normalization and conversion to CPM.</p>
+<h3 id="save-fit">Align and save the full fit</h3>
+<p>Set <code>id_col</code> below to your sample ID column.</p>
+<details>
+<summary>Sample IDs only in the row names? Run this line first</summary>
+<pre class="r" data-example="from-rows"><code>metadata$sample_id &lt;- rownames(metadata)</code></pre>
+</details>
+<p>Check that the IDs match one to one and put the rows in fit order.</p>
+<pre class="r" data-example="align-all"><code>id_col &lt;- "sample_id"
+ids &lt;- rownames(psobj$analysis_activity)
+stopifnot(id_col %in% names(metadata))
+key &lt;- metadata[[id_col]]
+stopifnot(!anyNA(key), all(nzchar(key)), !anyDuplicated(key),
+          setequal(ids, key))
+rownames(metadata) &lt;- key
+metadata &lt;- metadata[ids, , drop = FALSE]
+stopifnot(identical(rownames(metadata), ids))</code></pre>
+<p>Save both files in a new folder under the working directory.</p>
+<pre class="r" data-example="savefit"><code>out &lt;- tempfile("PS_all_", tmpdir = getwd())
+stopifnot(dir.create(out))
+rds &lt;- file.path(out, "ps_result.rds")
+saveRDS(psobj, rds)
+write.csv(metadata, file.path(out, "aligned_metadata.csv"),
+          row.names = FALSE, fileEncoding = "UTF-8")
+print(out)</code></pre>
+<h3>Make two comparisons from this fit</h3>
+<p>In the <a href="#dialogs">menus</a>, group by <code>timepoint</code> and keep <code>d0</code> as the reference. Choose <code>d0.5</code> first and <code>d2</code> for the next plot.</p>
+<p>In R, run this block followed by the <a href="#effects">mean difference plot</a>.</p>
+<pre class="r" data-example="multi1"><code>by_col &lt;- "timepoint"
+ref &lt;- "d0"
+cmp &lt;- "d0.5"
+table(metadata[[by_col]])</code></pre>
+<p>For the second plot, change this one line and rerun the same plot code.</p>
+<pre class="r" data-example="multi2"><code>cmp &lt;- "d2"</code></pre>
+</details>
+<h2 id="dialogs">Choose one plot from the menus</h2>
+<pre class="r" data-example="dialogs"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "en")</code></pre>
+<ol>
+<li>Choose <strong>Open a saved fit to regroup and plot</strong> and select <code>ps_result.rds</code>. Use <code>aligned_metadata.csv</code> beside it or a copy with edited groups. If you just completed a <a href="quick-bulk-en.html">new fit</a>, start at the next step.</li>
+<li>Select <strong>Preview and save one plot at a time</strong>. For the <a href="quick-bulk-en.html">eight mice</a>, group by <code>group</code> with <code>d0</code> as reference and <code>d0.5</code> as comparison. Choose unpaired samples. For paired data, select the pair ID column.</li>
+<li>Choose a plot, then a pathway, number of items or style as prompted. Choose a test if offered, then a palette. Sample plots offer boxplots or violins. With two complete pairs, only boxplots are available. Selecting a quadrant plot for paired samples prompts you to switch to batch export or choose an unpaired design.</li>
+<li id="sample-tests">Sample plots default to no test. With at least two independent samples per group, choose the Wilcoxon rank-sum test, Welch’s t test or limma. With at least three complete pairs, choose the Wilcoxon signed-rank test, paired t test or paired limma. Select raw P or BH q values. Results go to <code>statistics.csv</code>.<details><summary>How are tests calculated?</summary><p>Wilcoxon tests use exact P values when both groups have fewer than 50 samples and there are no ties. Otherwise they use a normal approximation with continuity correction. For paired samples, ties refer to absolute differences and include zero differences. The limma pathway model includes only testable pathways.</p></details></li>
+<li>Choose <strong>Save this plot</strong> for the recommended size. To <strong>Resize and save</strong>, resize the R graphics window or RStudio Plots pane, then press Enter in the console. Resizing Zoom alone has no effect. If either dimension exceeds 50 cm, the plot scales down proportionally. Or enter <code>18 12</code> for a width of 18 cm and height of 12 cm.</li>
+</ol>
+<aside>For the next plot, choose <strong>Same comparison, choose plot or style</strong> or <strong>Change comparison</strong>. Choose <strong>Exit</strong> when finished. Each save creates a folder beside the RDS, such as <code>PS_plot_activity_difference_20261214_153012</code>. It contains <code>plot.png</code>, <code>plot.pdf</code>, the comparison’s <code>metadata.csv</code> and an editable <code>replot.R</code>. Keep the original RDS.</aside>
+<p>For multiple plots or condition cost (CC), choose <a href="quick-bulk-en.html#reuse-fit">Export several plots together</a>. CC requires an additional constrained fit.</p>
+<h2 id="code">Make one plot at a time in R</h2>
+<p>The Quick bulk example uses two independent groups of four mice. For matched samples, see the <a href="../docs/en/15-paired-treatment-workflow.html">paired example</a>.</p>
+<h3>1. Choose ps_result.rds and load the sample table</h3>
+<p>Set <code>row.names</code> to your sample ID column. If the check fails, compare the IDs in both files.</p>
+<pre class="r" data-example="read"><code>library(PathwaySpectra)
+rds &lt;- file.choose()
+psobj &lt;- readRDS(rds)
+metadata &lt;- read.csv(
+  file.path(dirname(rds), "aligned_metadata.csv"),
+  row.names = "sample_id", check.names = FALSE, colClasses = "character",
+  fileEncoding = "UTF-8", na.strings = NULL
+)
+ids &lt;- rownames(psobj$analysis_activity)
+stopifnot(setequal(ids, rownames(metadata)))
+metadata &lt;- metadata[ids, , drop = FALSE]</code></pre>
+<h3 id="groups">2. Choose two groups</h3>
+<p>Set <code>by_col</code> to the grouping column. Differences are the comparison (<code>cmp</code>) minus the reference (<code>ref</code>).</p>
+<pre class="r" data-example="cmp"><code>by_col &lt;- "group"
+ref &lt;- "d0"
+cmp &lt;- "d0.5"
+table(metadata[[by_col]])</code></pre>
+<p>For the 27-sample fit above, set <code>by_col</code> to <code>"timepoint"</code>, keep <code>ref</code> at <code>"d0"</code> and use <code>"d0.5"</code> or <code>"d2"</code> for <code>cmp</code>.</p>
+<h3 id="effects">3. Plot differences in mean Activity</h3>
+<p>As in the first Quick bulk plot, show the eight Known pathways with the largest absolute mean differences, without significance tests. Positive values indicate a higher mean in the comparison group.</p>
+<pre class="r" data-example="effects"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  diff_stat = "mean", test = "none", top_n = 8
+)
+print(p)</code></pre>
+<aside>To switch groups, edit step 2 and rerun the plot you want through <code>print(p)</code>. To switch plots, run the relevant block below. Each plot replaces <code>p</code> in R, so <a href="#save">save</a> any plot you want to keep first.</aside>
+<h3>Choose another pathway or plot</h3>
+<p>For a single pathway or its genes, pick a full name from the list and assign it to <code>pathway</code>.</p>
+<pre class="r" data-example="choose"><code>known &lt;- ps_pathways(psobj, "known")
+print(known)
+pathway &lt;- "HALLMARK_INTERFERON_GAMMA_RESPONSE"
+stopifnot(pathway %in% known)</code></pre>
+<div class="options">
+<details>
+<summary>Activity by sample, with a choice of plot type, colors and title</summary>
+<p>Each point shows a sample’s Activity minus the reference mean. Try <code>"violin"</code> in place of <code>"boxplot"</code>, switch <code>"color1"</code> to <code>"color4"</code> or add <code>, title = "My pathway"</code> after the palette to set a custom title. Rerun this block.</p>
+<p>To display BH q values, insert <code>test = "wilcoxon", use_fdr = TRUE,</code> before the <code>palette</code> line. Adjustment covers all testable Known pathways for this measure and comparison, even when only one is shown. Unknown modules are adjusted separately.</p>
+<pre class="r" data-example="samples"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  pathways = pathway, type = "delta", plot_type = "boxplot",
+  palette = "color1"
+)
+print(p)</code></pre>
+</details>
+<details>
+<summary>Differences in mean Known Share</summary>
+<p>For each sample, Share is the pathway’s percentage of total Known Activity. Differences are in percentage points.</p>
+<pre class="r" data-example="share"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  measure = "known_share", diff_stat = "mean", test = "none", top_n = 8
+)
+print(p)</code></pre>
+</details>
+<details>
+<summary>Expression of genes in the selected pathway</summary>
+<p>This example shows up to six member genes with the largest absolute mean differences. To add a Wilcoxon test, set <code>method = "wilcoxon"</code> and choose <code>label = "fdr"</code> for BH q values or <code>label = "p"</code> for raw P values. Tested genes are ranked by increasing P value, with larger absolute mean differences first among ties. BH adjustment covers all testable genes in this pathway.</p>
+<pre class="r" data-example="genes"><code>markers &lt;- ps_find_markers(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  pathway = pathway, method = "none",
+  interval_features = character(), adjustment_scope = "selected"
+)
+p &lt;- ps_gene_plot(markers, pathway = pathway,
+                  type = "boxplot", label = "none", top_n = 6)
+print(p)</code></pre>
+</details>
+<details>
+<summary>Share and Activity quadrants (δ) for independent samples</summary>
+<p>For α, choose <a href="../docs/en/24-alpha.html#four-quadrants">Share and excess return quadrants (α)</a> in the plot menu. The eight mice in this example fall below the minimum sample count for α.</p>
+<p>The axes show change in Share and the observed association between adjusted Activity and group. This plot does not adjust for pairing or estimate α.</p>
+<pre class="r" data-example="observed"><code>p &lt;- ps_market_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  alpha = FALSE, output = "plot", top_per_quadrant = 1
+)
+print(p)</code></pre>
+</details>
+</div>
+<h3 id="save">Save the current plot</h3>
+<p>After <code>print(p)</code>, resize the graphics window or Plots pane, then run this block. Each save creates a new 600 dpi PNG beside the RDS. The console prints its path.</p>
+<pre class="r" data-example="saveplot"><code>size &lt;- grDevices::dev.size("cm")
+png_file &lt;- tempfile("plot_", tmpdir = dirname(rds), fileext = ".png")
+ggplot2::ggsave(
+  png_file, plot = p, width = size[1], height = size[2],
+  units = "cm", dpi = 600, bg = "white"
+)
+print(png_file)</code></pre>
+<p>For a fixed size, replace the first line with <code>size &lt;- c(18, 12)</code>. The two numbers are width and height in centimeters.</p>
+<p><a href="../docs/en/18-plotting.html">Interpret the plots</a> · <a href="../docs/en/25-choosing-plots-and-share.html">More plots and Share</a> · <a href="quick-bulk-en.html#reuse-fit">Batch plots</a></p>
+</main>
+<script>
+function showFullFit() {
+  if (location.hash === "#all-samples" || location.hash === "#save-fit") {
+    document.getElementById("all-samples").open = true;
+    document.getElementById(location.hash.slice(1)).scrollIntoView();
+  }
+}
+showFullFit();
+window.addEventListener("hashchange", showFullFit);
+const zh = document.documentElement.lang === "zh-CN";
+for (const pre of document.querySelectorAll("pre.r")) {
+  const code = pre.querySelector("code");
+  const button = document.createElement("button");
+  button.type = "button";
+  const label = zh ? "复制" : "Copy";
+  button.textContent = label;
+  button.onclick = async () => {
+    const select = () => {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+    } catch {
+      select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch {}
+      if (!ok) {
+        button.textContent = zh ? "已选中，请手动复制" : "Selected. Copy manually";
+        return;
+      }
+      window.getSelection().removeAllRanges();
+    }
+    button.textContent = zh ? "已复制" : "Copied";
+    window.setTimeout(() => { button.textContent = label; }, 1600);
+  };
+  pre.prepend(button);
+}
+</script>
+</body>
+</html>

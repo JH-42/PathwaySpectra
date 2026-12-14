@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GSE196793 配对 PBMC 样本</title><link rel="stylesheet" href="../../tutorial.css"></head>
+<body><nav><a href="../../index.html">教程首页</a><a href="../../docs/zh/index.html">目录</a><a href="README_EN.html">English</a></nav><main>
+<h1 id="symbol-matrix-exercise--symbol-矩阵练习">GSE196793 配对 PBMC 样本</h1>
+<p>做<a href="../../docs/zh/15-paired-treatment-workflow.html">配对练习</a>时，请将 <a href="expression.csv" download>expression.csv</a>、<a href="metadata.csv" download>metadata.csv</a> 和 <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a> 保存到同一文件夹。</p>
+<h2 id="来源与处理--provenance-and-preparation">样本来源与计数处理</h2>
+<p><a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">原研究</a>在接种流感疫苗前、接种后第 3 天和第 7 天采集了 28 名参与者的外周血单个核细胞（PBMC），并进行了 bulk RNA 测序。本练习选取 <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a> 中接种前（<code>Pre</code>）和第 3 天随访（<code>Day3</code>）的样本。每人在两个时间点各有一份样本。</p>
+<p>计数矩阵中有 56 个样本列，列名与样本表中的 <code>sample_id</code> 一一对应。<a href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE196nnn/GSE196793/matrix/GSE196793_series_matrix.txt.gz">GEO 系列矩阵</a>记录了样本名称、登录号（<code>gsm</code>）和采样时间。例如，<code>0029-0</code> 和 <code>0029-3</code> 的 <code>participant_id</code> 都是 <code>P0029</code>，两个时间点用 <code>visit</code> 区分。</p>
+<p><a href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE196nnn/GSE196793/suppl/GSE196793_htseq_counts.txt.gz">HTSeq 计数表</a>有 58,306 个 Ensembl 基因 ID。我们使用 <code>AnnotationDbi::mapIds</code> 和 <code>org.Hs.eg.db</code> 3.17.0 获取基因名，参数为 <code>keytype = "ENSEMBL"</code>、<code>column = "SYMBOL"</code> 和 <code>multiVals = "asNA"</code>。<a href="geo_ensembl_symbol_map.csv">映射表</a>保留了 35,190 个能明确对应到一个基因名的 ID。<a href="../../scripts/prepare_gse196793_paired.R">数据准备脚本</a>将同一基因名对应的多行计数相加，得到 35,156 行。第一列 <code>symbol</code> 是基因名。</p>
+<p>练习中将全部 56 份样本一起做 TMM 标准化，再用线性尺度的 CPM 一次拟合全部样本。<a href="../../docs/zh/16-full-reproduction.html">第 16 章</a>介绍如何用 GEO 数据生成这两个 CSV 文件。</p>
+<h2 id="example-hallmark-sets">示例所用的 Hallmark 基因集</h2>
+<p><a href="../../docs/zh/15-paired-treatment-workflow.html">配对练习</a>和<a href="../../docs/zh/04-ai-assisted.html">AI 辅助 bulk 示例</a>都使用 <code>pinned_hallmark_symbol.rds</code> 中保存的人类 Hallmark 基因集。可选文件 <a href="hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a> 保留 msigdbr 7.5.1 人类 Symbol 预设的顺序。</p>
+<p>可选文件 <a href="hallmark_symbol.gmt" download>hallmark_symbol.gmt</a> 保留 <a href="https://data.broadinstitute.org/gsea-msigdb/msigdb/release/7.5.1/h.all.v7.5.1.symbols.gmt">MSigDB 7.5.1 发布文件</a>的顺序。该文件于 2026-10-07 下载，包含 50 组人类 Hallmark 基因集，共 4,383 个不同的基因名。MSigDB © Broad Institute, Massachusetts Institute of Technology, and Regents of the University of California. CC BY 4.0 · <a href="https://www.gsea-msigdb.org/gsea/msigdb_license_terms.jsp">使用条款</a>。</p>
+<h2>文件校验值</h2>
+<table><thead><tr><th>文件</th><th>SHA256</th></tr></thead><tbody>
+<tr><td><a href="expression.csv" download>expression.csv</a></td><td><code style="overflow-wrap:anywhere">8F46F682303F77FAF7185663AA665A1D819CE201C44900EC2A8C699C411EFC4F</code></td></tr>
+<tr><td><a href="metadata.csv" download>metadata.csv</a></td><td><code style="overflow-wrap:anywhere">F032487EC40D015A658A979AAB146236C288AC16F60654F1574D6921244E6F3B</code></td></tr>
+<tr><td><a href="geo_ensembl_symbol_map.csv" download>geo_ensembl_symbol_map.csv</a></td><td><code style="overflow-wrap:anywhere">3BFB298459A6234B39EDF18C61FA255980C8BC3CFB580800DFE37DEEC4629C74</code></td></tr>
+<tr><td><a href="hallmark_symbol.gmt" download>hallmark_symbol.gmt</a></td><td><code style="overflow-wrap:anywhere">C4BF359EFB63429208C6BABBB9D5C8F4E135D65B26D7B8792319114B9B4CCD9C</code></td></tr>
+<tr><td><a href="hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a></td><td><code style="overflow-wrap:anywhere">0B2C48444D448980FBD158C9569E153A1CF3D327FE7F11DFACFF6C701D3D1AB4</code></td></tr>
+<tr><td><a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a></td><td><code style="overflow-wrap:anywhere">EA893AE913A68892F3E28C935A5500D135CE87F542A8B739EED8D2665A0C0192</code></td></tr>
+</tbody></table></main></body></html>

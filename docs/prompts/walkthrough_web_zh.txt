@@ -1,0 +1,19 @@
+记录实际 `packageVersion("PathwaySpectra")`，并核对所用脚本的公开接口要求。
+这是仅生成 R 代码的任务：不读取或执行我的本机文件，由我在本机运行代码。下方环境报告是实际信息，请据此选择可用公开接口。缺少本任务必要包或无法确认关键接口时，先指出具体问题和最小处理建议；不自动安装、升级或降级，不把无关可选包未安装当成整体失败。
+环境报告：
+[粘贴环境检查的完整输出，包括包版本表和 sessionInfo()]
+路径是数据与结果目录，不是软件包库；由我建立，安装软件不会自动创建。
+
+我第一次使用 PathwaySpectra，希望从下述公开 bulk 表达矩阵和样本表开始完成分析。
+只读输入文件夹：__INPUT_DIR__
+结果文件夹（已存在）：__OUTPUT_DIR__
+
+使用 GSE196793 的 PBMC 计数。UTF-8 文件 expression.csv 首列为 symbol，含 35,156 个不同的人类基因符号，其余 56 列为样本的整数计数。按文本读取 metadata.csv，保留 sample_id、participant_id、visit 和 gsm。28 名参与者各有一份 Pre 和一份 Day3 样本。用 check.names=FALSE 保留 0029-0 和 0029-3 等原始列名。按 sample_id 对齐，核实每个 participant_id 在每个时间点恰好有一份样本。
+
+用 readRDS() 读取 pinned_hallmark_symbol.rds，将所得的 50 个人类 Hallmark 基因集列表作为 gene_sets。对 56 份样本一起做 edgeR TMM 归一化，按有效文库大小计算线性 CPM，调用 ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE) 拟合一次。沿用并记录默认种子。保留全部输入行，由包执行表达过滤。拟合前不另取对数。不要将样本表传给 ps_fit_bulk。 在输出目录保存 ps_result.rds 和 aligned_metadata.csv。样本表保留全部原始字段，按表达矩阵列顺序排列。不要改写输入文件。
+
+核对 PathwaySpectra 的公开接口和本地 R 环境。无法核实函数或参数时，说明需要确认的具体内容。
+
+环境和关键接口已确认时，请一次给出：一句话说明在本机R Console或RStudio运行；一个完整R代码块，自行组织读入、对齐、归一化、拟合和保存，代码简洁，正常分行；最后简述输出文件位置和结果对象后续可取数或作图。此次不作图。你提供代码，尚未在我的电脑执行。
+
+代码简洁，按步骤正常分行。表达矩阵与metadata必须按ID一一核对并保留全部输入样本；遇到缺失、重复或不匹配请明确说明并停止，不通过取交集静默丢弃。

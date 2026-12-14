@@ -1,0 +1,16 @@
+Example bulk prompt for the included Symbol data.
+
+I am using PathwaySpectra for the first time. Please generate R code that can run locally for the real bulk dataset below. Include checks for required packages in the generated R code.
+Read-only input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+
+Files:
+Use GSE196793 PBMC counts. The UTF-8 file expression.csv has 35,156 distinct human gene symbols in its first column (symbol) and 56 sample columns of integer counts. Read metadata.csv as text and keep sample_id, participant_id, visit and gsm. Each of 28 participants has one Pre and one Day3 sample. Preserve sample names such as 0029-0 and 0029-3 with check.names=FALSE. Match samples by sample_id and confirm one sample per participant_id and visit.
+
+Read pinned_hallmark_symbol.rds with readRDS() and supply the resulting list of 50 human Hallmark sets as gene_sets. Normalize all 56 samples together with edgeR TMM, compute linear CPM using effective library sizes and fit once with ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE). Use the default seed and record it. Keep all input rows for the package to filter. Do not log-transform CPM before fitting. Do not supply metadata to ps_fit_bulk. Save ps_result.rds and metadata_aligned.csv in the output directory. Retain all original metadata columns and align rows to expression columns. Leave inputs unchanged.
+
+Requirements:
+1. Preserve input column names and IDs exactly, including hyphens, without automatic renaming. Check one-to-one correspondence between the tables by ID and retain all samples. Stop on duplicate, missing or mismatched IDs; do not take an intersection or leave NAs introduced by alignment.
+2. Export every original metadata field name and value. sample_id must remain an ordinary column with a header, not an unnamed row-name column. Do not add an extra row-name column.
+3. Include necessary package loading or namespaces. Keep the code concise. Use normal line breaks. Omit repeated loading and unnecessary intermediate steps.
+4. Respond only in this order: one sentence saying to run the code in local R Console or RStudio; one complete R code block; one sentence explaining the output location after successful execution and that the result can be used for data extraction or plotting. Do not plot now, invent undocumented PS functions, or claim you have executed code or saved files on my computer.

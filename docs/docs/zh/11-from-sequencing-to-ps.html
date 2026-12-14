@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>测序公司交付的文件，以及何时可用于 PathwaySpectra</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/11-from-sequencing-to-ps.html">English</a></nav><main><p><a id="what-your-sequencing-provider-delivers-and-when-it-is-ready-for-pathwayspectra"></a> <a id="测序公司交付了什么做到哪一步才能用-pathwayspectra"></a></p>
+<h1 id="测序公司交付的文件以及何时可用于-pathwayspectra">测序公司交付的文件，以及何时可用于 PathwaySpectra</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/11-from-sequencing-to-ps.html">English</a> · <a href="00-start-here.html">从零开始</a> · <a href="10-glossary.html">术语表</a> · <a href="03-input-formats.html">准备表格</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">先看文件名和表头</a></li>
+<li><a href="#tutorial-section-02">如果手头只有 FASTQ</a></li>
+<li><a href="#tutorial-section-03">Bulk RNA 测序：给测序公司的请求</a></li>
+<li><a href="#tutorial-section-04">单细胞和空间测序需要不同的材料</a></li>
+<li><a href="#tutorial-section-05">给 AI 的简短数据说明</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a> <a id="look-at-filenames-and-table-headings-first"></a></p>
+<h2 id="先看文件名和表头">先看文件名和表头</h2>
+<p>PathwaySpectra 的输入是基因表达矩阵。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>手头的文件</th>
+<th>通俗说明</th>
+<th>是否已可直接用于本 PathwaySpectra 教程？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.fastq</code> / <code>.fastq.gz</code></td>
+<td>每个位点都附带质量分数的短序列，<code>.gz</code> 表示经过压缩。</td>
+<td>需先完成上游处理。</td>
+</tr>
+<tr>
+<td><code>.bam</code></td>
+<td>通常是比对到参考基因组的读段，也可能包含未比对上的读段。</td>
+<td>并非表达矩阵，需使用恰当的注释对基因进行定量。</td>
+</tr>
+<tr>
+<td>counts / 读段计数表</td>
+<td>各样本中分配到每个基因的读段或片段数。</td>
+<td>按 <a href="03-input-formats.html#tutorial-section-06">bulk 输入指南</a> 处理为线性 CPM。</td>
+</tr>
+<tr>
+<td>TPM / CPM 表</td>
+<td>经特定方式归一化后的基因表达量。</td>
+<td>确认单位和基因 ID，再按 <a href="03-input-formats.html#tutorial-section-06">bulk 输入指南</a> 使用线性矩阵。</td>
+</tr>
+<tr>
+<td>FPKM 或 RPKM 表</td>
+<td>经基因长度和测序深度校正的表达量。</td>
+<td>各样本使用同一份完整基因清单，再将线性数值换算为 TPM。见 <a href="03-input-formats.html#tutorial-section-06">bulk 输入指南</a>。</td>
+</tr>
+<tr>
+<td>已取对数的矩阵</td>
+<td>数值已经过测序方说明的对数转换。</td>
+<td>确认是非负的 <code>log2(CPM + 1)</code> 或 <code>log2(TPM + 1)</code> 后，使用 <code>log = FALSE</code>。</td>
+</tr>
+<tr>
+<td>差异基因表、火山图或 PDF 报告</td>
+<td>已完成的比较结果，常包含 <code>logFC</code> 或 <code>PValue</code> 等列。</td>
+<td>需另行索取完整的基因 × 样本表达矩阵。</td>
+</tr>
+<tr>
+<td>10x <code>matrix.mtx.gz</code> + <code>features.tsv.gz</code> + <code>barcodes.tsv.gz</code>，或对应的 <code>.h5</code></td>
+<td>计数、基因/特征列表及细胞或 spot ID，三者共同构成一份完整数据集。</td>
+<td>RNA 计数可用于<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单细胞教程</a>，空间数据则还需图像和坐标文件。</td>
+</tr>
+<tr>
+<td><code>.rds</code></td>
+<td>由 R 保存的数据或结果文件，单看扩展名无法判断其中内容。</td>
+<td>需确认其中存放的是矩阵、Seurat 数据还是 PathwaySpectra 结果，详见<a href="10-glossary.html">术语表</a>。</td>
+</tr>
+</tbody>
+</table>
+<p>FASTQ 保存读段及逐碱基质量。双端测序的 R1、R2 是同一片段的两端。<a href="https://www.ncbi.nlm.nih.gov/sra/docs/submitformats/">NCBI 官方格式指南</a></p>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="if-you-only-have-fastq"></a> <a id="只有-fastq-怎么办"></a></p>
+<h2 id="如果手头只有-fastq">如果手头只有 FASTQ</h2>
+<p>bulk RNA-seq 从读段到表达表，需要质控、比对或定量，再汇总到基因。</p>
+<p>常用 <a href="https://github.com/alexdobin/STAR">STAR</a> 比对、<a href="https://subread.sourceforge.net/featureCounts.html">featureCounts</a> 计数，或用 <a href="https://salmon.readthedocs.io/en/latest/salmon.html">Salmon</a> 定量后汇总到基因。记录物种、基因组和注释版本、双端设置及链特异性。</p>
+<p>手头只有 FASTQ 时，可向测序服务商索取基因表达表。</p>
+<p>拟合需完整的基因 × 样本矩阵、表达单位和基因编号类型。组间比较还需样本分组和配对信息。</p>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="bulk-rna-sequencing-a-request-to-the-company"></a> <a id="普通-bulk-rna-测序可以直接发给公司的话"></a></p>
+<h2 id="bulk-rna-测序给测序公司的请求">Bulk RNA 测序：给测序公司的请求</h2>
+<p>把方括号换成项目信息。</p>
+<pre class="text"><code>我要用 PathwaySpectra 分析 [人/小鼠] 的普通 bulk RNA 测序。
+请交付全基因级、基因在行/样本在列的原始 read-count 矩阵，
+不要只给差异基因；如可提供完整线性 TPM 表，也请一并交付。
+请保留唯一的基因标识符值和真实样本编号；首列标题不限，
+请注明使用的是 gene symbol、Ensembl gene ID 还是 Entrez ID。Entrez ID 需要匹配的自定义基因集，不能直接使用 Symbol 预设。
+请说明是哪一种，Ensembl 是否带版本号，并提供编号对应表。
+请说明 counts 统计的是 reads 还是双端片段、定量方法和软件版本，
+参考基因组及基因注释版本，以及过滤、标准化和 log 转换的具体步骤。
+请附样本编号与原始 FASTQ 文件对应关系、测序/QC 报告；
+如果只有 FPKM 或 RPKM，请提供完整基因集合并说明是否为未经 log 的线性数值。
+我们的实际样本分组是 [填写真实设计]。请按我们的样本信息附上样本表；
+供者/动物编号、生物学与技术重复、配对关系和已知批次不要混在一起。
+若目前只交付 FASTQ/BAM，请确认能否继续处理到上述基因表达表并说明安排。</code></pre>
+<p>从实验记录补齐处理组和配对关系。</p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="single-cell-and-spatial-sequencing-need-different-materials"></a> <a id="单细胞和空间测序要的是另一套数据"></a></p>
+<h2 id="单细胞和空间测序需要不同的材料">单细胞和空间测序需要不同的材料</h2>
+<p>10x 单细胞数据用 Cell Ranger 输出的 filtered Gene Expression 原始 UMI 矩阵。<a href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-outputs-mex-matrices">10x 官方矩阵文档</a></p>
+<p>经典 Visium 数据需同一次 Space Ranger 运行的矩阵、组织图像和 spot 坐标。<a href="https://www.10xgenomics.com/support/software/space-ranger/latest/analysis/outputs/output-overview">Space Ranger 官方输出文档</a></p>
+<p>在方括号中填入测序类型。</p>
+<pre class="text"><code>我要分析 [10x 单细胞 RNA / 经典 Visium 空间 RNA] 数据。
+请提供处理后的原始 RNA UMI 计数：filtered Gene Expression 矩阵，
+以及匹配的基因/features 清单和细胞/spot barcodes（MEX 三件套或 H5），
+请不要只提供 TPM、FPKM、SCT、integrated 或已经 log 的矩阵。
+请说明 Cell Ranger/Space Ranger 版本、参考/注释、物种、编号类型和 QC。
+请给出每个矩阵及 barcode 对应的真实样本/供者/切片；
+若有混样，请提供拆分后的真实样本对应关系。
+空间数据还请交付同一次运行的完整 spatial 目录：组织图像、坐标及缩放文件。
+如交付 Seurat RDS，请说明 RNA/Spatial assay 的原始 counts 在哪里、
+此前删除过哪些细胞/位置/基因，并保留可追溯的原始输出。</code></pre>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="a-short-data-description-for-ai"></a> <a id="给-ai-的最简数据说明"></a></p>
+<h2 id="给-ai-的简短数据说明">给 AI 的简短数据说明</h2>
+<p><strong>给数据准备助手的提示词。</strong>尚不清楚的细节可填“待确认”。使用网页聊天时，可上传受支持的文件，或直接粘贴列名与几行真实数据。本地 AI则能检查已获读取权限的文件。输入核对无误后，按<a href="04-ai-assisted.html">第 4 章的网页和本地 AI 路线</a>运行分析。</p>
+<pre class="text"><code>我要用 PathwaySpectra 分析自己的数据。
+数据类型：[bulk / 单细胞 / 经典 Visium 空间]；物种：[人/小鼠]。
+文件位置：[实际文件或文件夹]；我知道的单位和转换：[填写，未知则待确认]。
+基因编号：[symbol / Ensembl gene ID，是否带版本号 / 待确认]。
+目标：[只计算通路结果 / 比较真实两组 / 画空间分布]。
+样本及分组信息：[提供真实表；不做比较则说明]。
+请先检查材料是否足够，向我用普通语言列出缺项。
+建议与物种、编号匹配的公共通路集合或我的自定义名单；先列出准备步骤。</code></pre>
+<p>表格格式见<a href="03-input-formats.html">表达表与样本表</a>，软件起步见<a href="00-start-here.html">入门指南</a>，基因、通路与图表说明见<a href="12-understand-ps.html">基因、通路与 PathwaySpectra 结果</a>。</p>
+
+</main></body></html>

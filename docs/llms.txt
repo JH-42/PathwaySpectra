@@ -1,0 +1,14 @@
+# PathwaySpectra
+
+> R package that fits Known pathways, data-derived Unknown modules and a Background component jointly to bulk, single-cell or spatial expression, so pathways compete for the same expression signal. It reports Activity, Share, condition cost and excess return (alpha).
+
+Read the agent guide first. It covers what to ask the user, input scale rules, entry functions and a runnable example.
+
+- [Agent guide (AGENTS.md)](https://raw.githubusercontent.com/JH-42/PathwaySpectra/main/AGENTS.md): start here
+- [Full AI reference, English](https://jh-42.github.io/PathwaySpectra/AI-context.html)
+- [Full AI reference, Chinese](https://jh-42.github.io/PathwaySpectra/AI-context_CN.html)
+- [Installation](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html)
+- [Form for a two-group bulk analysis, English](https://raw.githubusercontent.com/JH-42/PathwaySpectra/main/docs/prompts/real_data_form_en.txt)
+- [Form for a two-group bulk analysis, Chinese](https://raw.githubusercontent.com/JH-42/PathwaySpectra/main/docs/prompts/real_data_form_zh.txt)
+
+A chat AI without code execution writes R code for the user to run locally and does not claim it ran.

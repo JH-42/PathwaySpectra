@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>单细胞绘图：将 PathwaySpectra 数值映射到 UMAP 上</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/22-single-cell-visualization.html">English</a></nav><main>
+<p><a id="single-cell-plots-put-pathwayspectra-values-on-a-umap"></a> <a id="单细胞怎么看把-pathwayspectra-分数画在-umap-上"></a></p>
+<h1 id="单细胞绘图将-pathwayspectra-数值映射到-umap-上">单细胞绘图：将 PathwaySpectra 数值映射到 UMAP 上</h1>
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单样本单细胞拟合</a> · <a href="21-visualization-gallery.html">原生图库</a> · <a href="../en/22-single-cell-visualization.html">English</a></p>
+<p>这六张图把同一批细胞的通路结果画回原有的 RNA UMAP，并按聚类汇总。</p>
+<details>
+<summary>
+这六张图的输入数据与展示步骤
+</summary>
+<p>PBMC3k 质控后保留 2,638 个细胞、50 条 Hallmark 通路。沿用 Seurat 的 8 个 RNA 聚类（0–7）。</p>
+</details>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#prepare">关联您的结果</a></li>
+<li><a href="#choose-plot">选择问题与图表</a></li>
+<li><a href="#clusters">1 · PBMC3k 细胞分簇</a></li>
+<li><a href="#activity">2 · IFN-γ 响应活性 UMAP</a></li>
+<li><a href="#share">3 · IFN-γ 响应份额 UMAP</a></li>
+<li><a href="#violins">4 与 5 · 各簇的活性和份额分布</a></li>
+<li><a href="#heatmap">6 · 六条通路的簇间比较</a></li>
+<li><a href="#metadata">FeaturePlot 分母陷阱</a></li>
+</ul>
+</details>
+<p><a id="复现-pbmc3k-示例"></a> <a id="prepare"></a> <a id="prepare-values-for-your-umap"></a> <a id="为现有-umap-准备数值"></a></p>
+<h2 id="为-umap-准备数值">为 UMAP 准备数值</h2>
+<p>运行下方的 Seurat 示例前，<code>seu</code> 须含 RNA UMAP 和 <code>seurat_clusters</code>。第 07 章的完整脚本把计数和元数据保存为 <code>output/pbmc3k/seurat_input.rds</code>。下方的 PBMC3k 绘图脚本按条形码匹配已提供的坐标、聚类和拟合结果，再导出图表。换用自己的样本时，先在 Seurat 中完成聚类和 <code>RunUMAP()</code>。</p>
+<p>准备含 UMAP 的 <code>seu</code> 和同一批细胞的 <code>psobj</code>。按细胞条形码对齐，热图使用<a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">聚类表</a>。</p>
+<pre class="r"><code>library(Seurat)
+
+# 按细胞条形码匹配通路 Activity 与 UMAP 坐标
+cells &lt;- colnames(seu)
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+seu$PS_selected_Activity &lt;- psobj$activity[cells, target]
+seu$PS_selected_Share &lt;- PathwaySpectra::ps_known_coefficient_share(psobj, unit = &quot;display&quot;)[cells, target]</code></pre>
+<details>
+<summary>
+复现六张已保存的示例图
+</summary>
+<h2 id="reproduce-the-pbmc3k-example">
+复现 PBMC3k 示例
+</h2>
+<p>可直接选择下载的 <code>.csv.gz</code> 文件，R 会自动解压读取。</p>
+<p>按代码中的顺序选择<a href="../../scripts/render_single_cell_gallery.R">绘图脚本</a>、同次分析的 <code>seurat_input.rds</code> 和 <code>ps_result.rds</code>，以及<a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">固定坐标表（.csv.gz）</a>。脚本按细胞条形码对齐绘图数据。</p>
+<p>先运行 <code>install.packages(c("ragg", "openssl"))</code>。图保存在拟合文件旁的 <code>NEW_OUTPUT</code> 目录。</p>
+<pre class="r"><code>script_file &lt;- file.choose() # render_single_cell_gallery.R
+seurat_file &lt;- file.choose() # 同次拟合的 seurat_input.rds
+ps_file &lt;- file.choose()     # 同次拟合的 ps_result.rds
+coords_file &lt;- file.choose() # cell_plot_values.csv.gz
+Sys.setenv(PS_TUTORIAL_COORDINATES_CSV = coords_file)
+out &lt;- file.path(dirname(ps_file), &quot;NEW_OUTPUT&quot;)
+Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+        args = shQuote(c(script_file, seurat_file, ps_file, out)))
+list.files(out)</code></pre>
+<details>
+<summary>
+可选：PPTX 导出与引用
+</summary>
+<p>如需输出可编辑 PPTX，请先运行 <code>install.packages("export")</code>。</p>
+<p>展示方法引用：<a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a>。</p>
+</details>
+<p>六图示例使用下列 Hallmark 通路。画自己的数据时，在 FeaturePlot 示例中设置 <code>target</code> 并修改图题。</p>
+<p><strong>在查看图形之前就先选定程序。</strong>两张得分 UMAP 和两张小提琴图都展示 <code>HALLMARK_INTERFERON_GAMMA_RESPONSE</code>。热图则使用预先选定的六个 Hallmark 程序，分别是 IFN-γ、IFN-α、TNF-α/NF-κB、IL6-JAK-STAT3、氧化磷酸化和糖酵解。</p>
+<a id="六张图分别解决什么问题"></a> <a id="choose-plot"></a>
+<h2 id="what-does-each-plot-answer">
+每张图回答什么问题？
+</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>问题</th>
+<th>图形</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>各分组位于嵌入空间的什么位置？</td>
+<td>PBMC3k 细胞分簇 UMAP</td>
+<td>先记住各分组所在的位置，等具备标志基因证据后再注释细胞类型</td>
+</tr>
+<tr>
+<td>哪里的程序信号更强？</td>
+<td>IFN-γ 响应活性 UMAP</td>
+<td>在分组内部对照色标观察数值变化，再通过小提琴图查看该组细胞的整体分布</td>
+</tr>
+<tr>
+<td>哪里的 Share 更高？</td>
+<td>IFN-γ 响应份额 UMAP</td>
+<td>与 Activity 图对照查看，确认 Share 的变化是否伴随着信号强度的变化</td>
+</tr>
+<tr>
+<td>组间差异是由大多数细胞共同驱动的，还是由少数高值细胞拉动的？</td>
+<td>活性和份额小提琴图</td>
+<td>查看散点、分布形态和细胞数，若数据包含多个供体，请在供体水平上做比较</td>
+</tr>
+<tr>
+<td>多个程序各自在哪些分组中相对更高？</td>
+<td>平均活性热图</td>
+<td>先在同一行内横向比较，再回到原始数值和成员基因做核查</td>
+</tr>
+</tbody>
+</table>
+<p>UMAP 上相邻的细胞 RNA 表达相似。三张 UMAP 图共用坐标，可直接对照同一批细胞。</p>
+</details>
+<a id="clusters"></a>
+<details>
+<summary>
+PBMC3k 细胞分簇 UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_clusters.png" alt="按八个 Seurat 细胞簇着色的 2,638 个 PBMC3k 细胞的 UMAP" width="518"></p>
+<p>每个点代表一个细胞，颜色标出原有的 Seurat 聚类。</p>
+<pre class="r"><code>Seurat::DimPlot(seu, reduction = &quot;umap&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">坐标、聚类与 IFN-γ 响应数值 (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+<a id="activity"></a>
+<details>
+<summary>
+IFN-γ 响应活性 UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_ifng_activity.png" alt="PBMC3k 细胞的 UMAP，颜色深浅表示 IFN-γ 响应通路活性" width="518"></p>
+<p>颜色越深，拟合的 IFN-γ 响应 Activity 越高。</p>
+<pre class="r"><code>Seurat::FeaturePlot(seu, features = &quot;PS_selected_Activity&quot;, reduction = &quot;umap&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">源 CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+<a id="share"></a>
+<details>
+<summary>
+IFN-γ 响应份额 UMAP
+</summary>
+<p><img src="../../assets/single_cell_gallery/umap_ifng_known_share_percent.png" alt="PBMC3k 细胞的 UMAP，颜色深浅表示 IFN-γ 响应通路活性占所有已知通路总活性的百分比" width="518"></p>
+<p>颜色表示 IFN-γ 通路的 Activity 占该细胞所有已知通路总活性的百分比。其他图的分母见<a href="25-choosing-plots-and-share.html#share-guide">Share 指南</a>。</p>
+<pre class="r"><code>Seurat::FeaturePlot(seu, features = &quot;PS_selected_Share&quot;, reduction = &quot;umap&quot;)</code></pre>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">源 CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+<a id="violins"></a>
+<details>
+<summary>
+各簇的 IFN-γ 响应活性分布
+</summary>
+<p><img src="../../assets/single_cell_gallery/violin_ifng_activity.png" alt="八个 Seurat 细胞簇中各细胞的 IFN-γ 响应通路活性分布小提琴图" width="559"></p>
+<p>小提琴较宽处表示该簇有较多细胞处于相应的 Activity 水平。</p>
+<pre class="r"><code>Seurat::VlnPlot(seu, features = &quot;PS_selected_Activity&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+</details>
+<details>
+<summary>
+各簇的 IFN-γ 响应份额分布
+</summary>
+<p><img src="../../assets/single_cell_gallery/violin_ifng_known_share_percent.png" alt="八个 Seurat 细胞簇中各细胞的 IFN-γ 响应通路份额分布小提琴图" width="559"></p>
+<p>纵轴改为 Share（%）。本例的细胞来自一位供体，图中展示供体内的分布。</p>
+<pre class="r"><code>Seurat::VlnPlot(seu, features = &quot;PS_selected_Share&quot;, group.by = &quot;seurat_clusters&quot;)</code></pre>
+<p>簇 6 和簇 7 分别有 34 和 14 个细胞，读图时结合散点和下表的细胞数。</p>
+<table>
+<thead>
+<tr>
+<th>簇</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+<th>7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>细胞数</td>
+<td>1183</td>
+<td>466</td>
+<td>342</td>
+<td>282</td>
+<td>173</td>
+<td>144</td>
+<td>34</td>
+<td>14</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">逐细胞源数据 CSV (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+<a id="heatmap"></a>
+<details>
+<summary>
+六条通路在各簇的平均活性
+</summary>
+<p><img src="../../assets/single_cell_gallery/cluster_activity_heatmap.png" alt="六条 Hallmark 通路在八个细胞簇中的平均活性热图，每条通路分别标准化" width="580"></p>
+<p>沿一行比较同一通路在各簇的平均 Activity。z 值为正，表示该簇的平均活性高于这条通路在 8 个簇中的平均水平。</p>
+<pre class="r"><code>means &lt;- read.csv(file.path(out, &quot;cluster_pathway_means.csv&quot;), check.names = FALSE)
+ggplot2::ggplot(means, ggplot2::aes(x = cluster, y = pathway, fill = Activity_cluster_mean_z)) +
+  ggplot2::geom_tile()</code></pre>
+<details>
+<summary>
+可选：颜色是如何计算的
+</summary>
+<p>每行用各簇均值的无权平均数和样本标准差标准化。标准差为零时显示灰色。</p>
+</details>
+<p>CSV 中保留了各簇的原始均值、平均 Share、细胞数和 z 值。查看单个基因请用<a href="21-visualization-gallery.html#gene_boxplot">成员基因图</a>。</p>
+<p><a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">均值与 z 分数</a> · <a href="../../assets/single_cell_gallery/selected_pathway_cell_values.csv.gz">六个程序的逐细胞数值 (CSV.gz)</a></p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+<details>
+<summary>
+Seurat 数值对齐与分母详情
+</summary>
+<a id="自己用-featureplot-时最容易混淆的地方"></a> <a id="metadata"></a>
+<h2 id="avoid-the-default-assay-denominator-trap">
+避免默认 assay 分母陷阱
+</h2>
+<p>依次选择含 UMAP 的 Seurat 对象和同批细胞的拟合结果。换通路时修改 <code>target</code> 和图题。</p>
+<pre class="r"><code>library(Seurat)
+
+# 读入带 UMAP 的对象和配套的拟合结果
+seu &lt;- readRDS(file.choose()) # 先选已经带 UMAP 的 Seurat RDS
+psobj &lt;- readRDS(file.choose()) # 再选对应 PS 结果 RDS
+
+# 按细胞条形码匹配通路 Activity 与 UMAP 坐标
+cells &lt;- colnames(seu)
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+seu$PS_selected_Activity &lt;- psobj$activity[match(cells, rownames(psobj$activity)), target]
+seu$PS_selected_Share &lt;- PathwaySpectra::ps_known_coefficient_share(psobj, unit = &quot;display&quot;)[cells, target]</code></pre>
+<pre class="r"><code>p &lt;- Seurat::FeaturePlot(seu, features = &quot;PS_selected_Activity&quot;, reduction = &quot;umap&quot;, combine = FALSE)[[1]] +
+  ggplot2::coord_fixed() + ggplot2::labs(title = &quot;IFN-γ response&quot;, colour = &quot;Activity&quot;)
+print(p)</code></pre>
+<h3>各细胞的 IFN-γ 响应通路活性</h3>
+<p><img src="../../assets/single_cell_gallery/featureplot_default_activity.png" alt="UMAP 上用连续色阶表示每个细胞的 IFN-γ 响应通路活性" width="345"></p>
+<pre class="r"><code>p &lt;- Seurat::FeaturePlot(seu, features = &quot;PS_selected_Share&quot;, reduction = &quot;umap&quot;, combine = FALSE)[[1]] +
+  ggplot2::coord_fixed() + ggplot2::labs(title = &quot;IFN-γ response&quot;, colour = &quot;Share (%)&quot;)
+print(p)</code></pre>
+<h3>各细胞的 IFN-γ 响应通路份额</h3>
+<p><img src="../../assets/single_cell_gallery/featureplot_default_share.png" alt="UMAP 上用连续色阶表示每个细胞的 IFN-γ 响应通路份额" width="345"></p>
+<p>PathwaySpectra 在 Seurat assay 的 counts 层保存 Activity，data 层则按所有附加的 Activity 列归一化。<code>FeaturePlot()</code> 默认画 data 层。本页先用 <code>ps_known_coefficient_share(psobj, unit = "display")</code> 按细胞计算 Share，再按条形码附到元数据。</p>
+<p>使用 SuperCells 或 pseudobulk 拟合时，UMAP 上应画回到原始细胞的得分。组间推断以独立供体或样本为单位。</p>
+<p>示例数据与绘图参考：<a href="https://www.10xgenomics.com/datasets/3-k-pbm-cs-from-a-healthy-donor-1-standard-1-1-0">10x PBMC3k</a>、<a href="https://satijalab.org/seurat/reference/featureplot">Seurat FeaturePlot</a>、<a href="https://satijalab.org/seurat/reference/addmodulescore">AddModuleScore</a>、<a href="https://bioconductor.org/packages/release/bioc/vignettes/UCell/inst/doc/UCell_Seurat.html">UCell Seurat 使用指南</a>。</p>
+<p><a href="#tutorial-page-toc">返回本页目录</a> · <a href="index.html">教程目录</a></p>
+</details>
+</main></body></html>

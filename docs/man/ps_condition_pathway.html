@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ps_condition_pathway</title><link rel="stylesheet" href="../tutorial.css"></head><body><nav><a href="../docs/en/29-condition-cost.html">Condition cost tutorial</a><a href="../docs/zh/29-condition-cost.html" lang="zh-CN">中文教程</a></nav><main><h1>ps_condition_pathway</h1>
+<h2 id='ps_condition_pathway'>Rank component contrast changes from a condition cost result</h2><span id='topic+ps_condition_pathway'></span>
+
+<h3>Description</h3>
+
+<p>Read each component's coefficient contrast before and after the constraint.
+Components other than the target whose contrasts change are candidate
+backup programs within the fitted model.
+The effect is the saved contrast applied to constrained minus baseline
+coefficients. In group mode this is the change in the comparison-minus-
+reference mean contrast. Known, Unknown and Background retain their roles.
+Values describe the supplied coefficients without establishing a unique
+solution or biological compensation.
+</p>
+
+
+<h3>Usage</h3>
+
+<pre><code class='language-R'>ps_condition_pathway(
+  result,
+  view = c("positive", "negative", "absolute"),
+  exclude_target = TRUE,
+  roles = NULL,
+  n_top = NULL
+)
+</code></pre>
+
+
+<h3>Arguments</h3>
+
+<table>
+<tr><td><code id="ps_condition_pathway_:_result">result</code></td>
+<td>
+<p>A result from <code>ps_condition_cost()</code>.</p>
+</td></tr>
+<tr><td><code id="ps_condition_pathway_:_view">view</code></td>
+<td>
+<p>Rank positive effects (default), negative effects, or all
+effects by absolute magnitude. Equal scores are ordered by component ID.</p>
+</td></tr>
+<tr><td><code id="ps_condition_pathway_:_exclude_target">exclude_target</code></td>
+<td>
+<p>Remove the constrained target from the table.</p>
+</td></tr>
+<tr><td><code id="ps_condition_pathway_:_roles">roles</code></td>
+<td>
+<p>Optional fitted roles to retain, one or more of <code>"known"</code>,
+<code>"unknown"</code> and <code>"background"</code>. The default retains every role.</p>
+</td></tr>
+<tr><td><code id="ps_condition_pathway_:_n_top">n_top</code></td>
+<td>
+<p>Optional non-negative integer limit applied after filtering.</p>
+</td></tr>
+</table>
+
+
+<h3>Value</h3>
+
+<p>A ranked data frame with component, role, baseline and constrained
+contrasts, signed effect, target flag and rank. The <code>condition_status</code> and
+<code>condition_reason</code> attributes report the condition-cost result and are
+included even when the table is empty.
+</p>
+
+
+<h3>Examples</h3>
+
+<pre><code class='language-R'>if (interactive() &amp;&amp; requireNamespace("edgeR", quietly = TRUE)) {
+  archive &lt;- tempfile(fileext = ".zip")
+  inputs &lt;- tempfile("pathwayspectra-lps-")
+  utils::download.file(
+    "https://jh-42.github.io/PathwaySpectra/data/lps-help.zip",
+    archive, mode = "wb"
+  )
+  utils::unzip(archive, exdir = inputs)
+  counts &lt;- as.matrix(read.csv(file.path(inputs, "expression.csv"),
+    row.names = 1, check.names = FALSE))
+  sets &lt;- readRDS(file.path(inputs, "gene_sets.rds"))
+  metadata &lt;- read.csv(file.path(inputs, "metadata.csv"), row.names = 1, check.names = FALSE)
+  dge &lt;- edgeR::calcNormFactors(edgeR::DGEList(counts))
+  fit &lt;- ps_fit_bulk(edgeR::cpm(dge), gene_sets = sets,
+    species = "mouse", k = 2L)
+  target &lt;- ps_pathways(fit, "known")[[1L]]
+  cost &lt;- ps_condition_cost(fit, target = target, metadata = metadata,
+    group.by = "group", group.1 = "d0.5", group.2 = "d0")
+  ps_condition_pathway(cost, view = "absolute", n_top = 3)
+}
+</code></pre>
+
+</main></body></html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Condition cost and the four quadrants</title><link rel="stylesheet" href="../../tutorial.css">
+<style>
+.ps-fig1-quadrant {
+  width: 100%;
+  max-width: 380px;
+  margin: 0.65rem auto 1rem;
+}
+.ps-fig1-quadrant .ps-fig1-quadrant-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ps-fig1-quadrant figcaption { margin-top: 0.4rem; }
+.diagram { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 2rem; align-items: center; }
+@media (max-width: 720px) {
+  .diagram { display: block; }
+}
+</style>
+</head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/28-explicit-groups-and-cost.html">中文</a></nav><main><h1 id="condition-cost-and-excess-return-α">Which pathways and genes should I follow up?</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="../../articles/quick-bulk-en.html">Quick bulk guide</a> · <a href="25-choosing-plots-and-share.html">Reading the results</a> <!-- tutorial-navigation:end --></p>
+<p>Check each sample’s <strong>Activity</strong>. Do most samples have higher values, or do a few high values pull up the mean?</p>
+<p>When a pathway’s Activity increases, does its <strong>Share</strong> of total Known Activity also rise?</p>
+<p><strong>If Activity increases for several pathways, start with those with higher <a href="29-condition-cost.html#using-condition-cost">CC</a>.</strong> Other components have more difficulty accounting for those differences. In the gene contribution table, look for the largest increases in fitting error.</p>
+<p><strong>For similar changes in Share, <a href="24-alpha.html#using-alpha">α</a> shows which pathways have a higher return than expected.</strong> “Return” means the association between adjusted Activity and group. The expected return comes from the Known pathways in this comparison.</p>
+<p><strong>Use the <a href="#four-quadrants">four quadrants</a> to find pathways with both a larger Share and a higher return than expected.</strong> For A minus B, look in Q1 (upper right) for A and Q3 (lower left) for B.</p>
+<div class="diagram">
+<figure class="ps-fig1-quadrant" id="four-quadrants">
+<div role="img" aria-label="Four quadrants from the original Fig. 1. The horizontal axis is ΔShare and the vertical axis is excess return α. Clockwise from the upper right are Double Down, Value Trap, Cash Drag, and Clean Cut. Each quadrant contains one illustrative point.">
+<svg class="ps-fig1-quadrant-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 79.6530 79.7535" aria-hidden="true" focusable="false">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect data-pptx-id="8169" x="8.0290" y="1.0998" width="35.6369" height="34.9889" fill="#E8EEF6" fill-opacity="1"/>
+<rect data-pptx-id="8170" x="43.6659" y="1.0998" width="35.6369" height="34.9889" fill="#F7E7E2" fill-opacity="1"/>
+<rect data-pptx-id="8171" x="8.0290" y="36.0887" width="35.6369" height="34.9889" fill="#E2F0F2" fill-opacity="1"/>
+<rect data-pptx-id="8172" x="43.6659" y="36.0887" width="35.6369" height="34.9889" fill="#F4ECDF" fill-opacity="1"/>
+<line data-pptx-id="8227" x1="8.0290" y1="36.0887" x2="79.3030" y2="36.0887" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<line data-pptx-id="8228" x1="43.6659" y1="1.0998" x2="43.6659" y2="71.0777" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<circle data-pptx-id="8252" cx="30.3021" cy="12.9960" r="1.4946" fill="#345F9C" fill-opacity="1"/>
+<circle data-pptx-id="8253" cx="55.9262" cy="27.0621" r="1.4946" fill="#C0553C" fill-opacity="1"/>
+<circle data-pptx-id="8254" cx="61.3408" cy="56.1813" r="1.4946" fill="#B0813E" fill-opacity="1"/>
+<circle data-pptx-id="8255" cx="36.7513" cy="48.2339" r="1.4946" fill="#1E8E9E" fill-opacity="1"/>
+<text data-pptx-id="8288" x="7.8341" y="3.9852" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.5350" lengthAdjust="spacingAndGlyphs">Clean</text>
+<text data-pptx-id="8289" x="7.8341" y="9.4273" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="10.0976" lengthAdjust="spacingAndGlyphs">Cut</text>
+<text data-pptx-id="8290" x="58.2594" y="3.9852" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="20.4477" lengthAdjust="spacingAndGlyphs">Double</text>
+<text data-pptx-id="8291" x="62.2985" y="9.4273" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.4087" lengthAdjust="spacingAndGlyphs">Down</text>
+<text data-pptx-id="8292" x="7.8341" y="62.4467" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="14.8940" lengthAdjust="spacingAndGlyphs">Cash</text>
+<text data-pptx-id="8293" x="7.8341" y="67.4356" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.8843" lengthAdjust="spacingAndGlyphs">Drag</text>
+<text data-pptx-id="8294" x="62.5509" y="62.4467" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.1562" lengthAdjust="spacingAndGlyphs">Value</text>
+<text data-pptx-id="8295" x="65.5802" y="67.4356" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.1269" lengthAdjust="spacingAndGlyphs">Trap</text>
+<text data-pptx-id="8296" x="36.0395" y="75.7683" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="20.3216" lengthAdjust="spacingAndGlyphs">ΔShare</text>
+<text data-pptx-id="8315" x="-17.1568" y="36.1397" transform="rotate(270 3.9852 36.1397)" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="42.2839" lengthAdjust="spacingAndGlyphs">Excess return α</text>
+</svg>
+</div>
+</figure>
+<div>
+<p>A is the comparison group and B is the reference. From A’s perspective, a larger Share is like buying more of a stock and a smaller Share is like selling some.</p>
+<p>For a larger Share but a lower return than expected, look in Q4 for A and Q2 for B.</p>
+<p><a href="24-alpha.html#four-quadrants">How did the quadrants get their names?</a></p>
+<p><a href="29-condition-cost.html#example-tnf">Choosing genes with condition cost (CC)</a></p>
+</div>
+</div>
+<details>
+<summary>Group settings and calculations</summary>
+<h2 id="set-the-target-and-comparison-groups">Set the target and comparison groups</h2>
+<p>Select the grouping column with <code>group.by</code> and the pathway with <code>target</code>. Read the mean Activity difference as <code>group.1 − group.2</code>. To compute κ, hold expression and the dictionary fixed, set the target group means equal and adjust the coefficients.</p>
+<p>κ is the increase in the minimum residual sum of squares. The signed Activity difference before the constraint gives the direction.</p>
+<p><a id="specify-a-target-and-two-groups"></a> <a id="supply-weights-for-a-general-contrast"></a> For gene and sample contributions see the <a href="29-condition-cost.html">condition cost tutorial</a>.</p>
+<h2 id="α-observed-value-minus-expectation">Read the four quadrants using ΔShare and α</h2>
+<p><strong>α = y − E(x)</strong>.</p>
+<p>Eligible Known pathways define E(x) for this comparison, including the target if eligible.</p>
+<p>x is the difference in mean Share in percentage points. y is Cliff’s δ for adjusted Activity.</p>
+<p>See <a href="20-model-and-estimands.html">Model and estimands</a> for adjustment and <a href="24-alpha.html">Chapter 24</a> for a worked example.</p>
+<p>Try the <a href="13-real-data-workflow.html">Riaz example in Chapter 13</a>.</p>
+</details>
+</main></body></html>

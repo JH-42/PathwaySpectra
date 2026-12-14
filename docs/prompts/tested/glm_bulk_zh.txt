@@ -1,0 +1,16 @@
+随附 Symbol 数据的 bulk 示例提示词。
+
+我第一次使用PathwaySpectra，请为下面的真实bulk数据生成可在本机运行的R代码。请在生成的 R 代码中检查所需包是否可用。
+只读输入文件夹：__INPUT_DIR__
+已存在的输出文件夹：__OUTPUT_DIR__
+
+文件说明：
+使用 GSE196793 的 PBMC 计数。UTF-8 文件 expression.csv 首列为 symbol，含 35,156 个不同的人类基因符号，其余 56 列为样本的整数计数。按文本读取 metadata.csv，保留 sample_id、participant_id、visit 和 gsm。28 名参与者各有一份 Pre 和一份 Day3 样本。用 check.names=FALSE 保留 0029-0 和 0029-3 等原始列名。按 sample_id 对齐，核实每个 participant_id 在每个时间点恰好有一份样本。
+
+用 readRDS() 读取 pinned_hallmark_symbol.rds，将所得的 50 个人类 Hallmark 基因集列表作为 gene_sets。对 56 份样本一起做 edgeR TMM 归一化，按有效文库大小计算线性 CPM，调用 ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE) 拟合一次。沿用并记录默认种子。保留全部输入行，由包执行表达过滤。拟合前不另取对数。不要将样本表传给 ps_fit_bulk。 在输出目录保存 ps_result.rds 和 metadata_aligned.csv。样本表保留全部原始字段，按表达矩阵列顺序排列。不要改写输入文件。
+
+请满足以下要求：
+1. 原样保留输入列名和ID（包括横线），不自动改名。按ID核对两表一一对应并保留所有样本；重复、缺失或不匹配则停止，不能取交集，也不能留下对齐产生的NA。
+2. 导出的metadata保留全部原字段名和值，sample_id须为有标题的普通列，不以无名行名列替代、不添加额外行名列。
+3. 完整代码包含所需包加载或命名空间。代码简洁。正常分行，省去重复加载和无必要的中间步骤。
+4. 回答仅依次包含：一句“在本机R Console或RStudio运行”；一个完整R代码块；一句说明运行成功后输出位置及结果可用于后续取数或作图。现在不作图，不编造未说明的PS函数，不声称已经在我的电脑执行或保存文件。

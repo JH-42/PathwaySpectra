@@ -1,0 +1,20 @@
+Record actual `packageVersion("PathwaySpectra")` and check the public interfaces required by the supplied script.
+This task only generates R code: do not read or execute files on my computer; I will run the code locally. The environment report below contains actual information. Choose available public interfaces accordingly. If a package required for this task is missing or a critical interface cannot be confirmed, identify the specific problem and the smallest remedy first. Do not automatically install, upgrade or downgrade software, and do not treat missing unrelated optional packages as a failure of every task.
+Environment report:
+[Paste the complete environment-check output, including the package-version table and sessionInfo()]
+Paths refer to data and result folders, not package libraries. I create them; installing software does not create them.
+
+I want to start from my own single-cell expression matrix and cell metadata. This is a generic template: replace every bracketed field first. Ask about unknown details rather than inferring them from values.
+Read-only input directory: __INPUT_DIR__
+Existing output directory: __OUTPUT_DIR__
+Structure: [exact names/compression of the three 10x MTX files, or H5 filename]; feature columns: [positions of ID, Symbol and optional feature type].
+Species and identifiers: [fill in]. Values: [confirm raw integer counts]. Genes/cells: [fill in]. QC already performed: [describe].
+Metadata: [UTF-8 CSV filename], one row per cell; unique cell key: [e.g. cell_id matching matrix barcodes]; true biological-sample column: [e.g. sample_id]; donor column: [if present; do not invent].
+
+Task: read inputs, align all metadata by barcode and construct a Seurat object with an RNA assay. Retain the supplied genes and cells; no additional QC, external normalization or log transformation. Preserve real sample IDs. Use gene sets matching species and IDs: [GMT path, or confirm hallmark for human Symbols]. Fit each cell with a fixed seed that you record. Save ps_sc_result.rds to the output folder without overwriting inputs.
+Check the documented PathwaySpectra interfaces and the local R environment. If you cannot verify a function or argument, state what needs confirmation.
+Interface notes: ps_fit_sc takes a Seurat object first; gene_sets accepts a preset or matching dictionary, species specifies species, supercell=FALSE selects individual cells, and sample_column names the true biological-sample field. seed and num_cores set seed and cores. The interface reads raw RNA counts; do not add the bulk log parameter.
+Once the required environment and interfaces are confirmed, reply with one sentence about running in local R Console or RStudio, one complete R code block, and one sentence describing output location and later extraction/plotting use. Do not plot or claim execution now.
+Keep the code concise. Use normal line breaks. Match expression and metadata IDs one-to-one and retain all input samples (cells/spots). If IDs are missing, duplicated or inconsistent, explain and stop; do not silently discard samples by taking an intersection.
+
+10x genes/features/barcodes files are usually headerless: use the matching reader and confirmed feature-column positions, without inserting a gene_id header from a bulk-CSV convention. Map actual metadata fields to arguments such as sample_column. Cell/spot keys are unique; sample_id can repeat across cells/spots.

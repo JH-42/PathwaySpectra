@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Public Plotting API: Complete Technical Reference</title><link rel="stylesheet" href="../../tutorial.css"><style>
+.reference-topic>summary{color:var(--ink);padding:.3rem 0}
+.reference-buttons button{background:var(--tint);border:1px solid var(--line);border-radius:.3em;padding:.4em .8em;font:inherit;color:var(--ink);cursor:pointer;margin:.2rem .5rem .2rem 0}
+</style></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/14-technical-reference.html">中文</a></nav><main>
+<h1 id="public-plotting-api-complete-technical-reference">Public Plotting API: Complete Technical Reference</h1>
+<!-- quick-bulk-api-note -->
+<p>If you have an expression matrix and a sample sheet, fit the model using the <a href="../../articles/quick-bulk-en.html">dialog workflow</a>. <code>ps_quick_bulk()</code> uses the language of your R session. Set <code>language = "en"</code> or <code>language = "zh"</code> to choose the language. See the <a href="../../man/ps_quick_bulk.html">offline function help</a>.</p>
+<p>Set <code>group.by</code> to the name of the column that identifies each sample’s group. Contrasts run from <code>group.2</code> (reference) to <code>group.1</code> (comparison). See <a href="28-explicit-groups-and-cost.html">how to set up your groups</a> and <a href="29-condition-cost.html">how to interpret condition cost</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/14-technical-reference.html">中文</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On This Page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">Start by choosing one of these four plots</a></li>
+<li><a href="#tutorial-section-02">1. Open results without typing file paths</a></li>
+<li><a href="#tutorial-section-03">2. What do these metrics measure?</a></li>
+<li><a href="#tutorial-section-04">3. Define your question before choosing a plot</a></li>
+<li><a href="#tutorial-section-05">4. Composition and retained Unknown modules</a></li>
+<li><a href="#tutorial-section-06">5. Comparing pathways: treated vs. control</a></li>
+<li><a href="#tutorial-section-07">6. Inspecting genes without altering fitted pathways</a></li>
+<li><a href="#tutorial-section-08">7. Linking programs to phenotypes</a></li>
+<li><a href="#tutorial-section-09">8. Market plot and α</a></li>
+<li><a href="#secondary-functions">9. Optional functions</a></li>
+<li><a href="#tutorial-section-11">10. GSEA: annotation based on full rankings</a></li>
+<li><a href="#tutorial-section-12">11. Mapping spatial results onto the original tissue coordinates</a></li>
+<li><a href="#tutorial-section-13">12. Plotting Activity on an existing Seurat UMAP (optional)</a></li>
+<li><a href="#tutorial-section-14">13. Settings reference (read after making your first plot)</a></li>
+<li><a href="#tutorial-section-15">14. Saving, inspecting, and troubleshooting</a></li>
+<li><a href="#effects-and-tests">15. Effect sizes, intervals, and gene tests</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a href="#tutorial-section-02">Open results</a> · <a href="#tutorial-section-03">What do these metrics measure?</a> · <a href="#tutorial-section-04">Choose a plot</a> · <a href="#tutorial-section-15">Save and troubleshoot</a></p>
+<p>Start with <code>ps_result.rds</code> and <code>aligned_metadata.csv</code> from the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>. The continuous phenotype example in Section 7 requires a separate sample table with a measured numeric variable. For Section 11, use the fit from the <a href="08-spatial-10x.html">spatial analysis tutorial</a>.</p>
+<p>New to R? See <a href="00-start-here.html">Getting started</a>.</p>
+<p>Open a saved fit. Group plots also need the sample table. Tissue maps need the image and coordinates.</p>
+<p><code>psobj</code> holds the fit in R. See the <a href="10-glossary.html">Glossary</a> for other object names.</p>
+<p><a id="tutorial-section-01"></a> <a id="choose-one-of-these-four-figures-first"></a></p>
+<h2 id="start-by-choosing-one-of-these-four-plots">Start by choosing one of these four plots</h2>
+<p>Choose a plot for your question. For definitions, see <a href="12-understand-ps.html">Genes, pathways, and results</a>.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Your question</th>
+<th>First-choice plot</th>
+<th>What colors and points represent</th>
+<th>What it tells you and what to check next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is the overall composition of programs in each group?</td>
+<td>Section 4 Composition bar plot</td>
+<td>Colors distinguish different programs, and each bar shows the group mean proportion among the displayed components.</td>
+<td>Shows the overall pattern, with proportions renormalized only within Known + Unknown. Next, you can inspect a specific program in detail.</td>
+</tr>
+<tr>
+<td>Which pathways differ between the treated and control groups?</td>
+<td>Section 5 Pathway lollipop plot</td>
+<td>Each point represents one pathway, and shifting left or right indicates the direction of change.</td>
+<td>Differences between the two groups, with test results. Next, you can check consistency across samples and inspect related genes.</td>
+</tr>
+<tr>
+<td>Are the member genes of this pathway consistent across samples?</td>
+<td>Section 6 Gene boxplot</td>
+<td>Color indicates group, and each point is one <a href="10-glossary.html#analysis-unit">analysis unit</a> used by the plot.</td>
+<td>Compare the spread within each group with the difference between the groups.</td>
+</tr>
+<tr>
+<td>Where is the signal located in the tissue?</td>
+<td>Section 11 Spatial plot</td>
+<td>Uses the tissue image as the background, each dot represents one spot, and color shows the selected value.</td>
+<td>Shows where the signal is distributed on that slice. Because a single spot may contain multiple cells, check the histology image during interpretation.</td>
+</tr>
+</tbody>
+</table>
+<div class="reference-buttons" hidden><button type="button" data-mode="open">Expand all to search</button> <button type="button" data-mode="close">Collapse all</button></div>
+<details class="reference-topic">
+<summary><h2 id="1-open-results-without-typing-file-paths">1. Open results without typing file paths</h2></summary>
+<p><a id="tutorial-section-02"></a> <a id="1-open-your-result-without-typing-a-file-path"></a></p>
+<p>Use the sample table from the same run as the fit. Put sample or cell IDs in the first CSV column. For tissue maps, see the <a href="08-spatial-10x.html">Spatial analysis tutorial</a>.</p>
+<p>For your own bulk fit, start with the <a href="18-plotting.html#own-bulk-result">direct plotting code block</a>.</p>
+<p>The plotting script starts with the paired exercise settings (<code>visit</code>, <code>Pre</code>, <code>Day3</code>, and <code>participant_id</code>). For your own data, set those fields to match your sample table. Use <code>pair_column &lt;- NULL</code> for independent samples. In RStudio, run the script up to <code># FIRST FIGURE</code> after setting the two paths. If the files are unavailable, RStudio opens a file picker. The command below runs the setup and first figure with the paths you supply.</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+  args = shQuote(c(&quot;visualization_reference.R&quot;, &quot;ps_result.rds&quot;, &quot;aligned_metadata.csv&quot;)))</code></pre>
+<p>The command saves the first figure in a separate R process, so run the script setup in your own R session before trying the code blocks below.</p>
+<p><code>known_ids</code> lists the fitted Known pathways. The code picks the first one. To plot another, set <code>pathway_id</code> to its full ID from the list.</p>
+<pre class="r"><code>known_ids
+pathway_id &lt;- known_ids[[1]]</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="what-is-being-measured">2. What do these metrics measure?</h2></summary>
+<a id="tutorial-section-03"></a>
+<p>Advanced: exact definitions, denominators, and analysis units (can be skipped on first run)</p>
+<p>See <a href="20-model-and-estimands.html#minimum-n">Minimum sample sizes and support conditions</a> for the sample counts and other checks each function requires.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Name</th>
+<th>Experimental meaning</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Activity</td>
+<td>The coefficient assigned to a program in the joint fit</td>
+<td>Compare values from the same dictionary and expression scale.</td>
+</tr>
+<tr>
+<td>Share on the market plot (α off)</td>
+<td><code>100 × Activity / sum(Known Activity coefficients)</code></td>
+<td>The plot uses this denominator even for Unknown modules, so the displayed percentages can sum to more than 100% before taking group differences. For Share, extract the Known-pathway percentages with <code>ps_known_coefficient_share()</code>. Choose the plot in <a href="25-choosing-plots-and-share.html#share-guide">Chapter 25</a>.</td>
+</tr>
+<tr>
+<td>Alpha</td>
+<td><code>dStrength</code> minus the market reference value at the corresponding <code>dShare</code></td>
+<td>An α above zero means the phenotype association is higher than expected in the same comparison.</td>
+</tr>
+</tbody>
+</table>
+<p>Read each share alongside its denominator and Activity.</p>
+<p>Overview plots use display units. Pathway, gene and market plots use the fitted units in <code>analysis_*</code>. Group and pairing labels must agree within a fitted unit. Spatial maps match scores to coordinates by barcode.</p>
+<p>In a paired pathway lollipop plot, <code>median_delta</code> is the median of the within-pair differences. Paired Cohen’s d uses those same differences, dividing their mean by their standard deviation. For independent groups, Section 5 shows how to compare group means or medians.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="3-define-your-question-before-choosing-a-plot">3. Define your question before choosing a plot</h2></summary>
+<p><a id="tutorial-section-04"></a> <a id="3-choose-the-question-then-the-plot"></a></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Question</th>
+<th>Public function / mode</th>
+<th>What the plot displays</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is the overall allocation structure?</td>
+<td><code>ps_overview_plot(type="composition")</code></td>
+<td>Grouped stacked bar plot, rescaled to 100% across Known pathways and Unknown modules</td>
+</tr>
+<tr>
+<td>Which retained Unknown modules differ descriptively?</td>
+<td><code>ps_overview_plot(type="unknown")</code></td>
+<td>Stacked bar plot by group, where each colored segment shows the group mean percentage of expression entering the fit allocated to one retained Unknown module</td>
+</tr>
+<tr>
+<td>Does a numeric phenotype vary with programs?</td>
+<td><code>ps_phenotype_plot(phenotype_type="continuous")</code></td>
+<td>Program-phenotype correlation heatmap</td>
+</tr>
+<tr>
+<td>Which category is associated with a program?</td>
+<td>Same as above, <code>phenotype_type="categorical"</code></td>
+<td>One-versus-rest correlation heatmap</td>
+</tr>
+<tr>
+<td>Which pathways differ between two groups?</td>
+<td><code>ps_pathway_plot(type="lollipop")</code></td>
+<td>Signed pathway differences with test results</td>
+</tr>
+<tr>
+<td>How does each group differ from the control group?</td>
+<td><code>ps_pathway_plot(type="delta", plot_type="boxplot"/"violin", group.1 = "all_others")</code></td>
+<td>Per-unit deviations relative to the reference group</td>
+</tr>
+<tr>
+<td>Which genes in a fitted pathway differ?</td>
+<td><code>ps_gene_plot(markers, pathway=..., type="lollipop")</code></td>
+<td>Signed gene mean differences</td>
+</tr>
+<tr>
+<td>Are gene differences consistent across samples?</td>
+<td><code>ps_gene_plot(markers, pathway=..., type="boxplot")</code></td>
+<td>Expression distributions and individual analysis units</td>
+</tr>
+<tr>
+<td>Does the difference in program coefficient Share between the comparison and reference groups move in the same direction as the distributional shift in adjusted Activity?</td>
+<td><code>ps_market_plot(alpha=FALSE)</code></td>
+<td>Quadrant plot of the difference in group-mean Share (horizontal axis) versus Cliff’s δ of adjusted Activity (vertical axis)</td>
+</tr>
+<tr>
+<td>Which Known program departs from the market relationship?</td>
+<td><code>ps_market_plot(alpha=TRUE)</code></td>
+<td>Plot of Share change versus common-market alpha</td>
+</tr>
+<tr>
+<td>Which terms annotate a gene ranking or Unknown loading?</td>
+<td><code>ps_gsea()</code></td>
+<td>Signed normalized enrichment score plot</td>
+</tr>
+<tr>
+<td>Where is a program located in the tissue?</td>
+<td><code>ps_spatial_plot(measure="activity"/"known_share")</code></td>
+<td>Scores on retained spatial geometry</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details class="reference-topic">
+<summary><h2 id="4-composition-and-retained-unknown-modules">4. Composition and retained Unknown modules</h2></summary>
+<p><a id="tutorial-section-05"></a></p>
+<a id="4-composition-and-retained-unknown-programs"></a>
+<pre class="r"><code>view &lt;- ps_overview_plot(psobj, metadata, group.by = group_column,
+  type = &quot;composition&quot;, top_n = 10, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;composition&quot;)</code></pre>
+<p>The top Known pathways are selected by average expression allocated relative to each display unit’s input. Other Known pathways and retained Unknowns are pooled separately. Within each unit, the expression allocated to Known and Unknown is rescaled to 100% before averaging by group.</p>
+<p>In the CSV, <code>n</code> counts display units with finite values. Cell-level means give more weight to donors with more cells.</p>
+<pre class="r"><code>unknown_ids &lt;- ps_pathways(psobj, &quot;unknown&quot;)
+if (!length(unknown_ids)) stop(&quot;This fit has no retained Unknown cores; skip this panel.&quot;)
+view &lt;- ps_overview_plot(psobj, metadata, group.by = group_column,
+  type = &quot;unknown&quot;, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;unknown&quot;)</code></pre>
+<p>Each segment shows the mean percentage of the expression entering the fit allocated to one retained Unknown module. The denominator includes Background and Unallocated.</p>
+<p>Unknown modules come from <a href="10-glossary.html#hvg">HVG</a>-based <a href="10-glossary.html#nmf">NMF</a>. Skip this plot if the fit retained none.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="5-comparing-pathways-treated-vs-control">5. Comparing pathways: treated vs. control</h2></summary>
+<p><a id="tutorial-section-06"></a> <a id="5-compare-pathways-treatment-versus-control"></a></p>
+<p>For cell-, SuperCell-, or spot-level fits, use <code>test = "none"</code> for pathway plots and <code>method = "none"</code> for gene analysis. The two Wilcoxon calls below use <code>participant_id</code> to match the two samples from each participant.</p>
+<p>The code plots the 20 pathways with the largest absolute median within-patient differences in Activity.</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group, paired_by = pair_column,
+  pathways = known_ids, type = &quot;lollipop&quot;,
+  diff_stat = &quot;median&quot;, test = &quot;wilcoxon&quot;, top_n = 20, use_fdr = TRUE)
+print(p)
+save_view(p, &quot;pathway_lollipop_activity&quot;)</code></pre>
+<p>Position shows the median of the within-participant Day3 minus Pre Activity differences. Size gives the absolute difference and shading shows BH-adjusted P values.</p>
+<p>For pairs, the standardized effect is paired Cohen&rsquo;s <em>d</em>. For independent samples, the plot uses Hedges&rsquo; <em>g</em> in small samples and Cohen&rsquo;s <em>d</em> otherwise.</p>
+<p><code>plot_delta</code> gives the plotted coordinate. <code>top_n</code> selects pathways by absolute difference. NE means not estimable.</p>
+<p>Compare the same set of Known pathways in fitted Activity units. The default compares group medians or takes the median within-pair Activity difference. Use <code>diff_stat = "mean"</code> for means.</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.1 = comparison_group, group.2 = reference_group, paired_by = pair_column,
+  pathways = known_ids, measure = &quot;activity&quot;)</code></pre>
+<p>To compare several groups against one control, display each unit’s deviation from the reference for up to six pathways.</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, pathways = known_ids[seq_len(min(6, length(known_ids)))],
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;, ncol = 3, group.1 = &quot;all_others&quot;)
+print(p)
+save_view(p, &quot;pathway_delta_boxplot&quot;)</code></pre>
+<p>Each panel follows one pathway. For every fitted unit, the plot subtracts the reference group’s mean Activity from the unit’s own Activity. Reference samples can therefore fall on either side of zero.</p>
+<p><a id="violin-view"></a></p>
+<h3 id="violin-plot-view">Violin plot view</h3>
+<p>Use a violin plot to see where these reference-centered values are concentrated.</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, pathways = known_ids[seq_len(min(6, length(known_ids)))],
+  type = &quot;delta&quot;, plot_type = &quot;violin&quot;, point_alpha = 0.55, group.1 = &quot;all_others&quot;)
+print(p)
+save_view(p, &quot;pathway_delta_violin&quot;)</code></pre>
+<p>Both violins and boxplots show each unit’s deviation from the reference-group mean. Each pathway has its own panel and may have its own vertical scale.</p>
+<p>If <code>pathways</code> is not specified, <code>top_n</code> defaults to 12 and selects pathways by total absolute deviation. If <code>pathways</code> is specified, all specified pathways are displayed.</p>
+<p><strong>Pairing.</strong> Set <code>paired_by="participant_id"</code> for repeated samples from the same person. Paired pathway and gene tests require one sample-level record per patient and group, so resolve duplicates according to the sampling design. In a descriptive paired delta plot or a pathway plot with testing turned off, the function averages duplicate rows within pair × group. Each pair’s own reference sets its zero in the delta plot, and the output records pairs missing a reference. The paired test uses at least three complete pairs and records the incomplete pairs it excludes. To adjust for other covariates, use a model that includes them. An unpaired gene or pathway test requires at least two finite units per group. Cells or metacells from one donor still represent one donor.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="6-inspecting-genes-without-altering-fitted-pathways">6. Inspecting genes without altering fitted pathways</h2></summary>
+<p><a id="tutorial-section-07"></a> <a id="6-inspect-genes-without-changing-the-fitted-pathway"></a></p>
+<p>Run <code>ps_find_markers()</code> once and carry the result into both the lollipop plot and the boxplot. Changing views reuses the gene tests. limma fits all expressed genes retained by PathwaySpectra with trend+robust, while edgeR uses raw counts and the full count background. The default BH adjustment includes all testable genes retained by PathwaySpectra. If you choose <code>adjustment_scope="selected"</code>, report FDR over the selected genes only. See <a href="26-my-data-workflow.html#gene-tests">four methods</a> for the available tests.</p>
+<p>The example uses Wilcoxon. To use the default limma method instead, first run <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>.</p>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  paired_by = pair_column, method = &quot;wilcoxon&quot;, pathway = pathway_id, wilcoxon_exact = FALSE)
+view &lt;- ps_gene_plot(gene_markers, pathway = pathway_id, use_fdr = TRUE, type = &quot;lollipop&quot;, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;gene_lollipop&quot;)</code></pre>
+<p><strong>Lollipop plot.</strong> The point on a gene’s row shows <strong>mean expression(comparison) − mean expression(reference)</strong> on the scale recorded in the fit. At zero, the two means are equal. Color shows which group has higher expression, and shading marks significance or a result that could not be evaluated. Point size gives the absolute standardized effect. Labels report Hedges’ g for small samples and Cohen’s d otherwise. In a paired design the effect comes from within-patient differences.</p>
+<h3 id="gene-boxplots">Gene boxplots</h3>
+<p>Next, reuse the same marker gene results to inspect the expression distribution of each gene individually.</p>
+<pre class="r"><code>view &lt;- ps_gene_plot(gene_markers, pathway = pathway_id, use_fdr = TRUE, type = &quot;boxplot&quot;, top_n = 8, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;gene_boxplot&quot;)</code></pre>
+<p><strong>Boxplot.</strong> Each dot is a fitted analysis unit, and color identifies its group. If you used <code>paired_by</code> in <code>ps_find_markers()</code>, gray lines connect samples from the same pair. Look at the vertical range of each gene’s panel before comparing the spread or direction of change with other genes in the pathway. A gene’s expression can move in a different direction from its program’s coefficient. Boxplot labels show effect sizes by default. Set <code>label = "p"</code> for P values or <code>label = "fdr"</code> for FDR.</p>
+<p>First check that the fitted object still contains <code>analysis_expression</code>. The genes you request must belong to the fitted pathway and have expression values on the analysis scale. Use <code>genes=c("GENE1","GENE2")</code> once you have checked those conditions. Plotting uses only the genes and expression data already in the object.</p>
+<p>The table returned alongside the plot contains only the genes you requested, while the complete results are stored in <code>gene_markers$table</code>. By default, BH adjustment covers all testable genes retained by PathwaySpectra, whereas selected mode adjusts only the genes you explicitly choose. <code>top_n</code> only limits the number of genes displayed (30 by default), ranked by absolute standardized effect (g for small samples, d otherwise), or by absolute mean difference if that metric is unavailable.</p>
+<p><a id="gene-de-export"></a></p>
+<h3 id="export-de-genes">Export DE genes</h3>
+<pre class="r"><code>write.csv(gene_markers$table, file.path(figure_folder, &quot;gene_DE_all.csv&quot;), row.names = FALSE)
+deg &lt;- subset(gene_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(deg, file.path(figure_folder, &quot;gene_DE_BH005.csv&quot;), row.names = FALSE)
+saveRDS(gene_markers, file.path(figure_folder, &quot;gene_markers.rds&quot;))</code></pre>
+<details>
+<summary>
+Result scope and intervals
+</summary>
+<p>Save the complete marker result so you can inspect other pathways after reopening it with <code>readRDS()</code>. When you specify a pathway, the default computes effect-size intervals for its member genes. All genes keep their point estimates, P values and default BH-adjusted values. Intervals for the other genes appear as NE because they were not requested. The result table records their interval status as <code>ci_status="not_requested"</code>. Request these intervals with <code>interval_features</code> at the computation step if you need them. Gene-level tests require independent bulk samples or sample-level pseudobulk. For cells, SuperCells or spots, use <code>method="none"</code> to display values descriptively.</p>
+</details>
+</details>
+<details class="reference-topic">
+<summary><h2 id="7-linking-programs-to-phenotypes">7. Linking programs to phenotypes</h2></summary>
+<p><a id="tutorial-section-08"></a> <a id="7-associate-programs-with-phenotypes"></a></p>
+<p>For your own independent samples, set <code>phenotype_column</code> to a measured numeric column in the sample table. The paired exercise has no age column, so this block skips that example.</p>
+<pre class="r"><code>phenotype_column &lt;- &quot;age&quot;
+if (phenotype_column %in% names(metadata) &amp;&amp; is.numeric(metadata[[phenotype_column]])) {
+  view &lt;- ps_phenotype_plot(psobj, metadata, group.by = phenotype_column,
+    phenotype_type = &quot;continuous&quot;, measure = &quot;activity&quot;,
+    method = &quot;spearman&quot;, output = &quot;both&quot;, use_fdr = TRUE)
+  print(view$plot)
+  save_view(view, &quot;phenotype_continuous&quot;)
+} else {
+  message(&quot;Skip: supply an independent sample table with a measured numeric phenotype.&quot;)
+}</code></pre>
+<p>The horizontal axis lists phenotype columns. The Activity view can show Known and retained Unknown programs, and the Share view shows Known pathways. The number and color in the tile give their correlation, Pearson by default or Spearman if selected. A positive value means that higher phenotype values accompany higher Activity, or a higher Share with <code>measure="known_share"</code>. The midpoint color marks zero, and gray <code>NE</code> denotes a correlation that could not be estimated. Point size carries no information. The example sets use_fdr=TRUE, so asterisks mark BH FDR thresholds of &lt;0.05, &lt;0.01, and &lt;0.001. The default uses unadjusted P values. To estimate a correlation with a continuous phenotype, the function needs at least two units with finite values for both variables, and both variables must vary. A P value requires at least three complete, independent units. Changing <code>method</code> changes the correlation and test but leaves the fitted programs unchanged.</p>
+<p>For a categorical phenotype such as treatment condition or cell type, each category is compared with all remaining units.</p>
+<pre class="r"><code>view &lt;- ps_phenotype_plot(psobj, metadata, group.by = group_column,
+  phenotype_type = &quot;categorical&quot;, measure = &quot;activity&quot;,
+  method = &quot;pearson&quot;, show_nonsignificant = TRUE, output = &quot;both&quot;, use_fdr = TRUE)
+print(view$plot)
+save_view(view, &quot;phenotype_categorical&quot;)</code></pre>
+<p>Gray NE marks an inestimable correlation. Zero is an estimated value.</p>
+<p>For each column, the heatmap codes membership in <strong>one category versus all the others</strong> as 1 or 0. The tile gives the correlation with that indicator, the <a href="10-glossary.html#point-biserial">point-biserial correlation</a> when using Pearson. A positive value means the program tends to be higher in that category. Cohen’s d is available separately in the source table. To estimate the correlation, both sides need at least one finite observation and the pooled module values must vary. A P value requires at least three independent, complete finite units on each side. To compare two specific groups, set <code>group.1</code> and <code>group.2</code> in <code>ps_pathway_plot()</code>.</p>
+<p>With the default <code>measure="activity"</code>, the heatmap uses Activity. Choose <code>"known_share"</code> for Share. Only Known pathways are included. The returned table contains all modules and categories, including nonsignificant and all-NE rows. BH adjustment covers every estimable module × category correlation in that table. To limit the display, set <code>show_nonsignificant=FALSE</code>. A module then appears if at least one category has a P or q value below <code>p_threshold</code> (default .05). For more than two categories the plot shows every category for each retained module. With exactly two, the single column compares the second category with the first. Use <code>top_n</code> to limit the display to modules with the largest absolute correlations. Neither filter shortens the returned table, and the asterisk thresholds remain .05/.01/.001.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="8-market-plot-and-α">8. Market plot and α</h2></summary>
+<p><a id="tutorial-section-09"></a> <a id="8-allocation-quadrants-and-alpha"></a></p>
+<a id="8-allocation-quadrants-and-α"></a>
+<p>The next plot places the group difference in Share alongside a separate measurement, the association between adjusted Activity and group.</p>
+<pre class="r"><code>view &lt;- ps_market_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  alpha = FALSE, control_total_load = TRUE, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;alloplot_allocation&quot;)</code></pre>
+<p>Start with a filled point for a Known pathway, or an open point for a retained Unknown module on a plot without α. For each sample, divide that program’s Activity by the sum of all Known pathway Activities and express it as a percentage. The horizontal coordinate is the <strong>difference in group means</strong>, comparison minus reference, in percentage points. In contrast, the composition bars in section 4 use the expression allocated to all Known pathways and retained Unknown modules as their denominator. The vertical coordinate, <code>dStrength = 2×AUC−1</code>, is <a href="10-glossary.html#cliffs-delta">Cliff’s δ</a> for adjusted Activity. With the default <code>control_total_load=TRUE</code>, the model fits <code>asinh(Activity) ~ log1p(sum(Known raw Activity))</code> to the pooled groups and uses the residuals for δ. A positive δ therefore means that Activity tends to be higher in the comparison group after adjustment for total Known Activity, the only covariate here. With <code>FALSE</code>, δ uses raw Activity and the horizontal coordinate stays the same.</p>
+<p>Read each sign pair as (Share difference, Cliff’s δ). The four quadrants are Q1 (+, +), Q2 (−, +), Q3 (−, −), and Q4 (+, −). A point falls in a boundary band if either coordinate lies within its tolerance of zero, including the cutoff itself. <code>x_tolerance</code> sets the horizontal tolerance and <code>y_tolerance</code> sets the vertical tolerance. All points have the same size by default. The plot labels the most distant points from the origin, up to three Known pathways in each quadrant and up to ten Unknown modules across the plot. This plot has no fitted reference, so <code>alpha</code> is NA and <code>alpha_status</code> is <code>not_requested</code>.</p>
+<p>Use the same groups in the next call and turn on α to add the common reference.</p>
+<pre class="r"><code>alpha_view &lt;- ps_market_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  alpha = TRUE, control_total_load = TRUE, size_by = &quot;abs_alpha&quot;,
+  label_format = &quot;pretty&quot;, output = &quot;both&quot;)
+print(alpha_view$plot)
+save_view(alpha_view, &quot;alloplot_alpha&quot;)</code></pre>
+<p>To read a point, start at its ΔShare on the horizontal axis and find the expected δ there on the common reference. Subtract that value from the pathway’s observed δ to get its new vertical coordinate, <strong>α = Cliff’s δ − E(ΔShare)</strong>. A point above zero had a higher adjusted Activity association than expected at that ΔShare, and one below zero had a lower association. Color identifies its quadrant or boundary band. With <code>size_by="abs_alpha"</code>, larger dots mark larger departures in either direction. Excess return α is a point estimate with no P value.</p>
+<p>With <code>ps_market_plot(alpha = TRUE)</code>, all Known pathways that meet the support criteria and have finite values on both axes contribute to the common reference. That includes the pathway you are reading if it qualifies, along with any other qualifying pathways correlated with it.</p>
+<p>Corner names appear only on the α plot. Q1 is Double Down, Q2 Clean Cut, Q3 Cash Drag, and Q4 Value Trap. See <a href="24-alpha.html#four-quadrants">the four quadrants</a>.</p>
+<p>To check one point in the exported table, read <code>market_expected</code> at its <code>dShare</code> and subtract it from <code>dStrength</code>. The squared correlation between the observed and fitted values summarizes the reference fit.</p>
+<p>See <a href="24-alpha.html#technical-details">α support requirements</a> to check which Known pathways contribute to the reference and when a pathway can receive an α estimate.</p>
+<p>When <a href="10-glossary.html#load">total Known load</a> is constant across samples, the function skips load adjustment and records <code>not_needed_constant_load</code> in the table.</p>
+<p>Only Known pathways with a finite α estimate appear on the α plot. Unknown cores remain in the table, where α is missing and the status specifies that it is available only for Known pathways. For a Known pathway, check the status to distinguish a point in the boundary band from one with no estimate. A quadrant describes the position of an estimable point in this comparison.</p>
+<p>Reuse the saved α result to change labels, point sizes or colors.</p>
+<pre class="r"><code>saved_alpha &lt;- readRDS(file.path(figure_folder, &quot;alloplot_alpha.rds&quot;))
+redrawn &lt;- ps_market_plot(saved_alpha, label_format = &quot;pretty&quot;,
+  size_by = &quot;abs_alpha&quot;, top_per_quadrant = 2, output = &quot;both&quot;)
+print(redrawn$plot)
+save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="9-optional-functions">9. Optional functions</h2></summary>
+<p><a id="tutorial-section-10"></a> <a id="secondary-functions"></a></p>
+<p>Less commonly used functions (expand when needed)</p>
+<p><strong>Alpha diagnostics.</strong> Use <code>ps_market_plot(alpha = TRUE)</code> directly for routine α analysis.</p>
+<ul>
+<li><code>ps_alpha_exclude_target()</code> leaves out each selected Known pathway in turn when fitting the reference, allowing you to check how strongly a prespecified target pathway influences its own reference.</li>
+<li><code>ps_alpha_gene_sensitivity()</code> removes one gene at a time from the fitting inputs and evaluates the change in α against the fixed market, intended for Known target pathways with a supported common-market baseline.</li>
+<li><code>ps_alpha_from_coordinates()</code> estimates α from prepared coordinates and should be used only when you can supply support counts on the same analysis units.</li>
+</ul>
+<p><a href="../../assets/native_gallery/target_loo.png">Saved target-exclusion plot</a> · <a href="../../assets/native_gallery/gene_sensitivity.png">Saved gene-sensitivity plot</a> · <a href="../../assets/paired/paired_target_loo.png">Saved paired target-exclusion plot</a></p>
+<p><strong>Projection.</strong></p>
+<ul>
+<li><code>ps_project_sc()</code> maps a single-cell dictionary fitted on metacells back to individual cells. Pair it with a compatible cell count matrix and a saved single-cell fit.</li>
+<li><code>ps_project_spatial()</code> applies a saved, compatible single-cell or spatial dictionary to spots or cells in another spatial dataset, suited for scientific comparisons that require a fixed dictionary.</li>
+<li><code>ps_project_bulk()</code> applies a fixed bulk dictionary to held-out samples. For routine analysis, fit new bulk datasets directly.</li>
+</ul>
+<p><strong>Extracting results.</strong></p>
+<ul>
+<li><code>ps_known_coefficient_share()</code> computes each Known coefficient as a percentage of the sum of all Known coefficients within the same analysis unit, and can be used to export the Share matrix.</li>
+<li><code>ps_aggregate_units()</code> groups fitted analysis units by declared sample or patient IDs, suited for cases where the scientific comparison is defined at that grouped level.</li>
+</ul>
+<p><strong>Plotting saved results.</strong></p>
+<ul>
+<li><code>ps_share_stack_plot()</code> draws a stacked summary from saved results. <code>ps_overview_plot(type = "composition")</code> draws the composition view. Check the denominator when interpreting either plot. If the result <code>p</code> is a list, select one plot, such as <code>p$allpath</code>, for display or export.</li>
+<li><code>ps_render_market()</code> directly plots market coordinates already present in a table. To redraw a saved market result, use <code>ps_market_plot(saved_result, ...)</code>.</li>
+<li><code>ps_pathway_corr_plot()</code> takes a numeric matrix and plots the correlations between pathways. To examine associations between fitted programs and a phenotype, use <code>ps_phenotype_plot()</code>.</li>
+</ul>
+</details>
+<details class="reference-topic">
+<summary><h2 id="10-gsea-annotation-based-on-full-rankings">10. GSEA: annotation based on full rankings</h2></summary>
+<p><a id="tutorial-section-11"></a> <a id="10-gsea-annotation-from-a-complete-ranking"></a></p>
+<p>If fgsea is missing, run <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code>. Use gene sets from the same species as the data.</p>
+<p>Here the horizontal coordinate is the <strong>normalized enrichment score (NES)</strong>. To calculate it, start with the <strong>complete table of all tested genes</strong> from a differential expression analysis, including genes with nonsignificant results. Choose a signed ranking column so that you can interpret both ends of the ranking. Activity, Share and alpha describe different quantities.</p>
+<p>Read the full <code>gene_DE_all.csv</code> from Section 6. In that file, <code>gene</code> contains symbols and <code>delta</code> gives the signed expression difference.</p>
+<pre class="r"><code>gene_results &lt;- read.csv(file.path(figure_folder, &quot;gene_DE_all.csv&quot;),
+  check.names = FALSE, stringsAsFactors = FALSE)
+gsea &lt;- ps_gsea(gene_results, gene_sets = &quot;go:bp&quot;, species = &quot;human&quot;,
+  gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;,
+  direction = &quot;both&quot;, top_n = 10, min_size = 15, max_size = 500, seed = 1)
+print(gsea$plot)
+gsea$status
+save_view(gsea, &quot;gsea_ranked_genes&quot;)</code></pre>
+<p>If you use another differential expression table, set <code>gene_column</code> to the gene ID column and <code>rank_column</code> to the column of signed ranking scores.</p>
+<p>Find a gene set on the vertical axis and read its normalized enrichment score (NES) on the horizontal axis. Color distinguishes enrichment near the high or low end of your signed ranking. To interpret a positive NES, check which group you subtracted when computing the ranking. Reversing that contrast reverses its meaning. Shading and the printed FDR show the adjusted P value. All points have the same size, with zero marking no enrichment in either direction. Set <code>direction="up"</code> or <code>"down"</code> to show one end, or use <code>"both"</code> to share a <strong>total</strong> of <code>top_n</code> positions between the two ends. The table retains the full results for both directions whichever view you choose.</p>
+<p>To ask what the genes in a retained Unknown module have in common, select its ID in the next block. The enrichment analysis ranks all discovery genes by their NMF loading for that module.</p>
+<pre class="r"><code>unknown_ids &lt;- ps_pathways(psobj, &quot;unknown&quot;)
+if (!length(unknown_ids)) stop(&quot;No retained Unknown core: skip its GSEA annotation.&quot;)
+gsea &lt;- ps_gsea(psobj, pathway = unknown_ids[[1]],
+  gene_sets = &quot;go:bp&quot;, species = &quot;human&quot;, direction = &quot;both&quot;, top_n = 10)
+print(gsea$plot)
+save_view(gsea, &quot;gsea_unknown_core&quot;)</code></pre>
+<p>The results give the normalized enrichment score (NES) and FDR for each gene set that could be evaluated. If you see NE, check <code>gsea$status</code>, <code>gsea$table$status</code>, <code>gsea$ranks</code> and <code>gsea$parameters</code> for low overlap or too few ranked genes.</p>
+<p><code>ps_gsea()</code> uses GO Biological Process (<code>go:bp</code>) by default. It also accepts <code>go:mf</code>, <code>go:cc</code>, <code>hallmark</code>, <code>kegg</code>, <code>reactome</code>, a GMT file or a named list.</p>
+<p>Enrichment analysis citation: <a href="https://doi.org/10.1101/060012">fgsea (Korotkevich, Sukhov &amp; Sergushichev, bioRxiv preprint)</a>. If preset gene sets are fetched through msigdbr, also cite <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, package citation)</a> and record the MSigDB version used.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="11-spatial-data-preserving-values-on-tissue-geometry">11. Mapping spatial results onto the original tissue coordinates</h2></summary>
+<p><a id="tutorial-section-12"></a> <a id="11-spatial-values-on-preserved-tissue-geometry"></a></p>
+<a id="allocation-share-of-total-input-map"></a>
+<p>For a tissue map, open a spatial <code>psobj</code> from the <a href="08-spatial-10x.html">spatial workflow</a>. It carries the tissue information absent from bulk and ordinary single-cell RNA fits. Read the <strong>spatial ps_result.rds</strong> into R under a new name so you can still use the bulk result for the other plots.</p>
+<p>Open the saved spatial fit and pick a tissue image from it.</p>
+<p>Select the <code>ps_result.rds</code> generated by the spatial workflow in the file chooser. To check which images it contains, run <code>names(spatial_psobj$seurat@images)</code>. The example stores the first image name in <code>image_id</code>.</p>
+<pre class="r"><code>spatial_psobj &lt;- readRDS(file.choose())
+spatial_pathway &lt;- ps_pathways(spatial_psobj, &quot;known&quot;)[[1]]
+names(spatial_psobj$seurat@images)
+image_id &lt;- names(spatial_psobj$seurat@images)[[1]]
+p &lt;- ps_spatial_plot(spatial_psobj, pathway = spatial_pathway,
+  measure = &quot;activity&quot;, image = image_id, image_scale = &quot;lowres&quot;)
+print(p)
+save_view(p, &quot;spatial_activity&quot;)</code></pre>
+<h3 id="spatial-share-map">Spatial Share map</h3>
+<p>Switch <code>measure</code> to color the same tissue section by Share.</p>
+<pre class="r"><code>p &lt;- ps_spatial_plot(spatial_psobj, pathway = spatial_pathway,
+  measure = &quot;known_share&quot;, image = image_id, image_scale = &quot;lowres&quot;)
+print(p)
+save_view(p, &quot;spatial_known_share&quot;)
+attr(p, &quot;ps_spatial_info&quot;)</code></pre>
+<p>Positions and sizes come from the saved geometry of the spots, bins, or cells. Before comparing the colors on two maps, read their color bars. With default scaling, the same color can represent different values. Use the source table for an exact comparison.</p>
+<p>Supported layouts include <strong>VisiumV1/VisiumV2 circles on a raster image</strong>, <strong>official Visium HD square bins on a raster</strong>, <strong>FOV centroids displayed as points</strong>, and <strong>FOV segmentation polygons</strong>. For coordinate conversion, Visium places full-resolution pixel column × image scale on the horizontal axis and image height − pixel row × image scale on the vertical axis, whereas FOV follows Seurat 5.3’s <code>ImageDimPlot(flip_xy=TRUE)</code> with source Y on the horizontal axis and source X on the vertical axis. Plotting does not apply inferred rotation, translation, or fitted registration. FOV plots are labeled <strong>Cell centroids</strong> or <strong>Cell outlines</strong>. If you need to choose among multiple FOV boundaries, enter the stored name in <code>boundary="..."</code>.</p>
+<p>Use a spatial <code>psobj</code> that retains the Seurat geometry. If it contains several images, specify <code>image</code>. Every barcode in the selected image needs a score row. The function stops if any row is missing, even when other barcodes match. It also stops for an unsupported image class, an unknown Visium schema, an invalid scale factor or spots outside the image.</p>
+<p>For the plotted values and coordinates, inspect <code>ps_data</code>. The <code>ps_spatial_info</code> entry records the image, its scale and, for VisiumV2, the coordinate convention.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="12-optional-umap-adapter-external-seurat-plots">12. Plotting Activity on an existing Seurat UMAP (optional)</h2></summary>
+<p><a id="tutorial-section-13"></a> <a id="12-optional-umap-adapter-external-seurat-graphics"></a></p>
+<p>If your single-cell fit retains its Seurat object <strong>with a UMAP already computed</strong>, you can show program Activity on that map. The code below uses public Seurat functions to match the Activity score to cells by ID and add it to a copy of the object. The fit and the UMAP coordinates stay as computed.</p>
+<p>Check for a UMAP with <code>"umap" %in% Seurat::Reductions(psobj$seurat)</code>. If it returns <code>FALSE</code>, follow the <a href="22-single-cell-visualization.html#prepare">preparation steps in Chapter 22</a>.</p>
+<pre class="r"><code>seurat_view &lt;- psobj$seurat
+
+# Match pathway activity to UMAP coordinates by cell barcode
+cells &lt;- colnames(seurat_view)
+seurat_view$PS_activity_view &lt;- psobj$activity[cells, pathway_id]
+
+# Plot pathway activity on the UMAP
+p &lt;- Seurat::FeaturePlot(seurat_view, features = &quot;PS_activity_view&quot;,
+  reduction = &quot;umap&quot;, combine = FALSE)[[1]]
+print(p)
+saveRDS(p, file.path(figure_folder, &quot;seurat_umap_activity_plot.rds&quot;))
+write.csv(data.frame(cell = cells, activity = psobj$activity[cells, pathway_id],
+  Seurat::Embeddings(seurat_view, &quot;umap&quot;)[cells, , drop = FALSE]),
+  file.path(figure_folder, &quot;seurat_umap_activity_table.csv&quot;), row.names = FALSE)
+ggplot2::ggsave(file.path(figure_folder, &quot;seurat_umap_activity.png&quot;), p,
+  width = 7, height = 6, dpi = 600)</code></pre>
+<p>Each point is a cell at its saved UMAP coordinates, colored by Activity. Point size is a display setting. To see which annotated cell types occupy a region of the embedding, plot the existing <code>cell_type</code> labels with <code>Seurat::DimPlot(..., group.by="cell_type")</code>. Use the tissue map when you need physical positions.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="13-settings-reference-read-after-making-your-first-plot">13. Settings reference (read after making your first plot)</h2></summary>
+<p><a id="tutorial-section-14"></a> <a id="13-settings-reference-after-your-first-successful-figure"></a></p>
+<p>When trying a display option, change one setting and save the plot under a new filename alongside the full source table. The function reports an error for a misspelled or unsupported argument in <code>...</code>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Function</th>
+<th>Supported settings and defaults</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overview composition plot</td>
+<td><code>top_n=min(20, number of Known)</code>, required <code>group.by</code>, <code>title</code>, discrete components <code>palette</code></td>
+</tr>
+<tr>
+<td>Overview Unknown plot</td>
+<td>All retained Unknown, required <code>group.by</code>, <code>title</code>, discrete <code>palette</code>, <code>top_n</code> is not an Unknown display selector</td>
+</tr>
+<tr>
+<td>Overview phenotype plot</td>
+<td>Required <code>phenotype_type</code>, <code>measure="activity"/"known_share"</code>, <code>method="pearson"/"spearman"</code>, <code>use_fdr=FALSE</code>, <code>p_threshold=.05</code>, <code>show_nonsignificant=TRUE</code>, optional <code>top_n</code>, <code>title</code>, diverging palette <code>palette</code></td>
+</tr>
+<tr>
+<td>Pathway lollipop plot</td>
+<td><code>measure="activity"</code>, <code>test="wilcoxon"/"welch_t"/"limma"/"none"</code>, <code>diff_stat="median"/"mean"</code>, <code>top_n=20</code> (capped at table rows), <code>use_fdr=FALSE</code>, <code>p_threshold=.05</code>, <code>alpha_non_sig=.28</code>, <code>title</code>, <code>palette</code>, <code>paired_by</code></td>
+</tr>
+<tr>
+<td>Pathway delta plot</td>
+<td><code>measure="activity"</code>, <code>top_n=12</code> when selecting pathways implicitly, <code>plot_type="boxplot"/"violin"</code>, <code>point_alpha=.55</code> (set to 0 to hide points), <code>ncol=min(3, pathways)</code>, <code>title</code>, <code>palette</code>, <code>paired_by</code>, no test labels</td>
+</tr>
+<tr>
+<td>Gene inference</td>
+<td><code>ps_find_markers()</code>, method=“limma” (default)/“edger”/“wilcoxon”/“welch_t”/“none”, counts, paired_by, adjustment_scope=“all” (default)/“selected”</td>
+</tr>
+<tr>
+<td>Gene plot</td>
+<td><code>ps_gene_plot(markers, pathway=...)</code>, renders saved results only, top_n=30, use_fdr=TRUE, p_threshold=.05, label=“effect”/“p”/“fdr”/“none”, genes, title, palette, output</td>
+</tr>
+<tr>
+<td>Market plot (<code>ps_market_plot()</code>)</td>
+<td><code>sparse_min_nonzero=10</code>, <code>sparse_min_fraction=.05</code>, <code>control_total_load=TRUE</code>, <code>market_model="bounded_logit_lm"/"rlm"/"lm"/"theil_sen"</code>, <code>market_weighting="energy"/"uniform"</code>, <code>x_tolerance=.01</code>, <code>y_tolerance=.01</code> (boundary bands), <code>top_per_quadrant=3</code>, <code>label_unknown_top_n=10</code>, <code>label_size=2.7</code>, <code>point_size=2.2</code>, <code>size_by="none"/"abs_alpha"</code>, <code>point_size_range=c(1.8,6)</code>, <code>show_residual_segments=FALSE</code>, <code>label_format="pretty"/"id"</code>, <code>title</code>, semantic Q1 to Q4 <code>palette</code>, <code>output</code></td>
+</tr>
+<tr>
+<td>GSEA</td>
+<td>Enrichment presets (<code>go:bp</code> [default], <code>go:mf</code>, <code>go:cc</code>, <code>hallmark</code>, <code>kegg</code>, <code>reactome</code>), GMT or named list, <code>species="human"/"mouse"</code>, <code>gene_column</code>, <code>rank_column</code>, <code>pathway</code> for Unknown, <code>top_n=10</code>, <code>direction="both"/"up"/"down"</code>, <code>min_size=15</code>, <code>max_size=500</code>, <code>seed=1</code>, semantic <code>palette</code></td>
+</tr>
+<tr>
+<td>Spatial plot</td>
+<td><code>measure="activity"/"known_share"</code>, <code>image</code>, <code>image_scale="lowres"/"hires"</code>, exact FOV <code>boundary</code>, <code>spot_alpha=1</code>, <code>border_colour="#F7F7F7"</code>, <code>border_width=.15</code>, <code>na_colour="#B7BCC4"</code>, <code>point_size=.45</code> (FOV centroids), <code>title</code>, <code>legend_title</code>, continuous palette <code>palette</code></td>
+</tr>
+</tbody>
+</table>
+<p>Gene plots default to BH q values. Pathway and phenotype plots default to unadjusted P values. Set <code>use_fdr = TRUE</code> for BH q values.</p>
+<p>The default α reference fits a linear regression on the logit-transformed association and maps predictions back to −1 to 1.</p>
+<p>Energy weighting depends on coordinate scales through <code>sqrt(dShare^2+dStrength^2)</code>, whereas uniform weighting assigns equal weight to every market point.</p>
+<p>Other models are supported alternatives. Using <code>theil_sen</code> requires <code>market_weighting = "uniform"</code>. Record <code>market_model</code>, <code>market_model_id</code>, and <code>weight_source</code> from the results table to identify the fitted model actually used. When set to <code>alpha=FALSE</code>, no market is fitted even if model arguments are supplied. Using <code>limma</code> requires that package to be installed, and it fits the specified two-group comparison (optionally with pair fixed effects) without accepting an arbitrary clinical design matrix.</p>
+<p>For discrete categories in composition, Unknown, pathway, and gene plots, you can use <code>palette="color1"</code> through <code>"color10"</code>, or supply your own named colors (each palette catalog supports up to 50 categories). Directions and quadrants in market, GSEA, and sensitivity plots <strong>do not accept categorical palette catalogs</strong>, so specify exact colors for Q1 to Q4, up/down/neutral, or positive/negative/zero. Phenotype heatmaps require <code>low/mid/high</code>, and spatial plots require at least two gradient colors. When choosing colors, confirm that each color corresponds to the right quantity.</p>
+<p>Use <code>yting_palette()</code> for colors and <code>theme_yting()</code> for plot styling. For example, <code>yting_palette("category")</code> returns named category colors, and <code>theme_yting(base_size = 10)</code> sets the text size.</p>
+<p>HALS NMF runs on one thread. <code>num_cores</code> controls NNLS and projection threads.</p>
+<p>For records of merged or removed Reactome gene sets, see <a href="03-input-formats.html#tutorial-section-03">Fitting presets</a>.</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="14-saving-inspecting-and-troubleshooting">14. Saving, inspecting, and troubleshooting</h2></summary>
+<p><a id="tutorial-section-15"></a> <a id="14-save-inspect-and-troubleshoot"></a></p>
+<p><code>save_view</code> saves the figure, result RDS and source table. Most functions with <code>output="both"</code> return <code>$plot</code> and <code>$table</code>. Pathway and spatial plots store their source table as a ggplot attribute.</p>
+<p>The GSEA RDS preserves ranks, parameters and leading-edge gene lists. Open the CSV in Excel to browse the results.</p>
+<p>After checking the PNG, you can also export a vector PDF:</p>
+<pre class="r"><code>p &lt;- view$plot
+width &lt;- attr(p, &quot;ps_recommended_width_in&quot;, exact = TRUE)
+height &lt;- attr(p, &quot;ps_recommended_height_in&quot;, exact = TRUE)
+if (is.null(width)) width &lt;- 9
+if (is.null(height)) height &lt;- 7
+ggplot2::ggsave(file.path(figure_folder, &quot;figure.pdf&quot;), plot = p,
+  device = grDevices::cairo_pdf, width = width, height = height)</code></pre>
+<p>For a pathway or spatial plot, the returned object <code>p</code> is already a ggplot, so start with it and skip the first line. Use PNG for a portable copy. PDF export may also require working Cairo and font support.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Message or issue</th>
+<th>First step to take</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>could not find function</code></td>
+<td>Run <code>library(PathwaySpectra)</code>, check the version number, and use the exported function names listed on this page</td>
+</tr>
+<tr>
+<td>Missing group column</td>
+<td>Run <code>names(metadata)</code> and set <code>group_column</code> to the exact column name</td>
+</tr>
+<tr>
+<td>Missing reference or comparison group</td>
+<td>Run <code>table(metadata[[group_column]],useNA="ifany")</code> and copy the exact group labels</td>
+</tr>
+<tr>
+<td>Metadata does not cover all units to be plotted</td>
+<td>Open the aligned metadata from the same run and match records by ID. Row order alone is unreliable.</td>
+</tr>
+<tr>
+<td>Label not unique within an analysis unit</td>
+<td>Check the labels before building pseudobulk profiles and refit. A unit that contains several cell labels cannot take a single one of those labels.</td>
+</tr>
+<tr>
+<td>No Unknown modules</td>
+<td>Skip the Unknown plots. A fit can contain no Unknown programs.</td>
+</tr>
+<tr>
+<td>Missing analysis-scale expression data or baseline mismatch</td>
+<td>Reopen the original, compatible saved fit without replacing its matrices</td>
+</tr>
+<tr>
+<td>NE entries, faded rows, or very few or no points</td>
+<td>Check the status column in the full CSV, and inspect replicate counts, constant values, finite values, and model support conditions</td>
+</tr>
+<tr>
+<td>Continuous or directional palette not supported</td>
+<td>Switch to <code>low/mid/high</code> or a gradient, and do not use <code>color1</code> for continuous or directional scales</td>
+</tr>
+<tr>
+<td>Spatial barcode, schema, or extent error halt</td>
+<td>Use complete, supported spatial data and the documented adapter, rather than dropping IDs or adjusting coordinates to force a fit</td>
+</tr>
+<tr>
+<td>GSEA diagnostic panel</td>
+<td>Check <code>$status</code> and <code>$parameters</code>, and verify that you have a complete signed ranking, sufficient gene overlap, the right species, and the required dependency packages</td>
+</tr>
+<tr>
+<td>Plot is too crowded</td>
+<td>Reduce displayed items with <code>top_n</code> or show fewer labels, export at a larger size, and keep the full source table without filtering out results in the opposite direction</td>
+</tr>
+</tbody>
+</table>
+<p>Include the full error message and sample-table column names when asking for help.</p>
+<p>First obtain a report of your actual environment using <a href="04-ai-assisted.html">AI help and environment checks</a>, then paste it into the field below instead of copying the version numbers from this tutorial.</p>
+<p><strong>Give this prompt to a local assistant that can run R.</strong></p>
+<pre class="text"><code>My actual R and package environment is [paste the complete environment report, including the real PathwaySpectra version], and I loaded the ps_result.rds and aligned_metadata.csv from the same run. My experimental question is [question]. My group column is [name], reference is [label], comparison is [label], and the fitted pathway ID is [ID]. I am using [function/mode] and received [full error/status]. Explain the first fix for a wet-lab beginner. Use only exported installed-package functions and R. Preserve original fits, identify the displayed units and denominator, retain NE/unsupported statuses, and do not invent metadata, Unknown cores, UMAP, causal conclusions or significance from alpha. Save the returned source table, result RDS and figure into a new output folder.</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="effect-sizes-intervals-and-gene-tests">15. Effect sizes, intervals, and gene tests</h2></summary>
+<p><a id="effects-and-tests"></a> <a id="effects-intervals-and-gene-tests"></a></p>
+<p>By default, pathway lollipop plots compare groups with a Wilcoxon test and phenotype plots assess associations with Pearson correlation. Both display unadjusted P values. Gene plots read the result of <code>ps_find_markers()</code>, which defaults to limma trend+robust, and display BH q values by default. Use <code>method="none"</code> if you only need descriptive gene results without P or q values.</p>
+<p>For small samples, plot labels use Hedges’ g while the table still retains d, and paired effects are calculated from within-patient differences. Inverting the noncentral t distribution yields a 95% confidence interval for the population standardized effect size. This interval is identical for d and g without multiple-testing correction, assuming independent groups follow normal distributions with equal variance or paired differences follow a normal distribution. On pathway plots, point size still represents <code>abs(plot_delta)</code> in the original units. See <a href="26-my-data-workflow.html#gene-tests">Definitions and the count-DE route</a> for details.</p>
+</details>
+<hr />
+<p><a href="18-plotting.html">Return to guided plotting</a> · <a href="17-run-ps.html">Fit prepared data</a> · <a href="../../README.html">Home</a></p>
+<p>For the models and formulas behind Activity, Share, and alpha, see <a href="20-model-and-estimands.html">Model and estimands</a>.</p>
+</main>
+<script>
+(() => {
+  const bar = document.querySelector(".reference-buttons");
+  bar.hidden = false;
+  bar.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button) document.querySelectorAll("main details").forEach(section => {
+      section.open = button.dataset.mode === "open";
+    });
+  });
+  function revealTopic() {
+    if (!location.hash) return;
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(id);
+    if (!target) return;
+    let parent = target.closest("details");
+    if (!parent) return;
+    while (parent) {
+      parent.open = true;
+      parent = parent.parentElement.closest("details");
+    }
+    (target.matches("a:empty") ? target.closest("details") : target).scrollIntoView();
+  }
+  window.addEventListener("hashchange", revealTopic);
+  revealTopic();
+})();
+</script>
+</body></html>

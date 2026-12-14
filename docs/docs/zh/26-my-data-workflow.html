@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>从原始计数读懂小鼠骨髓 LPS 时程</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/26-my-data-workflow.html">English</a></nav><main>
+<p><a id="paper-bone-marrow-lps"></a></p>
+<h1 id="从原始计数读懂小鼠骨髓-lps-时程">从原始计数读懂小鼠骨髓 LPS 时程</h1>
+<p>本章先用 GSE224127 的 27 份小鼠骨髓文库，复现论文图 2b 中两个 Unknown 模块随时间的变化。</p>
+<table>
+<thead>
+<tr>
+<th>LPS 处理后的天数</th>
+<th style="text-align: right;">0</th>
+<th style="text-align: right;">0.25</th>
+<th style="text-align: right;">0.5</th>
+<th style="text-align: right;">1</th>
+<th style="text-align: right;">2</th>
+<th style="text-align: right;">3</th>
+<th style="text-align: right;">5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>小鼠数</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+<p><a id="paper-inputs"></a></p>
+<h2 id="下载文件">下载文件</h2>
+<p>把<a href="../../PUBLIC_DATA_INPUTS.html#lps-paper">示例数据下载页</a>的四个文件和 <a href="../../scripts/lps_paper_replay.R">R 脚本</a>放在同一个文件夹，并设为 RStudio 的工作目录。在 RStudio 打开脚本，点 <strong>Source</strong> 生成时程图。<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE224127">GEO GSE224127</a></p>
+<h2 id="从原始计数算-cpm">从原始计数算 CPM</h2>
+<p>论文用 13 个组织的 351 份文库估计 TMM。这里沿用骨髓样本的有效文库大小，再取论文保留的 8,293 个基因。</p>
+<pre class="r"><code>counts &lt;- as.matrix(read.csv("expression_counts.csv.gz",
+                             row.names = 1, check.names = FALSE))
+paper_input &lt;- readRDS("BM_paper_input.rds")
+effective_sizes &lt;- paper_input$effective_library_size[colnames(counts)]
+linear_cpm &lt;- edgeR::cpm(counts, lib.size = effective_sizes, log = FALSE)
+linear_cpm &lt;- linear_cpm[rownames(paper_input$linear_cpm), , drop = FALSE]
+all.equal(linear_cpm, paper_input$linear_cpm)</code></pre>
+<p><a id="paper-replay"></a></p>
+<h2 id="运行-pathwayspectra-并作图">运行 PathwaySpectra 并作图</h2>
+<pre class="r"><code>set.seed(12345)
+fit &lt;- PathwaySpectra::ps_fit_bulk(linear_cpm, gene_sets = paper_input$hallmark,
+                                  species = "mouse", num_cores = 2)</code></pre>
+<p><a id="paper-result"></a></p>
+<h2 id="读图">LPS 处理后两个骨髓模块的活性变化</h2>
+<p><img src="../../data/lps_paper/observed_activity_zh.png" alt="两个骨髓 Unknown 模块在七个 LPS 实测时间点的 Activity 变化" width="815"></p>
+<p>以第 0 天为基准，两个模块在第 3 天的变化方向相反。模块 1 的活性升高了 2.50 个标准差，模块 2 降低了 1.90 个标准差。</p>
+<details id="optional-two-group">
+<summary>
+从 counts 表开始比较两组小鼠
+</summary>
+<p>这项练习比较第 0 天和第 0.5 天的两组小鼠，每组 4 只。我们只用这 8 份样本做过滤、TMM 标准化和联合拟合，再用拟合结果绘制下面的图并生成相应的源表。</p>
+<p><a href="../../PUBLIC_DATA_INPUTS.html#mouse-lps">下载这 8 份样本的原始计数表和样本表</a></p>
+<h2 id="我的-counts-表从读入到第一张图">我的 counts 表：从读入到第一张图</h2>
+<p>如果已有处理好的表达表，可以直接看<a href="27-quickstart.html#bulk-csv">第 27 章的 bulk 示例</a>。</p>
+<p>本例中两组小鼠相互独立。如果样本来自同一批参与者的两次采样，见<a href="15-paired-treatment-workflow.html">第 15 章的配对练习</a>。</p>
+<details>
+<summary>
+示例数据说明
+</summary>
+<p>本例比较 LPS 处理 0.5 天后（d0.5）与未处理（d0）的两组小鼠，每组 4 只。用 Activity 查看组间差异，用 <code>ps_known_coefficient_share()</code> 读取 Share。各图分母见<a href="25-choosing-plots-and-share.html#share-guide">第 25 章</a>。</p>
+</details>
+<p><a href="#prepare">准备文件</a> · <a href="#run">完整运行</a> · <a href="#read-plot">读图</a> · <a href="#test-choice">检验怎么选</a> · <a href="#gene-tests">成员基因</a> · <a href="#reporting">两组比较结果</a> · <a href="#errors">核对输入与报错</a></p>
+<p><a id="prepare"></a></p>
+<h2 id="准备两个文件">准备两个文件</h2>
+<p>把这套数据的 <code>expression.csv</code> 和 <code>metadata.csv</code> 放进 <code>GSE224127_LPS</code> 文件夹。</p>
+<p>按<a href="01-installation.html">安装页</a>安装 PathwaySpectra 和 edgeR。<a href="../../data/mouse_lps/README.html">数据说明</a></p>
+<p>表达表首列是小鼠基因符号，保留大小写，其余 8 列是样本计数。样本表每行一只小鼠。</p>
+<p>用自己的计数表时，只需选择一列基因 ID 和各样本的计数列。</p>
+<p>不熟悉界面的话，先看<a href="01-installation.html#real-ui-help">界面截图</a>。</p>
+<p><a id="run"></a></p>
+<h2 id="按顺序运行">按顺序运行</h2>
+<p><code>file.choose()</code> 时选择 <code>expression.csv</code>。结果保存在它旁边的新目录。</p>
+<pre class="r"><code>library(PathwaySpectra)
+expression_file &lt;- file.choose()
+input_dir &lt;- dirname(expression_file)
+dat &lt;- read.csv(expression_file, check.names = FALSE, colClasses = &quot;character&quot;)
+gene_id &lt;- dat[[1]]
+sample_ids &lt;- c(paste0(&quot;BM_d0_&quot;, 1:4), paste0(&quot;BM_d0.5_&quot;, 9:12))
+counts &lt;- as.matrix(dat[, sample_ids, drop = FALSE])
+storage.mode(counts) &lt;- &quot;double&quot;
+rownames(counts) &lt;- gene_id
+dim(counts)</code></pre>
+<p>本例读入 53,468 个基因、8 份样本。用自己的数据时，请将实际的样本列名填入 <code>sample_ids</code>。</p>
+<pre class="r"><code>metadata &lt;- read.csv(file.path(input_dir, &quot;metadata.csv&quot;),
+                     colClasses = &quot;character&quot;, check.names = FALSE)
+
+# 按表达矩阵的列顺序排列样本信息
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+# 从样本表读取分组。
+group &lt;- factor(metadata$group, levels = c(&quot;d0&quot;, &quot;d0.5&quot;))
+table(group)</code></pre>
+<p>样本表按计数矩阵的列顺序对齐。应看到 d0 与 d0.5 两组各 4 只小鼠。分析自己的数据时，将 <code>sample_ids</code> 换为实际样本列名，把分组写入 <code>metadata.csv</code> 的 <code>group</code> 列，并把 <code>levels</code>、绘图和检验中的 <code>group.2</code> 与 <code>group.1</code> 改成实际的对照组和比较组。保留原始计数供 edgeR 检验。</p>
+<pre class="r"><code>y &lt;- edgeR::DGEList(counts = counts)
+keep &lt;- edgeR::filterByExpr(y, group = group)
+y &lt;- y[keep, , keep.lib.sizes = FALSE]
+y &lt;- edgeR::calcNormFactors(y, method = &quot;TMM&quot;)
+exp &lt;- edgeR::cpm(y, log = FALSE, normalized.lib.sizes = TRUE)
+c(before = nrow(counts), after = nrow(exp))</code></pre>
+<p><strong>过滤后应剩下 5,800 个基因。</strong> 筛选低表达基因时，会用到全部样本的表达水平和分组信息。原始计数保留在 <code>counts</code> 中，归一化后的线性 TMM-CPM 另存为 <code>exp</code>。将其传给 <code>ps_fit_bulk()</code> 后，<code>log = TRUE</code> 会执行一次 <code>log2(x+1)</code>。</p>
+<p>方法引用：<a href="https://doi.org/10.1093/bioinformatics/btp616">edgeR（Robinson、McCarthy 与 Smyth，2010）</a>。<a href="https://doi.org/10.1186/gb-2010-11-3-r25">TMM（Robinson 与 Oshlack，2010）</a>。</p>
+<pre class="r"><code>mh &lt;- if (&quot;collection&quot; %in% names(formals(msigdbr::msigdbr))) {
+  msigdbr::msigdbr(species = &quot;Mus musculus&quot;, collection = &quot;H&quot;)
+} else {
+  msigdbr::msigdbr(species = &quot;Mus musculus&quot;, category = &quot;H&quot;)
+}
+gene_sets &lt;- split(mh$gene_symbol, mh$gs_name)
+c(matched = sum(rownames(exp) %in% unique(unlist(gene_sets))),
+  total = nrow(exp))
+head(setdiff(rownames(exp), unique(unlist(gene_sets))))
+packageVersion(&quot;msigdbr&quot;)</code></pre>
+<p>小鼠 Hallmark 来自人类集合的同源映射。匹配很少时核对物种、基因 ID 及版本。</p>
+<p>基因集来源引用：<a href="https://CRAN.R-project.org/package=msigdbr">msigdbr（Dolgalev，软件包推荐引用）</a>。</p>
+<h2 id="拟合作图并保存结果">拟合、作图并保存结果</h2>
+<p>拟合前看上一段输出的 <code>matched</code>，确认矩阵行名可与基因集匹配。复现下面的示例结果时，先下载<a href="../../scripts/pinned_hallmark_mouse_7.5.1.rds">固定的小鼠 Hallmark 列表</a>，并运行 <code>gene_sets &lt;- readRDS(file.path(input_dir, "pinned_hallmark_mouse_7.5.1.rds"))</code>。</p>
+<pre class="r"><code># 保持 seed = 1，以复现下面的图和表
+psobj &lt;- ps_fit_bulk(exp, gene_sets = gene_sets, species = &quot;mouse&quot;,
+                     log = TRUE, seed = 1, num_cores = 1)
+print(length(ps_pathways(psobj, &quot;known&quot;)))
+print(setdiff(names(gene_sets), ps_pathways(psobj, &quot;known&quot;)))
+
+# 绘制 d0 到 d0.5 的通路变化
+p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                     group.1 = &quot;d0.5&quot;,
+                     diff_stat = &quot;mean&quot;, test = &quot;none&quot;, top_n = 8)
+print(p)
+
+# 保存图和结果
+out_dir &lt;- file.path(input_dir, paste0(&quot;PS_results_&quot;, format(Sys.time(), &quot;%Y%m%d_%H%M%S&quot;)))
+dir.create(out_dir)
+saveRDS(psobj, file.path(out_dir, &quot;ps_result.rds&quot;))
+saveRDS(gene_sets, file.path(out_dir, &quot;gene_sets_used.rds&quot;))
+saveRDS(mh, file.path(out_dir, &quot;msigdbr_source.rds&quot;))
+write.csv(metadata, file.path(out_dir, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
+write.csv(attr(p, &quot;ps_data&quot;), file.path(out_dir, &quot;pathway_effects.csv&quot;), row.names = FALSE)
+ggplot2::ggsave(file.path(out_dir, &quot;pathway_effects.png&quot;), p,
+                width = 9, height = 8, dpi = 600, bg = &quot;white&quot;)
+write.csv(data.frame(gene_id = rownames(counts), kept = keep),
+          file.path(out_dir, &quot;gene_filter.csv&quot;), row.names = FALSE)
+write.csv(y$samples, file.path(out_dir, &quot;TMM_factors.csv&quot;))
+writeLines(capture.output(sessionInfo()), file.path(out_dir, &quot;sessionInfo.txt&quot;))
+out_dir</code></pre>
+<p>打开结果文件夹中的 <code>pathway_effects.png</code> 查看通路差异。</p>
+<details>
+<summary>
+重复的 Symbol、空的基因名怎么办？
+</summary>
+<p>先用原始注释确认重名行对应同一基因。缺失基因名的行单独处理。</p>
+<pre class="r"><code>toy &lt;- matrix(c(2, 3, 7, 4, 5, 9), nrow = 3,
+              dimnames = list(c(&quot;Stat1&quot;, &quot;Stat1&quot;, &quot;Irf1&quot;), c(&quot;A&quot;, &quot;B&quot;)))
+rowsum(toy, group = rownames(toy), reorder = FALSE)
+# Stat1: A=5, B=9; Irf1: A=7, B=9</code></pre>
+<p>原始 counts 先按基因求和，再过滤并做 TMM。线性 CPM/TPM 可用 <code>duplicate_genes = "sum"</code>。也可用 <code>"max_mean"</code> 保留均值最高的一行，并列取第一行。默认重名时报错。</p>
+</details>
+<p><a id="read-plot"></a></p>
+<h2 id="第一张图怎么读">第一张图怎么读？</h2>
+<p><img src="../../assets/lps/lps_effect_top8.png" alt="LPS 处理 12 小时与未处理小鼠的骨髓通路活性差异，每组 4 只" width="569"></p>
+<p><a href="../../assets/lps/lps_effect_top8_full.csv">完整图源表</a>。图里是这个例子变化最大的 8 条通路。CSV 里有全部 50 条 Known 通路，包括效应量和区间。</p>
+<p>横轴是平均 Activity 差（d0.5−d0），点大小是差的绝对值。选中位数时，两者均按中位数差计算。</p>
+<details>
+<summary>
+技术说明：g 和 95% 区间分别在估计什么？
+</summary>
+<p>点旁的 Hedges’ g 校正小样本偏差。第 16 章的 28 对样本示例标注配对 Cohen&rsquo;s <em>d</em>。表中 95% CI 是未校正的总体标准化效应区间，由非中心 t 分布求得。<a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">方法参考</a></p>
+</details>
+<pre class="r"><code>target &lt;- &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;
+ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;, pathways = target, type = &quot;delta&quot;, group.1 = &quot;all_others&quot;)
+boxplot(psobj$analysis_activity[, target] ~ group, ylab = &quot;Activity&quot;)
+stripchart(psobj$analysis_activity[, target] ~ group, vertical = TRUE, add = TRUE, method = &quot;jitter&quot;, pch = 16)</code></pre>
+<p><code>group.1 = "all_others"</code> 指对照组之外的全部样本，本例就是 d0.5。</p>
+<p>每组 4 只小鼠，结合每只小鼠的值读组均值和区间。</p>
+<p><a id="test-choice"></a></p>
+<h2 id="想看-p-值该用哪种检验">想看 P 值，该用哪种检验？</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>情况</th>
+<th>建议从哪开始</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每组 3–5 个独立重复</td>
+<td>先用 <code>test = "none"</code> 看效应量、区间和每个样本的点；需要 P 值时考虑 <code>"limma"</code></td>
+</tr>
+<tr>
+<td>每组至少 6 个独立重复</td>
+<td>结合数据分布和你的问题，在 limma 和 Wilcoxon 里选；不要看哪个更显著就选哪个</td>
+</tr>
+<tr>
+<td>确实是前后配对</td>
+<td>加上记录好的 <code>paired_by</code>；先看每对的差值，注意独立样本数是配对的对数</td>
+</tr>
+<tr>
+<td>有批次、同窝、重复测量或多个因素</td>
+<td>需要和实验设计匹配的模型；本包的简单两组或配对检验不会自动调整这些因素</td>
+</tr>
+</tbody>
+</table>
+<p>样本很少时，即使两组完全分开，Wilcoxon 检验的 P 值也有下限。下表按带连续性校正的双侧近似检验计算。独立组取无并列的完全分离值；配对组的差值同为正且大小相等。</p>
+<table>
+<colgroup>
+<col style="width: 27%" />
+<col style="width: 36%" />
+<col style="width: 36%" />
+</colgroup>
+<thead>
+<tr>
+<th>每组样本数或配对数</th>
+<th style="text-align: right;">独立组双侧 P（两组完全分开且无并列）</th>
+<th style="text-align: right;">配对双侧 P（差值相等且均为正）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3</td>
+<td style="text-align: right;">0.081</td>
+<td style="text-align: right;">0.149</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align: right;">0.0304</td>
+<td style="text-align: right;">0.072</td>
+</tr>
+<tr>
+<td>5</td>
+<td style="text-align: right;">0.012</td>
+<td style="text-align: right;">0.037</td>
+</tr>
+</tbody>
+</table>
+<p>精确双侧检验的最小 P 值取决于设计：独立组 3 对 3 时为 0.1，5 对样本时为 0.0625。</p>
+<pre class="r"><code>p_limma &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                           group.1 = &quot;d0.5&quot;,
+                           diff_stat = &quot;mean&quot;, test = &quot;limma&quot;, top_n = 8)
+print(p_limma)
+p_bh &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                        group.1 = &quot;d0.5&quot;,
+                        diff_stat = &quot;mean&quot;, test = &quot;limma&quot;, use_fdr = TRUE)</code></pre>
+<p>通路图默认显示原始 P。设 <code>use_fdr = TRUE</code> 显示 BH q，<code>test = "none"</code> 跳过检验。</p>
+<a id="real-data-check"></a>
+<details>
+<summary>
+这份真实数据实际表现怎么样？
+</summary>
+<p>每组 4 只时 Wilcoxon 校正后没有通路通过，示例用 limma。</p>
+<p><a href="../../data/mouse_lps/README.html">输入与版本记录</a> · <a href="../../scripts/lps_quick_start.R">可以直接运行的脚本</a></p>
+</details>
+<p><a id="gene-tests"></a></p>
+<h2 id="通路里哪些基因有差异">通路里哪些基因有差异？</h2>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
+  group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;limma&quot;, pathway = target)
+saveRDS(gene_markers, file.path(out_dir, &quot;gene_markers.rds&quot;))
+ps_gene_plot(gene_markers, pathway = target, type = &quot;lollipop&quot;)
+ps_gene_plot(gene_markers, pathway = target, genes = c(&quot;Nfkbia&quot;, &quot;Tnfaip3&quot;), type = &quot;boxplot&quot;)
+
+write.csv(gene_markers$table, file.path(out_dir, &quot;gene_DE_all.csv&quot;), row.names = FALSE)
+deg &lt;- subset(gene_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FALSE)</code></pre>
+<p>用 <code>ps_find_markers()</code> 计算一次，再用 <code>ps_gene_plot()</code> 选通路和图形。基因图默认显示 BH q。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th><code>method</code></th>
+<th>输入和用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"limma"</code>（默认）</td>
+<td>用 PathwaySpectra 保留的 log 表达；trend+robust 经验贝叶斯</td>
+</tr>
+<tr>
+<td><code>"edger"</code></td>
+<td>输入原始 counts，先过滤低表达基因，再做 TMM 归一化和稳健的准似然拟合</td>
+</tr>
+<tr>
+<td><code>"wilcoxon"</code></td>
+<td>在保留的表达尺度上做秩检验；样本少、没有并列值时可以用精确检验</td>
+</tr>
+<tr>
+<td><code>"welch_t"</code></td>
+<td>在保留的表达尺度上做 Welch 检验；指定了配对时就是配对 t 检验</td>
+</tr>
+</tbody>
+</table>
+<p>limma 在全部保留基因上建模并对可检验基因做 BH 校正，随后选出通路成员。横轴为平均 log2(TMM CPM + 1) 之差，点大小为标准化效应量的绝对值。</p>
+<p>基因检验引用：<a href="https://doi.org/10.1093/nar/gkv007">limma（Ritchie 等，2015）</a>。</p>
+<p>如果你只有 <code>psobj</code> 或归一化后的表达，没有原始 counts，就用上面的 limma 这条路。</p>
+<details>
+<summary>
+可选：另外有同一批样本的原始 counts，才用 edgeR
+</summary>
+<p>edgeR 用原始基因计数检验差异。样本和基因与 PathwaySpectra 输入对应。</p>
+<pre class="r"><code># counts 是开头保留的原始计数矩阵
+count_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
+  group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;edger&quot;,
+  counts = counts, pathway = target)
+write.csv(count_markers$table, file.path(out_dir, &quot;gene_counts_DE_all.csv&quot;), row.names = FALSE)
+count_deg &lt;- subset(count_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(count_deg, file.path(out_dir, &quot;gene_counts_DE_BH005.csv&quot;), row.names = FALSE)
+ps_gene_plot(count_markers, pathway = target, type = &quot;lollipop&quot;)</code></pre>
+<p>edgeR 用 <code>filterByExpr</code> 过滤后做 TMM 和准似然检验。BH 校正覆盖可检验且 P 有限的基因。表中 logFC 来自计数模型，图上均值差使用拟合的表达尺度。含协变量的分析见 <a href="https://bioconductor.org/packages/release/bioc/html/edgeR.html">edgeR 文档</a>和 <a href="https://bioconductor.org/packages/release/bioc/vignettes/limma/inst/doc/usersguide.pdf">limma 用户指南</a>。</p>
+<p>原始 counts 的 QL 基因检验引用：<a href="https://doi.org/10.1093/bioinformatics/btp616">edgeR（Robinson、McCarthy 与 Smyth，2010）</a>。针对具体分析方法的参考文献见 edgeR 用户指南。</p>
+</details>
+<p><a id="reporting"></a></p>
+<p><a id="写进论文时"></a></p>
+<h2 id="两组比较结果">两组比较结果</h2>
+<p>LPS 处理 0.5 天后，小鼠骨髓 TNF-α/NF-κB 通路的平均 Activity 为 3.077，未处理组为 2.154（每组 4 只）。两组相差 +0.924 个 Activity 单位（BH q = 1.05 × 10⁻⁵）。成员基因 Nfkbia 的表达也更高（edgeR，log2 倍数变化 +1.91，BH q = 3.92 × 10⁻¹²）。</p>
+<p>结果表：<a href="../../assets/lps/TNFA_PATHWAY_CURRENT.csv">TNFA 通路</a>、<a href="../../assets/lps/lps_pathway_limma_current_full.csv">50 条通路检验</a>、<a href="../../assets/lps/NFKBIA_CURRENT.csv">Nfkbia</a>、<a href="../../assets/lps/gene_counts_DE_current_all.csv.gz">全部保留基因检验 (CSV.gz)</a>。</p>
+<details>
+<summary>
+复现示例图的基因集
+</summary>
+<p>复现示例时，用<a href="../../scripts/pinned_hallmark_mouse_7.5.1.rds">固定版本的 msigdbr 7.5.1 小鼠 Symbol Hallmark 列表</a>替换实时读取的基因集，再拟合。</p>
+</details>
+<p><a id="errors"></a></p>
+<h2 id="先查输入再查拟合">先查输入，再查拟合</h2>
+<p>先核对矩阵方向、物种和基因编号。Ensembl 版本后缀应按所用注释映射。</p>
+<p>常见报错</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>输入情况</th>
+<th>英文报错</th>
+<th>先查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>行名改成 ENSMUSG 格式，配人类 Symbol Hallmark</td>
+<td><code>no Known pathway has a gene passing detection QC</code></td>
+<td>编号体系和物种都对不上；去拿对应的注释或字典</td>
+</tr>
+<tr>
+<td>小鼠 Symbol 全改成小写，配人类 Hallmark</td>
+<td>同上</td>
+<td>保留原来的大小写，并选对物种</td>
+</tr>
+<tr>
+<td>表转置成 8 个样本×5,800 个基因，配小鼠 Hallmark</td>
+<td><code>too few genes pass sample-aware detection QC</code></td>
+<td>把方向改回基因×样本</td>
+</tr>
+<tr>
+<td>行名改成 ENSMUSG 格式并加上 <code>.5</code> 后缀，配人类 Symbol Hallmark</td>
+<td><code>no Known pathway has a gene passing detection QC</code></td>
+<td>不能只怪后缀；先核对编号体系和物种</td>
+</tr>
+</tbody>
+</table>
+<p>基因名为空或重复时核对原始注释；样本重名时核对样本表。缺失或负表达值回到原表处理。edgeR QL 用原始整数 counts，bulk 拟合用线性 CPM 或 TPM。</p>
+<details>
+<summary>
+单细胞或空间数据做基因检验的边界
+</summary>
+<p>单细胞和空间数据比较处理组时，按独立样本或供体汇总原始 counts，以供体或样本数作为重复数。</p>
+</details>
+</details>
+<script>function revealOptionalLps(){let id;try{id=decodeURIComponent(window.location.hash.slice(1));}catch{return;}const target=document.getElementById(id);if(target){for(let node=target;node;node=node.parentElement){if(node.tagName==="DETAILS"){node.open=true;}}}}window.addEventListener("hashchange",revealOptionalLps);revealOptionalLps();</script>
+</main></body></html>

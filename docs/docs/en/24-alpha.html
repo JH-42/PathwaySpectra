@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Use the four quadrants to choose pathways</title><link rel="stylesheet" href="../../tutorial.css">
+<style>
+.ps-quad-table { display: table; width: 100%; }
+.ps-quad-table th:nth-child(2), .ps-quad-table td:nth-child(2) {
+  white-space: nowrap;
+}
+.ps-quad-table .ps-quad-label { display: none; }
+@media (max-width: 640px) {
+  .ps-quad-table, .ps-quad-table tbody { display: block; }
+  .ps-quad-table thead, .ps-quad-table thead tr { display: block; }
+  .ps-quad-table thead th:nth-child(2) { display: block; margin-bottom: 0.5rem; }
+  .ps-quad-table thead th:not(:nth-child(2)) {
+    padding: 0;
+    border: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ps-quad-table tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.25rem 0.7rem;
+    margin-bottom: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+  }
+  .ps-quad-table tbody td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .ps-quad-table tbody td:nth-child(-n + 2) { font-weight: 700; }
+  .ps-quad-table tbody td:nth-child(n + 3) { grid-column: 1 / -1; }
+  .ps-quad-table .ps-quad-label {
+    display: inline;
+    margin-inline-end: 0.4em;
+    font-weight: 600;
+  }
+}
+.ps-quad-table .ps-quad-name-note {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--fg);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+}
+.ps-fig1-quadrant {
+  width: 100%;
+  max-width: 380px;
+  margin: 0.65rem auto 1rem;
+}
+.ps-fig1-quadrant .ps-fig1-quadrant-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ps-fig1-quadrant figcaption { margin-top: 0.4rem; }
+</style>
+</head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/24-alpha.html">中文</a></nav><main>
+<h1 id="α-establish-the-market-then-locate-the-target">Use the four quadrants to choose pathways</h1>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="18-plotting.html">Plotting guide</a> · <a href="../zh/24-alpha.html">中文</a></p>
+<p id="using-alpha"><strong>For the same change in Share, α tells you whether a pathway’s association with the groups is above or below expectation.</strong></p>
+<p><strong>The <a href="#four-quadrants">four quadrants</a> help you find pathways with a higher Share and an above-expected return in group A or group B.</strong></p>
+<h2 id="four-quadrants"><a id="how-do-we-read-the-four-quadrants"></a>How to read the four quadrants</h2>
+<p>The labels come from investing. For A minus B, a larger Share in A is like adding to a holding and a smaller Share is like reducing it. “Return” means the association between adjusted Activity and group.</p>
+<table class="ps-quad-table" role="table">
+<thead role="rowgroup">
+<tr role="row"><th scope="col" role="columnheader">Quadrant</th><th scope="col" role="columnheader">Plot label (from A)</th><th scope="col" role="columnheader">Higher Share</th><th scope="col" role="columnheader">Return for A</th><th scope="col" role="columnheader">Value for money (analogy)</th></tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row"><td role="cell">Q1, upper right</td><td role="cell"><span class="ps-quad-name">Double Down</span><small class="ps-quad-name-note">Add to a position and beat expectations</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Higher Share</span> A (ΔShare &gt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Return for A</span> Above expectation (α &gt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Value for money</span> High for A</td></tr>
+<tr role="row"><td role="cell">Q2, upper left</td><td role="cell"><span class="ps-quad-name">Clean Cut</span><small class="ps-quad-name-note">Cut a position and still beat expectations</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Higher Share</span> B (ΔShare &lt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Return for A</span> Above expectation (α &gt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Value for money</span> Low for B. Reading B minus A gives Q4.</td></tr>
+<tr role="row"><td role="cell">Q3, lower left</td><td role="cell"><span class="ps-quad-name">Cash Drag</span><small class="ps-quad-name-note">Like idle cash dragging on returns</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Higher Share</span> B (ΔShare &lt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Return for A</span> Below expectation (α &lt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Value for money</span> High for B. Reading B minus A gives Q1.</td></tr>
+<tr role="row"><td role="cell">Q4, lower right</td><td role="cell"><span class="ps-quad-name">Value Trap</span><small class="ps-quad-name-note">Add to a position and fall short of expectations</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Higher Share</span> A (ΔShare &gt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Return for A</span> Below expectation (α &lt; 0)</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">Value for money</span> Low for A</td></tr>
+</tbody>
+</table>
+<figure class="ps-fig1-quadrant">
+<div role="img" aria-label="Four quadrants from the original Fig. 1. The horizontal axis is ΔShare and the vertical axis is excess return α. Clockwise from the upper right are Double Down, Value Trap, Cash Drag, and Clean Cut. Each quadrant contains one illustrative point.">
+<svg class="ps-fig1-quadrant-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 79.6530 79.7535" aria-hidden="true" focusable="false">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect data-pptx-id="8169" x="8.0290" y="1.0998" width="35.6369" height="34.9889" fill="#E8EEF6" fill-opacity="1"/>
+<rect data-pptx-id="8170" x="43.6659" y="1.0998" width="35.6369" height="34.9889" fill="#F7E7E2" fill-opacity="1"/>
+<rect data-pptx-id="8171" x="8.0290" y="36.0887" width="35.6369" height="34.9889" fill="#E2F0F2" fill-opacity="1"/>
+<rect data-pptx-id="8172" x="43.6659" y="36.0887" width="35.6369" height="34.9889" fill="#F4ECDF" fill-opacity="1"/>
+<line data-pptx-id="8227" x1="8.0290" y1="36.0887" x2="79.3030" y2="36.0887" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<line data-pptx-id="8228" x1="43.6659" y1="1.0998" x2="43.6659" y2="71.0777" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<circle data-pptx-id="8252" cx="30.3021" cy="12.9960" r="1.4946" fill="#345F9C" fill-opacity="1"/>
+<circle data-pptx-id="8253" cx="55.9262" cy="27.0621" r="1.4946" fill="#C0553C" fill-opacity="1"/>
+<circle data-pptx-id="8254" cx="61.3408" cy="56.1813" r="1.4946" fill="#B0813E" fill-opacity="1"/>
+<circle data-pptx-id="8255" cx="36.7513" cy="48.2339" r="1.4946" fill="#1E8E9E" fill-opacity="1"/>
+<text data-pptx-id="8288" x="7.8341" y="3.9852" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.5350" lengthAdjust="spacingAndGlyphs">Clean</text>
+<text data-pptx-id="8289" x="7.8341" y="9.4273" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="10.0976" lengthAdjust="spacingAndGlyphs">Cut</text>
+<text data-pptx-id="8290" x="58.2594" y="3.9852" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="20.4477" lengthAdjust="spacingAndGlyphs">Double</text>
+<text data-pptx-id="8291" x="62.2985" y="9.4273" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.4087" lengthAdjust="spacingAndGlyphs">Down</text>
+<text data-pptx-id="8292" x="7.8341" y="62.4467" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="14.8940" lengthAdjust="spacingAndGlyphs">Cash</text>
+<text data-pptx-id="8293" x="7.8341" y="67.4356" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.8843" lengthAdjust="spacingAndGlyphs">Drag</text>
+<text data-pptx-id="8294" x="62.5509" y="62.4467" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.1562" lengthAdjust="spacingAndGlyphs">Value</text>
+<text data-pptx-id="8295" x="65.5802" y="67.4356" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.1269" lengthAdjust="spacingAndGlyphs">Trap</text>
+<text data-pptx-id="8296" x="36.0395" y="75.7683" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="20.3216" lengthAdjust="spacingAndGlyphs">ΔShare</text>
+<text data-pptx-id="8315" x="-17.1568" y="36.1397" transform="rotate(270 3.9852 36.1397)" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="42.2839" lengthAdjust="spacingAndGlyphs">Excess return α</text>
+</svg>
+</div>
+<figcaption>To find pathways with higher Share and an above-expected return, look in Q1 for group A and Q3 for group B.</figcaption>
+</figure>
+<details>
+<summary>Axes and boundary band</summary>
+<p>The x-axis shows ΔShare in percentage points. The y-axis shows α. A point is labeled <code>Boundary</code> when ΔShare is within ±0.01 percentage points or α is within ±0.01, including the endpoints.</p>
+<p>The <a href="21-visualization-gallery.html#alloplot_load_off">δ plot</a> uses observed δ. The α quadrants use δ after subtracting the expected value.</p>
+</details>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<a id="on-this-page"></a>
+<ul>
+<li><a href="#using-alpha">Use α to choose pathways</a></li>
+<li><a href="#four-quadrants">How to read the four quadrants</a></li>
+<li><a href="#why-alpha">Why look at α?</a></li>
+<li><a href="#market-first">How do we get from expression to α?</a></li>
+<li><a href="#real-example">The IFN-γ response pathway and immunotherapy response</a></li>
+<li><a href="#use-alpha">What to do with α</a></li>
+</ul>
+</details>
+<a id="why-alpha"></a>
+<h2 id="why-look-at-α">
+Why look at α?
+</h2>
+<p>Two pathways can show the same change in Share but differ in how closely adjusted Activity tracks group membership.</p>
+<p>See <a href="25-choosing-plots-and-share.html#share-denominators">Chapter 25</a> for how Share is calculated and which denominator it uses.</p>
+<p><a id="pathway-economics"></a></p>
+<p>The name comes from <a href="https://doi.org/10.1111/j.1540-6261.1968.tb00815.x">Jensen’s α</a>. The expected return comes from Known pathways in the same comparison.</p>
+<details>
+<summary>Work through an example with numbers</summary>
+<p>Suppose two pathways have the same ΔShare and there are ten samples per group. Compare each treated sample with each control sample, giving 100 comparisons. Use Activity adjusted for the total Activity of Known pathways in each sample. With no ties, the reference predicts higher adjusted Activity in the treated sample in 65 comparisons for either pathway (δ = +0.3). In this example, A has 75 such comparisons (δ = +0.5), and B has 55 (δ = +0.1). Adjusted Activity tends to be higher in treated samples for both pathways. Their α values are +0.2 and −0.2.</p>
+</details>
+<p><a href="#tutorial-page-toc">Back to contents</a></p>
+<a id="market-first"></a>
+<details><summary id="how-do-we-get-from-expression-to-α">
+How do we get from expression to α?
+</summary>
+<p>For the Riaz example, run <a href="13-real-data-workflow.html#riaz-paper">Chapter 13</a> first. The script saves the <code>market</code> object used here. For practice with a two-group comparison, see the <a href="26-my-data-workflow.html">mouse LPS exercise in Chapter 26</a>.</p>
+<p>Group A is <code>group.1</code> (comparison) and group B is <code>group.2</code> (reference). The contrast is A minus B.</p>
+<ol type="1">
+<li><p><strong>Plot one point per Known pathway.</strong> The x-coordinate, ΔShare, is the difference in mean Share between A and B, in percentage points. The y-coordinate is Cliff’s δ for adjusted Activity, calculated as 2 × AUC − 1.</p>
+<p>Positive δ indicates higher adjusted Activity in A, and negative δ indicates higher adjusted Activity in B. Values near either end of the scale indicate strong separation.</p></li>
+<li><p><strong>Fit the market curve.</strong> Use all eligible Known pathways in this comparison, including the target if it qualifies. The same curve <code>f_M</code> applies to every target. At the target’s ΔShare, read the expected δ from the curve (column <code>market_expected</code>).</p></li>
+<li><p><strong>Subtract the expected δ from the observed δ.</strong> This gives the point estimate of α for the two groups.</p>
+<p><strong>α = δ − E(ΔShare)</strong></p>
+<p>α is positive above the market curve and negative below it. Read it together with the direction of ΔShare to locate the target.</p></li>
+</ol>
+<details>
+<summary>
+Want the details of the load adjustment and the market curve?
+</summary>
+<p>By default, AUC uses pathway Activity after adjustment for total Known Activity across the two groups.</p>
+<p>The curve is <code>2 × plogis(a + b × x) − 1</code> and can slope in either direction. Subtract its full prediction, including the intercept. <a href="14-technical-reference.html">Plotting API and settings</a></p>
+<p>The default reference ranges from −1 to 1 and gives more weight to pathways farther from the origin.</p>
+</details>
+<p><a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="real-example"></a> <a id="riaz-paper"></a></p>
+<h2 id="a-real-ifn-γ-example">The IFN-γ response pathway and immunotherapy response</h2>
+<p><a id="counts-practice"></a></p>
+<p>In the Riaz cohort from Fig. 5c, compare pretreatment biopsies from 10 responders and 39 nonresponders.</p>
+<p><img src="../../assets/riaz_paper/fig5c_reference.png" alt="Observed and expected Cliff’s δ versus ΔShare" width="497"></p>
+<p>Filled points show the association of adjusted Activity with response (Cliff’s δ). Open points show the expected value at the same difference in Share, based on all 50 pathways in this cohort.</p>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="α versus ΔShare" width="497"></p>
+<p>The IFN-γ response pathway falls in the lower right. Its Share is larger in responders, but its association with response is below expectation (α = −0.0846).</p>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 13%" />
+</colgroup>
+<thead>
+<tr>
+<th>Hallmark program</th>
+<th style="text-align: right;">ΔShare (percentage points)</th>
+<th style="text-align: right;">Observed Cliff’s δ</th>
+<th style="text-align: right;">Expected δ</th>
+<th style="text-align: right;">α</th>
+<th>Quadrant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IFN-γ response</td>
+<td style="text-align: right;">+0.1513</td>
+<td style="text-align: right;">+0.1487</td>
+<td style="text-align: right;">+0.2333</td>
+<td style="text-align: right;">−0.0846</td>
+<td>Q4 · Value Trap</td>
+</tr>
+</tbody>
+</table>
+<p>From the working folder used in Chapter 13, load the saved market result to view the IFN-γ response row.</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+market$table[market$table$Pathway == &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  c(&quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;, &quot;alpha&quot;, &quot;alpha_quadrant&quot;)]</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+<a id="use-alpha"></a>
+<h2 id="what-to-do-with-α">
+What to do with α
+</h2>
+<p>To interpret α for a pathway, check its Activity and member genes in the same fit.</p>
+<ul>
+<li>Find the pathway’s Activity in its column of <code>psobj$analysis_activity</code>.</li>
+<li>Inspect the <a href="21-visualization-gallery.html#pathway_delta_box">distribution of IFN-γ response Activity relative to the nonresponder mean</a> and the <a href="21-visualization-gallery.html#gene_lollipop">member genes</a>.</li>
+<li>See <a href="14-technical-reference.html#secondary-functions">Chapter 14</a> for optional diagnostics and helpers.</li>
+<li><a href="18-plotting.html#own-bulk-result">Plot α for your own data</a>.</li>
+</ul>
+<p>To compare α across analyses, match the contrast direction, Share denominator, load adjustment and reference settings.</p>
+<p><a href="#tutorial-page-toc">Back to contents</a> · <a href="index.html">Tutorial contents</a> · <a href="../../README.html">Home</a></p>
+<h2 id="technical-details">Technical details</h2>
+<details>
+<summary>
+Columns, support requirements and the default market
+</summary>
+<p>By default, the pathway’s raw coefficient must be positive in at least <code>max(10, 0.05 × n)</code> units, where n is the total across both groups. See <a href="20-model-and-estimands.html#minimum-n">minimum sample sizes and reference requirements</a>.</p>
+<p>The reference includes all eligible Known pathways, including the target and highly correlated pathways.</p>
+</details>
+</main></body></html>

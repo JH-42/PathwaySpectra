@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ps_quick_bulk · PathwaySpectra</title><link rel="stylesheet" href="../tutorial.css"></head>
+<body><nav><a href="../articles/quick-bulk-en.html">Quick bulk</a><a href="../articles/replot-en.html">Make one plot at a time</a><a href="../articles/quick-bulk-zh.html">中文教程</a></nav><main>
+<h2 id='ps_quick_bulk'>Fit bulk samples together and choose groups for each plot</h2><span id='topic+ps_quick_bulk'></span>
+<h3>Description</h3>
+
+<p>Call without arguments to fit samples or open a saved bulk fit. Each
+expression column represents one biological sample. Export Excel sheets
+as CSV before running the analysis.
+</p>
+
+
+<h3>Usage</h3>
+
+<pre><code class='language-R'>ps_quick_bulk(
+  expression = NULL,
+  metadata = NULL,
+  sample_column = NULL,
+  group.by = NULL,
+  group.2 = NULL,
+  group.1 = NULL,
+  paired_by = NULL,
+  input_type = NULL,
+  species = NULL,
+  gene_id_type = NULL,
+  gene_sets = NULL,
+  output_dir = NULL,
+  allow_fractional_counts = FALSE,
+  language = "auto",
+  plots = NULL,
+  pathway = NULL,
+  pptx = NULL,
+  fit_rds = NULL,
+  fit_samples = NULL,
+  sample_test = NULL,
+  sample_fdr = FALSE
+)
+</code></pre>
+
+
+<h3>Arguments</h3>
+
+<table>
+<tr><td><code id="ps_quick_bulk_:_expression">expression</code></td>
+<td>
+<p>Path to a CSV or tab-delimited TSV/TXT expression file.
+The first column contains gene IDs and all remaining columns are samples.
+Omit this argument when using <code>fit_rds</code>.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_metadata">metadata</code></td>
+<td>
+<p>Path to a CSV or tab-delimited TSV/TXT sample table. With
+<code>fit_rds</code>, supply new groups here or use <code>aligned_metadata.csv</code> beside the fit.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_sample_column">sample_column</code></td>
+<td>
+<p>Column of unique sample IDs matching the expression headers
+or fitted samples. A saved fit can identify the single best matching column.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_group.by">group.by</code></td>
+<td>
+<p>Column of group labels in the sample table.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_group.2">group.2</code></td>
+<td>
+<p>Reference group label.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_group.1">group.1</code></td>
+<td>
+<p>Comparison group label. Effects are <code>group.1 - group.2</code>.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_paired_by">paired_by</code></td>
+<td>
+<p>Sample-table column identifying pairs. Use NULL for independent
+groups. Only complete pairs with one sample per group are analyzed.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_input_type">input_type</code></td>
+<td>
+<p>One of &quot;counts&quot;, &quot;cpm_tpm&quot; (linear CPM or TPM) or
+&quot;log2&quot; (non-negative log2(CPM or TPM + 1)).</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_species">species</code></td>
+<td>
+<p>&quot;human&quot; or &quot;mouse&quot;.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_gene_id_type">gene_id_type</code></td>
+<td>
+<p>&quot;symbol&quot; or &quot;ensembl&quot;.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_gene_sets">gene_sets</code></td>
+<td>
+<p>&quot;hallmark&quot; or &quot;kegg&quot;. Scripts can also supply a named
+list of gene sets, for example a saved dictionary.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_output_dir">output_dir</code></td>
+<td>
+<p>A new output directory. By default a time-stamped
+directory is created beside the expression file or the saved fit.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_allow_fractional_counts">allow_fractional_counts</code></td>
+<td>
+<p>Set TRUE only after confirming that fractional
+counts are expected. The interactive workflow requests confirmation.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_language">language</code></td>
+<td>
+<p>&quot;auto&quot; (default), &quot;en&quot; for English or &quot;zh&quot; for Chinese.
+Automatic selection uses Chinese if the current R language or locale
+is Chinese. Otherwise it uses English.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_plots">plots</code></td>
+<td>
+<p>One or more plot sets, or <code>"all"</code>. For a new fit, use
+<code>character()</code> to save the fit without choosing two groups or drawing
+plots. With <code>NULL</code>, scripts with complete inputs produce three basic
+plots. The interactive batch checklist recommends <code>"basic"</code> and
+<code>"quadrants"</code>. With fewer than ten retained
+samples it recommends <code>"basic"</code> and <code>"observed"</code>, since alpha requires
+positive Activity in at least 10 samples and at least 5% of all included
+samples per pathway.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_pathway">pathway</code></td>
+<td>
+<p>Exact Known pathway ID for the sample, gene, single-pathway
+Share and condition cost plots. The default is the pathway with the largest
+absolute difference in mean Activity. The checklist also offers a choice
+from all fitted Known pathways. Canceling that selection
+uses the default pathway.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_pptx">pptx</code></td>
+<td>
+<p>Save editable PowerPoint slides in addition to PNG and PDF.
+The default is TRUE when the optional export package is available.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_fit_rds">fit_rds</code></td>
+<td>
+<p>Path to a saved bulk <code>ps_result.rds</code>. Use a trusted file.
+Change groups or pairing using samples included in the fit. Omit
+expression, input type, species, gene ID type, gene sets and fit_samples.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_fit_samples">fit_samples</code></td>
+<td>
+<p>Optional character vector of sample IDs to fit, in any
+order. All samples are selected by default. The expression matrix
+determines the sample order.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_sample_test">sample_test</code></td>
+<td>
+<p>Test for single-pathway Activity, Known Share and member
+gene distributions. Choose <code>"none"</code>, <code>"wilcoxon"</code>, <code>"welch_t"</code> or <code>"limma"</code>.
+The default <code>NULL</code> prompts in the dialog and uses <code>"none"</code> in scripts.
+Paired comparisons use signed-rank, paired t or paired limma tests.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_sample_fdr">sample_fdr</code></td>
+<td>
+<p>Show BH-adjusted q values instead of unadjusted P values
+when testing. In single-plot mode these settings preselect a menu option.</p>
+</td></tr>
+</table>
+
+
+<h3>Details</h3>
+
+<p>The dialog saves the fit before asking which groups to compare.
+Draw one plot at a time, select a batch of plots or finish after saving.
+In single-plot mode, switch groups, pathways or colors without refitting.
+Resize the plot window or enter the width and height in centimeters.
+Each saved plot has a PNG, PDF, metadata snapshot and editable <code>replot.R</code>.
+</p>
+<p>For distributions, the dialog offers a test and either P or BH q labels.
+Independent tests need at least two samples per group. Two complete pairs
+give descriptive boxplots only. With at least three pairs, the pathway
+plots show within-pair differences. Wilcoxon tests use exact P values
+for fewer than 50 observations per group or fewer than 50 pairs when
+there are no tied ranks or zero paired differences. Otherwise they use
+the normal approximation with continuity correction. For each measure,
+BH adjustment covers all estimable Known pathways. Unknown components
+form a separate family. For genes it covers all tested members of the
+selected pathway, including those outside the displayed top genes.
+Gene boxplots rank tested members by increasing P value and break ties
+by larger absolute mean differences. Without a test they rank by absolute
+mean difference alone. Gene-level limma uses all retained expression
+genes to estimate the variance trend.
+Single plots with tests include <code>statistics.csv</code>. In batch mode one choice
+applies to distributions in <code>"basic"</code> and <code>"share"</code>. Their statistics
+tables end in <code style="white-space: pre;">&#8288;_statistics.csv&#8288;</code>. Lollipop plots stay descriptive.
+</p>
+<p>Counts are filtered by <code>group.by</code> using edgeR across all samples selected
+for fitting and converted to linear TMM-adjusted CPM. Only the chosen
+groups and, for paired analyses, complete pairs enter the comparison.
+Linear CPM/TPM and the converted counts are logged once
+during fitting. Prelogged input is used on its supplied scale.
+</p>
+<p>Choose any combination of the following plot sets, for example
+<code>plots = c("basic", "quadrants", "cc")</code>:
+</p>
+
+<ul>
+<li> <p><code>"basic"</code>: Activity differences, sample distribution and member genes.
+</p>
+</li>
+<li> <p><code>"observed"</code>: Share and Activity quadrants (delta).
+</p>
+</li>
+<li> <p><code>"quadrants"</code>: Share and excess return quadrants (alpha).
+If alpha is unavailable, see
+the saved table and <code>output_summary.txt</code> for the reason.
+</p>
+</li>
+<li> <p><code>"cc"</code>: condition cost for one pathway, with gene, sample and
+compensation plots. <code>"cc_rank"</code> compares condition costs for up to
+eight pathways ranked by absolute mean Activity difference. These
+options require additional fits and can take longer.
+</p>
+</li>
+<li> <p><code>"share"</code>: Known Share differences and the selected pathway's
+distribution. <code>"genes"</code>: gene differences within the selected pathway.
+</p>
+</li>
+<li> <p><code>"composition"</code>, <code>"unknown"</code>, <code>"gsea"</code> and <code>"phenotype"</code>: composition,
+Unknown components, enrichment of the Unknown module with the highest
+mean Activity across all included samples (requires
+fgsea) and phenotype plots.
+</p>
+</li>
+<li> <p><code>"stack"</code>, <code>"ledger"</code>, <code>"dumbbell"</code>, <code>"correlation"</code> and <code>"ecdf"</code>:
+stacked bars, grouped bars, dumbbell plots, correlation heatmaps and
+cumulative distributions of absolute pathway correlations.
+</p>
+</li></ul>
+
+<p>With paired samples, quadrants are available only in batch mode. They
+include only complete pairs and compare the two groups without adjusting
+for pairing. Condition cost
+compares group means across complete pairs.
+Correlations are descriptive. PNG files use 600 dpi. For batch plots with
+explicit selections or dialogs, <code>output_summary.txt</code> lists selections, output files
+and any skipped plots. A failed slide export does not discard other files.
+</p>
+<p>A new analysis saves <code>ps_result.rds</code> and prints its path. To replot,
+open that file from the first dialog or use
+<code>ps_quick_bulk(fit_rds = "ps_result.rds", group.by = "group", group.1 = "d0", group.2 = "d0.5")</code>.
+This example reverses the comparison in the mouse example below. It
+assumes the previous sample table is next to the fit.
+</p>
+<p>New fits save Activity, Known Share, the aligned sample table,
+preprocessing records, <code>gene_sets_used.rds</code> and <code>run_record.R</code>.
+Batch plotting from a fit keeps preprocessing and the fit fixed.
+It writes to a new <code style="white-space: pre;">&#8288;PS_plots_*&#8288;</code> directory without copying
+the fit. Its replay script uses the original RDS and the new directory's
+<code>aligned_metadata.csv</code> snapshot. Keep both files for replay.
+The script saves the selected interface language. The language controls
+prompts and messages. Saved data and plot labels keep their usual format.
+The native file chooser uses system controls. In environments without
+graphical dialogs or Tcl/Tk, interactive choices can use console prompts.
+</p>
+
+
+<h3>Value</h3>
+
+<p>Invisibly, a list containing the output directory, fitted psobj,
+aligned metadata, chosen pathway, plots and <code>fit_rds</code> path. A new fit
+returns all selected samples. A batch run on a previously saved fit
+returns the subset used for the comparison. Interactive batch output
+goes to a separate directory beside the fit.
+</p>
+
+
+<h3>See Also</h3>
+
+<p><code>ps_fit_bulk()</code>, <code>ps_pathway_plot()</code>, <code>ps_gene_plot()</code>
+</p>
+
+
+<h3>Examples</h3>
+
+<pre><code class='language-R'># Download the eight-sample mouse LPS excerpt and run it without dialogs.
+# The excerpt contains raw counts and a small Hallmark dictionary.
+if (interactive() &amp;&amp; requireNamespace("edgeR", quietly = TRUE)) {
+  archive &lt;- tempfile(fileext = ".zip")
+  inputs &lt;- tempfile("pathwayspectra-lps-")
+  utils::download.file(
+    "https://jh-42.github.io/PathwaySpectra/data/lps-help.zip",
+    archive, mode = "wb"
+  )
+  utils::unzip(archive, exdir = inputs)
+  result &lt;- ps_quick_bulk(
+    expression = file.path(inputs, "expression.csv"),
+    metadata = file.path(inputs, "metadata.csv"),
+    sample_column = "sample_id",
+    group.by = "group",
+    group.2 = "d0",
+    group.1 = "d0.5",
+    paired_by = NULL,
+    input_type = "counts",
+    species = "mouse",
+    gene_id_type = "symbol",
+    gene_sets = readRDS(file.path(inputs, "gene_sets.rds")),
+    output_dir = tempfile("pathwayspectra-lps-", tmpdir = tempdir()),
+    allow_fractional_counts = FALSE,
+    language = "en"
+  )
+  list(pathway = result$pathway, files = list.files(result$output_dir))
+}
+</code></pre>
+</main></body></html>

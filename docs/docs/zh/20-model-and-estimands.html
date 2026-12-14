@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>模型与估计目标</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/20-model-and-estimands.html">English</a></nav><main>
+<a id="各函数至少需要多少分析单位"></a>
+<a id="已知系数份额与占总输入的分配份额"></a>
+<a id="活性联合非负最小二乘"></a>
+<a id="计算-α-用哪一种份额"></a>
+<p><a id="model-and-estimands"></a> <a id="模型与结果量"></a></p>
+<h1 id="模型与估计目标">模型与估计目标</h1>
+<p>本章给出 Activity、Share 和 α 的定义及其分析单元。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/20-model-and-estimands.html">English</a> · <a href="17-run-ps.html">拟合</a> · <a href="18-plotting.html">绘图</a> · <a href="14-technical-reference.html">绘图 API</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">从表达量到固定字典</a></li>
+<li><a href="#tutorial-section-02">Activity 与联合非负最小二乘</a></li>
+<li><a href="#tutorial-section-03">Share 与表达分配记录</a></li>
+<li><a href="#tutorial-section-04">计算 α 用什么分母？</a></li>
+<li><a href="#tutorial-section-05">单细胞与空间数据的分析单元</a></li>
+<li><a href="#minimum-n">各函数所需的最小分析单元数</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="from-expression-to-a-fixed-dictionary"></a> <a id="从表达矩阵到固定字典"></a></p>
+<h2 id="从表达量到固定字典">从表达量到固定字典</h2>
+<p>首先输入一个线性尺度的基因×样本 CPM 或 TPM 矩阵。如果是原始 bulk 计数，拟合前需先做归一化。默认情况下，<code>log=TRUE</code> 会执行一次 <code>log2(x+1)</code> 变换。如果你此前已经做过完全相同的变换，请改用 <code>log=FALSE</code>。记 <span class="math inline"><em>X</em> ∈ ℝ<sub>+</sub><sup><em>G</em> × <em>N</em></sup></span> 为经检出过滤后的非负矩阵，下文提到的所有表达总量均基于该矩阵所含基因与对应尺度。</p>
+<p>NMF 在 Known 成员与高变基因（默认最多 2,000 个）的并集上拟合原始训练表达。每列取累计载荷达 8% 的核心，至少 5 个基因。剔除与 Known 重叠或富集达到筛选条件的核心，并对核心去重。保留的基因列表作为 Unknown 进入联合拟合。</p>
+<p>新拟合需要至少 3 个 NMF 基因和 3 个分析单元、10 个求解基因及 <code>max(5, min_core_genes)</code> 个发现基因。背景须非空，字典须列满秩。</p>
+<p>NMF 既可借助 RcppPlanc 运行，也可回退至基础 R 的乘法更新实现，请留意并记录实际调用的后端。不过无论前面采用哪种方式，最终的严格 NNLS 拟合都必须依赖 RcppPlanc。</p>
+<p>如果手里已有拟合好的字典，只想为新的分析单元计算系数，可以使用冻结字典投影。该投影会沿用原有的基因列表，并直接跳过未知模块的发现步骤。</p>
+<p>Background_noncore 收集的是求解器所用基因中，既不在任何已知基因集内，也不属于任何保留未知核心的基因。将已知基因集、保留的未知核心与背景堆叠起来，即可构成隶属矩阵 <span class="math inline"><em>B</em></span>。在给定 <span class="math inline"><em>m</em><sub><em>g</em></sub> = ∑<sub><em>k</em></sub><strong>1</strong>(<em>B</em><sub><em>g</em><em>k</em></sub> &gt; 0)</span> 的条件下，字典定义为</p>
+<p><span class="math display"><em>D</em><sub><em>g</em><em>k</em></sub> = <em>B</em><sub><em>g</em><em>k</em></sub> max (<em>m</em><sub><em>g</em></sub>, 1)<sup>−<em>β</em></sup>,   <em>β</em> = 0.5 by default.</span></p>
+<p>权重只作用于字典。默认指数下，独有基因的权重为 1，共享于 <span class="math inline"><em>m</em></span> 个程序的基因在每个程序中的权重为 <span class="math inline"><em>m</em><sup>−0.5</sup></span>。联合求解时字典固定。</p>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="activity-joint-nonnegative-least-squares"></a> <a id="activity联合非负最小二乘"></a></p>
+<h2 id="activity-与联合非负最小二乘">Activity 与联合非负最小二乘</h2>
+<p><span class="math display"><em>Ĥ</em> = arg min<sub><em>H</em> ≥ 0</sub>∥<em>X</em> − <em>D</em><em>H</em>∥<sub><em>F</em></sub><sup>2</sup>.</span></p>
+<p><span class="math inline"><em>D</em></span> 的行是基因，列是 Known、Unknown 和 Background。以固定 <span class="math inline"><em>D</em></span> 求非负系数 <span class="math inline"><em>H</em></span>，不加岭惩罚。<code>psobj$activity</code> 保存转置后的系数，每行一个样本。</p>
+<p>Activity 可在相同字典、基因和表达尺度下比较。</p>
+<p>NMF 后端（如选用）和严格 NNLS 求解器的参考文献为 <a href="https://CRAN.R-project.org/package=RcppPlanc">RcppPlanc（Robbins &amp; Wang，软件包引用）</a>。</p>
+<p><a id="known-系数份额与占完整输入的分配份额账本"></a> <a id="tutorial-section-03"></a></p>
+<p><a id="known-coefficient-share-and-allocation-share-of-total-input-accounting"></a> <a id="已知通路的系数份额与完整输入中的表达分配"></a></p>
+<h2 id="share-与表达分配记录">Share 与表达分配记录</h2>
+<p>Share 定义为 <span class="math inline"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub></span>。它在每个拟合分析单元内比较 Known 通路的系数，分母不包括 Unknown 模块和 Background。用 <code>ps_known_coefficient_share(psobj)</code> 可得到百分比矩阵，每行是一个拟合分析单元，每列是一条 Known 通路。</p>
+<p>基因 <span class="math inline"><em>g</em></span> 在样本 <span class="math inline"><em>s</em></span> 中分给组分 <span class="math inline"><em>k</em></span> 的拟合表达为 <span class="math inline"><em>r</em><sub><em>g</em><em>k</em><em>s</em></sub> = <em>D</em><sub><em>g</em><em>k</em></sub><em>Ĥ</em><sub><em>k</em><em>s</em></sub></span>。若各组分之和超过观测值，将贡献等比例缩小后再按组分求和。</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>c</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>,</mo><msub><mi>X</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><mi>/</mi><msub><mover><mi>X</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><msub><mover><mi>X</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo>&gt;</mo><mn>0</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><mn>0</mn><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mtext mathvariant="normal">其他情况</mtext><mo>,</mo></mtd></mtr></mtable></mrow></mrow></math>
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>M</mi><mrow><mi>s</mi><mi>k</mi></mrow></msub><mo>=</mo><munder><mo>∑</mo><mi>g</mi></munder><msub><mi>c</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><msub><mi>r</mi><mrow><mi>g</mi><mi>k</mi><mi>s</mi></mrow></msub><mi>.</mi></mrow></math></p>
+<p>设 <span class="math inline"><em>L</em><sub><em>s</em></sub> = ∑<sub><em>g</em></sub><em>X</em><sub><em>g</em><em>s</em></sub></span> 为样本的模型输入表达总量。未分配量和各项百分比为</p>
+<p><span class="math display"><em>U</em><sub><em>s</em></sub> = <em>L</em><sub><em>s</em></sub> − ∑<sub><em>k</em></sub><em>M</em><sub><em>s</em><em>k</em></sub>,   <em>S</em><sub><em>s</em><em>k</em></sub> = 100<em>M</em><sub><em>s</em><em>k</em></sub>/<em>L</em><sub><em>s</em></sub>,   <em>S</em><sub><em>s</em>, <em>U</em></sub> = 100<em>U</em><sub><em>s</em></sub>/<em>L</em><sub><em>s</em></sub>.</span></p>
+<p>当 <span class="math inline"><em>L</em><sub><em>s</em></sub> &gt; 0</span> 时，各拟合组分分得的表达量比例与未分配的比例相加，在数值容差内等于 100%。输入总量为零时，各项均为零。这份表达分配记录供组成图和 Unknown 概览使用。</p>
+<p>这份记录中的输入总量是通过检出过滤的基因在拟合尺度上的表达总量。Unallocated 是剩余表达量。</p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="alpha-a-separate-market-reference-question"></a> <a id="α相对市场的位置"></a></p>
+<h2 id="计算-α-用什么分母">计算 α 用什么分母？</h2>
+<p>Share 以同一单位全部 Known 通路的 Activity 之和作分母。具体的定义和支持度要求见 <a href="24-alpha.html#technical-details">α 章节</a>。</p>
+<p><code>ps_market_plot(..., alpha=TRUE)</code> 使用 Share，分母是样本内所有 Known 系数之和。用 <code>group.1</code> 的 <span class="math inline"><em>Q</em></span> 均值减去 <code>group.2</code> 的均值，即得 <span class="math inline"><em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em></span>，单位为百分点。观测到的 Activity 组间差异为 <span class="math inline"><em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em> = 2AUC − 1</span>，即按相同组序计算的 Cliff’s δ。默认用校正总 Known Activity 后的残差计算这个 δ。设置 <code>control_total_load = FALSE</code> 时，计算使用原始 Activity。</p>
+<p><span class="math display"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub>,   <em>α</em><sub><em>k</em></sub> = <em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em><sub><em>k</em></sub> − <em>f</em><sub><em>M</em></sub>(<em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em><sub><em>k</em></sub>).</span></p>
+<p>参照曲线使用本次比较中 ΔShare、dStrength 可估计且正系数支持度足够的 Known 通路。符合条件的目标通路也纳入参照。<a href="24-alpha.html#market-first">α 章节</a></p>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="units-for-single-cell-and-spatial-data"></a> <a id="单细胞与空间数据的单位"></a></p>
+<h2 id="单细胞与空间数据的分析单元">单细胞与空间数据的分析单元</h2>
+<p>拟合用的分析单元和展示用的单元可以不同。默认的单细胞流程在每个样本内构建 SuperCells，将各个 SuperCell 内的细胞原始计数相加，再转换为 log2(CPM+1) 用于拟合。随后把单个细胞投影到固定的字典上，这一步不会发现新的 Unknown 模块。单细胞、伪批量和空间拟合可用 <code>ps_known_coefficient_share(psobj, unit = "display")</code> 读取展示单位的 Share。组间比较使用 <code>analysis_*</code> 中记录的拟合分析单元及对应的样本信息。</p>
+<p>供体层面的市场图可用 <code>ps_aggregate_units()</code> 对同一供体各单元的 Activity 求均值，得到作图所用的系数。按生物样本做基因或通路检验时，可用 <code>ps_fit_pseudobulk()</code> 先按样本合并原始计数再拟合。配对研究中应分别保留基线和各次随访的样本编号，再按供体 ID 配对。</p>
+<p><a id="minimum-n"></a></p>
+<p><a id="how-many-analysis-units-do-the-functions-need"></a> <a id="各函数至少需要多少分析单元"></a></p>
+<h2 id="各函数需要多少分析单元">各函数需要多少分析单元？</h2>
+<p>下表列出各函数的计算下限。生物学重复按独立供体计，分析前剔除缺失值和不完整配对。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>函数或步骤</th>
+<th>计算或报告所需的最低数量</th>
+<th>附加要求与教程建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>包含未知发现（Unknown discovery）的新 <code>ps_fit_bulk()</code> 拟合</td>
+<td>至少 3 个分析单元，以满足 NMF 维度检查</td>
+<td>还需要至少 10 个求解基因（solver genes）和至少 <code>max(5, min_core_genes)</code> 个发现基因（discovery genes），并通过其余的字典与秩检查。</td>
+</tr>
+<tr>
+<td><code>ps_find_markers()</code>，非配对推断（<code>method != "none"</code>）</td>
+<td>每个选定分组至少 2 个独立单元</td>
+<td>用 <code>ps_find_markers()</code> 比较基因时，所选模型必须可估计。每组有 3 至 5 个样本时，本教程使用 limma，并展示各个样本的结果。</td>
+</tr>
+<tr>
+<td>指定 <code>paired_by</code> 时，<code>ps_find_markers()</code> 和通路棒棒糖检验</td>
+<td>至少 3 组完整配对</td>
+<td>配对 ID 以及记录的样本/患者身份必须与实验设计一致。如果只做描述性配对比较（标志物分析设置 <code>method = "none"</code>，通路图设置 <code>test = "none"</code>），可以使用更少的配对，但每组配对仍需完整。</td>
+</tr>
+<tr>
+<td><code>ps_pathway_plot(type = "lollipop")</code>，非配对</td>
+<td>每组至少 2 个有限值，以构成可评估的比较，且合并后的数值不能全为常数</td>
+<td>在通路棒棒糖图上进行统计检验，需要先确认分析单元相互独立。每组只有 3 至 5 个样本时，建议先设置 <code>test = "none"</code>，查看效应量和各样本的分布。</td>
+</tr>
+<tr>
+<td>连续表型热图</td>
+<td>计算系数需要至少 2 对有限配对值，且两个变量均有变异。计算 P 值则需要至少 3 对。</td>
+<td></td>
+</tr>
+<tr>
+<td>分类表型热图</td>
+<td>计算系数时，该类别和其余类别中需各有至少 1 个有限单元，且模块值存在变异。计算 P 值时，两者中需各有至少 3 个。</td>
+<td>至少需要 2 个类别。</td>
+</tr>
+<tr>
+<td>两组分配坐标</td>
+<td>每组至少 2 个可用单元</td>
+<td>所需坐标必须为有限值且不为常数。此项检查与 α 支持度检查相互独立。</td>
+</tr>
+<tr>
+<td>市场预期 E 与超额收益 α</td>
+<td>对每个程序而言，在所选比较中至少需要 <code>max(10, 0.05 × n)</code> 个严格为正的原始系数</td>
+<td>其中 <code>n</code> 表示纳入的总单元数，而不是每组的要求。其他坐标和市场检查依然适用，详见 <a href="24-alpha.html#technical-details">技术细节</a>。当总单元数满足 <code>n &lt; 10</code> 时，默认的 E/α 不可用。</td>
+</tr>
+</tbody>
+</table>
+<p>安装后可通过 <code>?ps_fit_bulk</code> 和 <code>?ps_market_plot</code> 查看函数帮助。如需核对具体实现，请使用<a href="../../PUBLICATION_STATUS.html">源码归档</a>和对应的 <a href="../../dist/SHA256.txt">SHA256 记录</a>。其中 <code>R/resolution.R</code> 给出表达分配的计算，<code>R/sparse_support.R</code> 给出稀疏性支持检查。</p>
+</main></body></html>

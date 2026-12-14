@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分步分析 bulk RNA-seq 数据 · PathwaySpectra</title>
+<link rel="stylesheet" href="../tutorial.css">
+<style>
+nav{align-items:baseline}nav small{margin-left:auto}main h2{font-size:1.32rem;margin:1.55rem 0 .65rem}
+main h1{font-size:clamp(1.55rem,5vw,2rem);margin:0 0 .65rem}
+p,ol,pre{margin:.65rem 0}ol{padding-left:1.55rem}li+li{margin-top:.5rem}
+pre{padding:.8rem 1rem}pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.downloads{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+.downloads a[download]{border:1px solid var(--ink);background:var(--tint);border-radius:.3rem;padding:.46rem .85rem;text-decoration:none;font-weight:600}
+.downloads a[download]:hover,.downloads a[download]:focus-visible{background:var(--ink);color:var(--bg)}
+summary{color:var(--ink)}details{margin:.75rem 0}aside{margin-top:1rem;padding:.55rem .9rem;border-left-color:var(--ink);font-size:1rem}
+.shots{display:flex;gap:1rem;flex-wrap:wrap;align-items:start;margin-top:.9rem}
+.shots figure{margin:0;min-width:0;flex:1 1 12rem}.shots figure:first-child{flex-grow:1.65}
+.shots img{display:block;border:1px solid var(--line)}figcaption{font-size:.9rem;margin-top:.35rem}
+#reuse-fit{border-top:1px solid var(--line);padding-top:1.2rem}
+</style>
+</head>
+<body>
+<nav><a href="home-zh.html">教程首页</a><a href="../docs/zh/index.html">章节目录</a><a href="../docs/zh/01-installation.html">安装指南</a><a href="#reuse-fit"><strong>已有结果？重新分组或换图</strong></a><small><a href="quick-bulk-en.html">English</a></small></nav>
+<main>
+<h1 id="点鼠标完成第一次分析">分步分析 bulk RNA-seq 数据</h1>
+<p>在 R 或 RStudio 控制台运行以下命令。</p>
+<pre class="r"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "zh")</code></pre>
+<p>如果没有弹窗，请按控制台提示操作。</p>
+
+<h2 id="按窗口选择文件和分组">第一次运行，选「新分析」</h2>
+<p>要试跑这个例子，请下载下面两张表。骨髓样本来自两组小鼠，一组未处理，另一组在 LPS 处理 12 小时后取样，每组 4 只。<a href="../data/mouse_lps/README.html">数据说明</a></p>
+<p class="downloads"><a href="../data/mouse_lps/expression.csv" download="expression.csv">下载表达矩阵 <code>expression.csv</code></a><a href="../data/mouse_lps/metadata.csv" download="metadata.csv">下载样本表 <code>metadata.csv</code></a></p>
+<ol>
+<li><strong>选择文件。</strong>先选表达矩阵，再选样本表。表中的样本 ID 要与表达矩阵的列名对应。示例选 <code>sample_id</code>。</li>
+<li><strong>勾选要一起拟合的样本。</strong>分组列选 <code>group</code>，保留默认勾选的 8 只小鼠。在控制台直接按回车可保留全部样本，输入序号会排除对应样本。三组以上也可以一起拟合，作图时再选两组。</li>
+<li><strong>核对单位、物种和基因 ID。</strong>示例依次选「原始 counts」「小鼠」「基因符号」「Hallmark 基因集」。
+<details>
+<summary>用自己的数据，怎么准备表格和选择单位？</summary>
+<p>表达矩阵第一列是基因 ID，其余每列一个样本。样本表每行一个样本。两份文件都支持 CSV、TSV 或 TXT。</p>
+<p>根据上游处理记录选择「原始 counts」「线性 CPM 或 TPM」或「已做 log2 变换」。物种选「人」或「小鼠」，基因 ID 类型选「基因符号」或「Ensembl ID」。<a href="../docs/zh/19-excel-to-input.html">从 Excel 准备输入表</a></p>
+
+<p>原始 counts 会经过 edgeR 基因过滤、TMM 标准化和 CPM 换算。如果提示有非整数，请先核对单位。基因集还可选「KEGG 基因集」。</p>
+<p><a href="../docs/zh/26-my-data-workflow.html#optional-two-group">两组比较示例</a> · <a href="../docs/zh/20-model-and-estimands.html#minimum-n">样本量要求</a></p>
+</details></li>
+<li><strong>选择出图方式。</strong>拟合完成后选<a href="replot-zh.html#dialogs">「逐张预览并保存」</a>，或选「批量出图」一次导出多张。只需拟合结果时选「结束，不出图」。</li>
+<li><strong>选两组和配对方式。</strong>示例对照组选 <code>d0</code>，比较组选 <code>d0.5</code>，配对选「否」。差值为比较组减对照组。同一患者治疗前后各一份样本时，选「是」并指定配对 ID 列。只有完整配对进入本次比较，整批拟合保持不变。</li>
+<li><strong>选图。</strong>逐张预览时可先选「Activity 均值差棒棒糖」，保留默认条数和配色。想换图或分组，用「沿用比较，另选图或样式」或「更换比较」，画完选「退出」。批量出图时可保留推荐项。</li>
+</ol>
+<details>
+<summary>对照弹窗截图</summary>
+<div class="shots">
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/01-expression.png"><img src="../assets/quick-bulk/zh/01-expression.png" alt="在中文文件选择窗口中选择表达矩阵" width="510" height="387" loading="lazy"></a><figcaption>选择表达矩阵</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/03-sample-column.png"><img src="../assets/quick-bulk/zh/03-sample-column.png" alt="在中文样本 ID 列窗口中选择 sample_id" width="271" height="258" loading="lazy"></a><figcaption>样本 ID 列选 sample_id</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/05-reference.png"><img src="../assets/quick-bulk/zh/05-reference.png" alt="在中文对照组窗口中选择 d0" width="271" height="168" loading="lazy"></a><figcaption>对照组选 d0</figcaption></figure>
+</div>
+</details>
+<aside id="打开结果文件夹">作图前，程序会在表达矩阵旁的 <code>PS_results_*</code> 保存全部勾选样本的 <code>ps_result.rds</code>、<code>aligned_metadata.csv</code>、<code>Activity.csv</code> 和 <code>known_share_percent.csv</code>。打开这个文件夹即可查看图片。单图路径示例为 <code>PS_plot_activity_difference_20261214_153012/plot.png</code>，批量推荐图先看 <code>PS_plots_*/pathway_effects.png</code>。</aside>
+<details id="quadrant-options">
+<summary>批量出图的推荐项、作图数据和 PowerPoint</summary>
+<p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。</p>
+<p>配对时，逐张预览的菜单里仍有四象限图。选中后会提示改用「批量出图」或选择不配对。批量出图仅保留完整配对的样本，四象限图按组比较，不校正配对。</p>
+<p>第一张图比较各通路在两组间的平均 Activity。另两张图展示一条通路在各样本中的 Activity 和成员基因的表达量。默认选择两组平均 Activity 差值绝对值最大的已知通路。直接关闭选择窗口即可保留这条通路。</p>
+<p>推荐哪张图取决于选组后剩下的样本数。配对分析只计入完整配对的样本。不足 10 份时，推荐「占比与活性四象限（δ）」。在这 8 只小鼠中，δ 反映哪一组的校正后 Activity 通常更高。达到 10 份时，推荐「占比与超额回报四象限（α）」，看每条通路比参照曲线的预期高或低多少。有些通路的非零值太少，可能无法估计 α，详见 <code>market_alpha.csv</code> 的 <code>alpha_status</code> 列。<a href="../docs/zh/24-alpha.html#four-quadrants">α 四象限怎么读</a></p>
+<p>每张图都有 PNG、PDF 和作图用的 CSV。需要可编辑的幻灯片时，先安装 <code>export</code>，再勾选 PowerPoint。若有图未生成，查看 <code>output_summary.txt</code>。</p>
+</details>
+<h2 id="reuse-fit">用上次的结果重新分组或换图</h2>
+<aside><a href="replot-zh.html"><strong>逐张换组、改配色或调整图窗大小</strong></a> · <a href="replot-zh.html#all-samples">多组样本的两次比较示例</a></aside>
+<ol>
+<li>再运行上面的命令，选「打开已有拟合，重新分组画图」，打开上次结果文件夹中的 <code>ps_result.rds</code>。不用再选表达矩阵。</li>
+<li>换图或按原表中的另一列分组，选「沿用上次样本表」。要改分组，可修改 <code>aligned_metadata.csv</code> 的副本，再点「选择新样本表」。</li>
+<li>选「逐张预览并保存」或「批量出图」，再选分组列、对照组、比较组和配对方式。新图都保存在原 RDS 旁的新文件夹。</li>
+</ol>
+<p>可以比较同一份拟合结果中的任意两组。要加入未参与拟合的样本，请选「新分析」。</p>
+<details>
+<summary>结果文件和重跑方法</summary>
+<table>
+
+<colgroup>
+
+<col style="width: 50%" />
+
+<col style="width: 50%" />
+
+</colgroup>
+
+<thead>
+
+<tr>
+
+<th>文件</th>
+
+<th>可以看到什么</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+<tr>
+
+<td>批量出图子文件夹 <code>PS_plots_*</code> 下的 <code>pathway_effects</code>、<code>pathway_samples</code>、<code>pathway_genes</code></td>
+
+<td>基础三图分别显示各通路的 Activity 均值差、所选通路的逐样本或配对分布，以及该通路成员基因的表达量。</td>
+
+</tr>
+
+<tr>
+
+<td><code>Activity.csv</code> 和 <code>known_share_percent.csv</code></td>
+
+<td>每个样本的 Activity 和 Share。Share 由 <code>ps_known_coefficient_share()</code> 计算。</td>
+
+</tr>
+
+<tr>
+
+<td><code>ps_result.rds</code>、<code>aligned_metadata.csv</code>、<code>gene_filter.csv</code>、<code>gene_sets_used.rds</code> 和 <code>sessionInfo.txt</code></td>
+
+<td>拟合结果、与表达矩阵对齐的样本表、基因过滤记录、所用基因集和 R 环境信息。使用原始 counts 时还会保存 <code>TMM_factors.csv</code>。</td>
+
+</tr>
+
+<tr>
+
+<td><code>PS_results_*/run_record.R</code></td>
+
+<td>从原始输入重新拟合已勾选的样本，不出图。</td>
+</tr>
+<tr>
+<td><code>PS_plots_*/run_record.R</code></td>
+<td>读取原 RDS 和子文件夹中的 <code>aligned_metadata.csv</code>，重跑本次两组比较和批量出图。</td>
+
+</tr>
+
+</tbody>
+
+</table>
+<p>请保留原 RDS。单图目录中的 <code>replot.R</code> 用 <code>metadata.csv</code> 重画这一张图。整批样本表在原 RDS 旁。</p>
+</details>
+<details>
+<summary>其他图的文件名</summary>
+<table>
+<thead><tr><th>想看什么</th><th>文件名前缀</th></tr></thead>
+<tbody>
+<tr><td>占比与超额回报四象限（α）、占比与活性四象限（δ）</td><td><code>market_alpha</code>、<code>market_observed</code></td></tr>
+<tr><td>Known Share 的组间差异及逐样本或配对分布</td><td><code>known_share_difference</code>、<code>known_share_samples</code></td></tr>
+<tr><td>所选通路的成员基因表达差异</td><td><code>gene_difference</code></td></tr>
+<tr><td>单条通路的 CC，按基因、样本和补偿成分查看</td><td><code>cc_genes</code>、<code>cc_samples</code>、<code>cc_components</code></td></tr>
+<tr><td>按 Activity 均值差绝对值选出最多 8 条通路，比较 CC</td><td><code>cc_rank</code></td></tr>
+<tr><td>各组的整体组成和 Unknown 模块占比</td><td><code>composition</code>、<code>unknown</code></td></tr>
+<tr><td>Known Share 的堆叠图、分组条形图和哑铃图</td><td><code>share_stack</code>、<code>share_ledger</code>、<code>share_dumbbell</code></td></tr>
+<tr><td>Activity 与分组的关联</td><td><code>phenotype</code></td></tr>
+<tr><td>两组合并后的通路 Activity 相关性热图及相关系数绝对值的累积分布</td><td><code>correlation</code>、<code>ecdf</code></td></tr>
+<tr><td>Unknown 模块的 GSEA 注释。只选全部入选样本中平均 Activity 最高的一个模块，按基因载荷排序，用 <code>fgsea</code> 做富集分析，不比较两组。</td><td><code>unknown_gsea</code>、<code>unknown_gsea_ranks</code></td></tr>
+</tbody>
+</table>
+</details>
+<details id="四个概念">
+<summary>想看 Share 或 CC，怎么选图？</summary>
+<p>想看 Activity 升高的通路是否也占了更大比例，可以加选「已知通路 Share 差异」。想找出对 CC 贡献最大的基因，勾选「单条通路 CC」。若想先挑通路，勾选「比较 CC」（<code>cc_rank</code>），按 Activity 均值差的绝对值最多取前 8 条。计算 CC 需要额外拟合，耗时稍长。</p>
+<p><a href="../docs/zh/28-explicit-groups-and-cost.html">Activity、Share、CC 和 α</a> · <a href="../docs/zh/25-choosing-plots-and-share.html#share-guide">已知通路 Share</a> · <a href="../docs/zh/25-choosing-plots-and-share.html#share-denominators">Share 的分母</a> · <a href="../docs/zh/29-condition-cost.html#using-condition-cost">条件代价 CC</a> · <a href="../docs/zh/24-alpha.html#using-alpha">α 的用法</a> · <a href="../docs/zh/18-plotting.html">用 R 作图</a></p>
+</details>
+<details>
+<summary>切换弹窗语言和使用 R 代码</summary>
+<pre class="r"><code>library(PathwaySpectra)
+
+ps_quick_bulk()</code></pre>
+<p>用代码时，<code>group.by</code> 填分组列名。差值是 <code>group.1 − group.2</code>。<a href="../man/ps_quick_bulk.html">函数帮助</a></p>
+
+<p>默认情况下，R 设为中文时，弹窗和控制台提示都用中文，其他语言环境下用英文。也可运行 <code>ps_quick_bulk(language = "zh")</code> 直接用中文，或用 <code>ps_quick_bulk(language = "en")</code> 切到英文。系统文件选择器的按钮沿用系统语言。基因 ID、样本名、表头和分组值都保留原样。</p>
+</details>
+</main>
+</body>
+</html>

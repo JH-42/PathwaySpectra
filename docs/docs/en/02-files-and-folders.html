@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Organize your input files</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/02-files-and-folders.html">中文</a></nav><main><p><a id="keep-the-two-input-files-together"></a></p>
+<h1 id="keeping-both-input-files-together">Organize your input files</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="../zh/02-files-and-folders.html">中文</a></p>
+<!-- tutorial-navigation:end -->
+<h2 id="riaz-inputs">Riaz example on the homepage</h2>
+<p>For the <a href="../../articles/home-en.html#usage">Riaz example on the homepage</a>, create a folder named <code>riaz_paper</code>. Save <a href="../../scripts/quick_start.R" download>quick_start.R</a>, <a href="../../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a>, <a href="../../data/riaz_paper/metadata.csv" download>metadata.csv</a> and <a href="../../data/riaz_paper/hallmark.rds" download>hallmark.rds</a> together. Run the script in that folder to export <code>activity.png</code>, <code>activity.csv</code>, <code>market.png</code> and <code>market.csv</code>.</p>
+<p>In RStudio, choose <strong>Session → Set Working Directory → Choose Directory</strong> and select the folder containing these files. Open <code>quick_start.R</code> and click <strong>Source</strong>.</p>
+<h2 id="paired-inputs">Paired samples from GSE196793</h2>
+<p>Save the <a href="../../PUBLIC_DATA_INPUTS.html#paired">files for the paired example</a> in a separate folder. Both examples use a file named <code>metadata.csv</code>, with different sample IDs.</p>
+<ol type="1">
+<li>Make a <code>PS_learning</code> folder, then create a subfolder named <code>GSE196793_paired</code> for this exercise.</li>
+<li>Download the paired expression and sample tables and <code>pinned_hallmark_symbol.rds</code> to that subfolder and keep their original filenames.</li>
+<li>Open the <a href="15-paired-treatment-workflow.html">paired-data exercise</a> and save the code as an R script (<strong>File → New File → R Script</strong>).</li>
+<li>Select the GSE196793_paired folder under <strong>Session → Set Working Directory → Choose Directory</strong> and click <strong>Source</strong>. Use <code>ps_result.rds</code> and <code>aligned_metadata.csv</code> for <a href="18-plotting.html">plots</a>.</li>
+</ol>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>File</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expression.csv</code></td>
+<td>Raw read counts for each gene and sample, with gene symbols in the first column.</td>
+</tr>
+<tr>
+<td><code>metadata.csv</code></td>
+<td>Participant, visit, and other metadata corresponding to each sample.</td>
+</tr>
+<tr>
+<td><code>.R</code></td>
+<td>A script file containing R commands, such as the one you saved in step 3.</td>
+</tr>
+<tr>
+<td><code>.rds</code></td>
+<td>A saved R result file that can be loaded again at any time.</td>
+</tr>
+</tbody>
+</table>
+<p>Save the script as UTF-8. See <a href="19-excel-to-input.html">Excel conversion and gene-ID protection</a>, <a href="03-input-formats.html">input preparation</a> or the <a href="10-glossary.html">glossary</a>.</p>
+<details>
+<summary>
+File paths for your AI assistant
+</summary>
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="tell-the-ai-where-your-input-and-output-folders-are"></a></p>
+<h2 id="telling-the-ai-where-your-input-and-output-folders-are-located">Show your AI assistant where to find your files and save the results</h2>
+<p>For AI-assisted analysis, create separate input and output folders:</p>
+<pre class="text"><code>PS_learning/GSE196793_paired/    expression.csv, metadata.csv, pinned_hallmark_symbol.rds
+PS_learning/GSE196793_paired_results/   new results</code></pre>
+<p>Copy the path from File Explorer or Finder. In an R string, replace backslashes in a Windows path with forward slashes, for example <code>C:/Users/yourname/PS_learning/GSE196793_paired</code>.</p>
+<p>In the downloaded AI prompt, replace <code>__INPUT_DIR__</code> with your input folder and <code>__OUTPUT_DIR__</code> with the folder where you want the results.</p>
+</details>
+
+</main></body></html>

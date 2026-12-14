@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Single-cell analysis of paired samples (Kang dataset)</title><link rel="stylesheet" href="../../../tutorial.css"></head><body><nav><a href="../../../index.html">Tutorial home</a><a href="../../../docs/en/index.html">Contents</a><a href="../zh/kang-multi-donor.html">中文</a></nav><main>
+<p><a id="multi-donor-single-cell-kang-pbmc"></a> <a id="multi-donor-single-cell-data-control-and-ifnβ-stimulated-samples-from-the-same-donors"></a></p>
+<h1 id="multi-sample-single-cell-analysis-paired-kang-data">Single-cell analysis of paired samples (Kang dataset)</h1>
+<p>Kang et al. (2018) split peripheral blood mononuclear cells (PBMCs) from eight donors into two aliquots each. They treated one aliquot with IFNβ, left the other untreated and pooled cells by condition after 6 hours for single-cell RNA sequencing. Each donor provides their own control. We first ask whether type I interferon response Activity increased within donors, then compare this pathway with the rest of the Hallmark collection.</p>
+<p>The two aliquots per donor give 16 donor-condition samples. For other study designs, see <a href="../../../docs/en/20-model-and-estimands.html#tutorial-section-05">Chapter 20</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../../README.html">Home</a> · <a href="../../../docs/en/index.html">Tutorials</a> · <a href="07-single-cell-10x.html">Single-cell analysis of one sample</a> · <a href="../../../docs/en/21-visualization-gallery.html">Visualization gallery</a> · <a href="../zh/kang-multi-donor.html">中文</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#data-and-files">1. Data and files</a></li>
+<li><a href="#fit-samples">2. Fitting the 16 samples</a></li>
+<li><a href="#paired-change">3. Does type I interferon response Activity increase in every donor?</a></li>
+<li><a href="#market-position">4. How does the type I interferon response compare with other pathways?</a></li>
+<li><a href="#condition-cost">5. Condition cost</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="data-and-files"></a></p>
+<h2 id="1-data-and-files">1. Data and files</h2>
+<p>We use batch 2 of GEO series <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE96583">GSE96583</a>. All donors had lupus. The investigators recovered donor identities in the pooled libraries using genotypes from the reads (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5784859/">Kang et al., 2018</a>). The current GEO metadata labels 24,679 cells as singlets, spanning 461 to 2,738 cells per donor-condition sample. These labels account for the slight difference from the singlet count in the paper.</p>
+<p>We chose in advance <code>HALLMARK_INTERFERON_ALPHA_RESPONSE</code> to represent the type I interferon response.</p>
+<p>Copy <code>docs/reader_stage/scripts</code> from the extracted offline tutorial to a writable location. Its <code>kang</code> subfolder contains these scripts and the manifest.</p>
+<ul>
+<li><a href="../../scripts/kang/prepare_kang_input.R">prepare_kang_input.R</a>, which downloads the GEO files and prepares the input data</li>
+<li><a href="../../scripts/kang/geo_batch2_files.csv">geo_batch2_files.csv</a>, a manifest listing the six GEO files along with their sizes and checksums</li>
+<li><a href="../../scripts/kang/reader_example.R">reader_example.R</a>, which fits the 16 samples and saves the results</li>
+<li><a href="../../scripts/kang/plot_kang.R">plot_kang.R</a>, which reloads the results, generates the plots, and runs the statistical tests</li>
+</ul>
+<p>Install these packages in R if you do not already have them.</p>
+<pre class="r"><code>install.packages(c(&quot;Matrix&quot;, &quot;openssl&quot;, &quot;Seurat&quot;))</code></pre>
+<p>Seurat may replace underscores with hyphens in gene names during import. Pairing uses the donor and condition labels in the sample table.</p>
+<p>Set your R working directory to the copied <code>kang</code> folder and run these commands in the R Console. The fit uses the Hallmark file shipped in the parent folder.</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(&quot;prepare_kang_input.R&quot;, &quot;--download&quot;, &quot;geo_raw&quot;, &quot;input&quot;)))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;reader_example.R&quot;))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;plot_kang.R&quot;))</code></pre>
+<p>The first command downloads six GEO files (about 58.7 MB) and prepares the count matrix and cell metadata in <code>input</code>. If the files are already in <code>geo_raw</code>, replace <code>--download</code> with <code>--local</code>. Run the next two commands and open <code>kang_results</code> for the fit and plots.</p>
+<p><a id="fit-samples"></a> <a id="2-fit-the-16-samples"></a></p>
+<h2 id="2-fitting-the-16-samples">2. Fitting the 16 samples</h2>
+<p>The blocks below show the main steps in <code>reader_example.R</code> and <code>plot_kang.R</code>. The first script reads a raw UMI matrix with genes in rows and cells in columns.</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)
+counts &lt;- readRDS(&quot;input/kang_counts.rds&quot;)</code></pre>
+<p>Read the cell metadata as text to preserve the donor IDs.</p>
+<pre class="r"><code>cells &lt;- read.csv(&quot;input/kang_cell_metadata.csv&quot;, row.names = &quot;cell_id&quot;,
+                  colClasses = &quot;character&quot;, check.names = FALSE)
+print(identical(colnames(counts), rownames(cells)))
+samples &lt;- unique(cells[c(&quot;sample_id&quot;, &quot;donor_id&quot;, &quot;condition&quot;)])
+print(table(samples$donor_id, samples$condition))</code></pre>
+<p>The first line should print <code>TRUE</code>. The table should show 1 under both <code>ctrl</code> and <code>stim</code> for every donor. Each entry counts a sample, such as <code>1016_ctrl</code> for the untreated cells from donor 1016.</p>
+<pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, meta.data = cells, project = &quot;KangPBMC&quot;)
+hallmark_path &lt;- &quot;pinned_hallmark_symbol.rds&quot;
+if (!file.exists(hallmark_path)) hallmark_path &lt;- file.path(&quot;..&quot;, hallmark_path)
+hallmark &lt;- readRDS(hallmark_path)
+fit &lt;- ps_fit_pseudobulk(seu, sample_column = &quot;sample_id&quot;,
+                         gene_sets = hallmark, species = &quot;human&quot;)</code></pre>
+<p>For each <code>sample_id</code>, <code>ps_fit_pseudobulk()</code> sums raw counts across its cells, then fits that profile. The fit here includes all 50 Known Hallmark pathways and retains no Unknown modules.</p>
+<p>Keep the fitted row names (such as <code>PB00001</code>) when attaching donor and condition to each sample.</p>
+<pre class="r"><code>units &lt;- fit$analysis_metadata
+index &lt;- match(units$sample_id, samples$sample_id)
+units$donor_id &lt;- samples$donor_id[index]
+units$condition &lt;- samples$condition[index]
+print(table(units$donor_id, units$condition))
+dir.create(&quot;kang_results&quot;, showWarnings = FALSE)
+saveRDS(fit, &quot;kang_results/kang_pseudobulk_fit.rds&quot;)
+write.csv(units, &quot;kang_results/donor_condition_units.csv&quot;)</code></pre>
+<p>The files in <code>kang_results</code> now contain the fit and its sample metadata.</p>
+<p><a id="paired-change"></a> <a id="3-did-the-program-rise-in-each-donor"></a></p>
+<h2 id="3-does-the-program-increase-in-every-donor">3. Does type I interferon response Activity increase in every donor?</h2>
+<p>Start <code>plot_kang.R</code> in a fresh session and reload the saved files.</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Matrix)
+fit &lt;- readRDS(&quot;kang_results/kang_pseudobulk_fit.rds&quot;)
+units &lt;- read.csv(&quot;kang_results/donor_condition_units.csv&quot;, row.names = 1,
+                  colClasses = c(donor_id = &quot;character&quot;, condition = &quot;character&quot;),
+                  check.names = FALSE)
+
+# Align donor and condition information to the fitted samples
+units &lt;- units[rownames(fit$analysis_activity), , drop = FALSE]
+
+target &lt;- &quot;HALLMARK_INTERFERON_ALPHA_RESPONSE&quot;</code></pre>
+<p>Plot the paired change in each donor.</p>
+<pre class="r"><code>paired &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
+                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
+                          pathways = target, type = &quot;delta&quot;)</code></pre>
+<p><img src="../../assets/kang_paired/kang_paired_activity.png" alt="Within-donor changes in type I interferon response Activity from control to IFNβ stimulation across the eight donors" width="432"></p>
+<p><a href="../../assets/kang_paired/kang_paired_activity.pptx">Editable PPTX</a></p>
+<p>Each point is one donor’s stimulated Activity minus their control Activity. All eight differences were positive, with a mean of 2.630 Activity units and a median of 2.661.</p>
+<p>Run the paired test for every Known pathway.</p>
+<pre class="r"><code>known &lt;- names(fit$component_roles)[fit$component_roles == &quot;known&quot;]
+tests &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
+                         group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
+                         pathways = known, type = &quot;lollipop&quot;)</code></pre>
+<p>For the type I interferon response, the two-sided paired Wilcoxon signed-rank test gives P = 0.0143 and BH q = 0.0255 across the 50 Known pathways. See <code>kang_results/paired_pathway_tests.csv</code> for the other results.</p>
+<p><a id="market-position"></a></p>
+<h2 id="4-where-does-the-program-sit-among-all-pathways">4. How does the type I interferon response compare with other pathways?</h2>
+<p>Here each point represents a pathway. The market plot compares the eight stimulated samples with the eight controls without pairing by donor. Use the preceding paired plot to see the change within each donor.</p>
+<pre class="r"><code>market &lt;- ps_market_plot(fit, units, group.by = &quot;condition&quot;, group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;,
+                         alpha = TRUE, output = &quot;both&quot;, label_pathways = target,
+                         top_per_quadrant = 0, label_unknown_top_n = 0)</code></pre>
+<p><img src="../../assets/kang_paired/kang_market_alpha.png" alt="Market plot comparing the eight stimulated samples against the eight control samples, with one point per Known pathway" width="526"></p>
+<p><a href="../../assets/kang_paired/kang_market_alpha.pptx">Editable PPTX</a></p>
+<p>The type I interferon response had the largest gain in mean Share (+2.08 percentage points), followed by the IFN-γ response (+1.31). See <a href="../../../docs/en/25-choosing-plots-and-share.html#share-denominators">Chapter 25</a> for the Share denominator.</p>
+<p>After adjusting for total Known Activity, the type I interferon response has a Cliff’s δ of 0.9375 for stimulated versus control samples.</p>
+<p>Cliff’s δ measures how often adjusted Activity in the stimulated group exceeds that in the control group, minus how often it is lower. The curve across all 50 Known pathways, including the target, gives an expected δ of 0.9777 at the target’s change in Share. The observed δ falls 0.040 below the curve (α = −0.040).</p>
+<p><a id="condition-cost"></a></p>
+<h2 id="5-condition-cost">5. Condition cost</h2>
+<pre class="r"><code>cost &lt;- ps_condition_cost(fit, target = target, metadata = units, group.by = &quot;condition&quot;,
+                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;)</code></pre>
+<p>Each stimulated sample has weight +1/8 and each control −1/8. Holding the type I interferon response to the same mean Activity in the two groups increases the residual sum of squares by about 1006.9. This increase is the condition cost κ.</p>
+<details>
+<summary>
+Using SuperCell (optional)
+</summary>
+<p>You can also use <code>ps_fit_sc()</code> with its default <code>supercell = TRUE</code>. Install <a href="07-single-cell-10x.html#supercell-dependencies">SuperCell and mcRigor</a> first.</p>
+</details>
+<p>For help interpreting these plots, see the chapters on <a href="../../../docs/en/21-visualization-gallery.html#paired_delta">paired differences</a>, <a href="../../../docs/en/24-alpha.html#real-example">the market curve and α</a> and <a href="../../../docs/en/29-condition-cost.html#question">condition cost</a>.</p>
+</main></body></html>

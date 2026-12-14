@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>使用已有表达表或 Seurat 对象</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/27-quickstart.html">English</a></nav><main><h1 id="使用自己的数据">使用已有表达表或 Seurat 对象</h1>
+<p><a href="index.html">教程目录</a> · <a href="../en/27-quickstart.html">English</a></p>
+<p>按数据类型选择下面的例子。完成拟合后，可参考<a href="18-plotting.html">作图教程</a>。预设的 Hallmark 基因集来自 msigdbr。<a href="01-installation.html">安装指南</a></p>
+<p>比较样本时可以看 Activity 和 Share。用 <code>ps_known_coefficient_share()</code> 提取各通路的 Share。<a href="25-choosing-plots-and-share.html#share-guide">第 25 章</a>介绍了每种图用什么作分母。</p>
+
+<p><a id="bulk-csv"></a></p>
+<h2 id="bulk表达表与样本表">Bulk：表达表与样本表</h2>
+<p>GSE196793 的 <code>expression.csv</code> 是原始计数。请按<a href="15-paired-treatment-workflow.html">第 15 章</a>将 56 份样本一起归一化，再用随附的 Hallmark 基因集拟合。用 <code>visit</code> 区分 Day3 和 Pre，按 <code>participant_id</code> 配对比较。</p>
+<details><summary>核对配对示例的图和源表</summary><p>使用随附的 Hallmark 文件运行第 15 章代码。28 名参与者的 IFN-γ 响应通路 Activity 配对差值中位数为 +0.0511。</p><p><img src="../../assets/paired/paired_ifng_delta.png" width="647" alt="IFN-γ 响应通路的 Activity 配对差值"></p><p><a href="../../assets/paired/participant_Activity_delta.csv">每名参与者的配对差值</a></p></details>
+<p>使用自己的数据时，把线性 CPM 或 TPM 矩阵保存为 CSV。每行一个基因，每列一个样本，列名与样本表的 <code>sample_id</code> 对应。原始计数先按<a href="03-input-formats.html#conversion-code">第 3 章</a>转换。将下例中的分组列、组名、配对列和通路名换成自己的。独立组省略 <code>paired_by</code>。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 先读线性 CPM 或 TPM 的矩阵和样本表。
+# 原始 counts 先完成第 3 章的转换。
+exp &lt;- as.matrix(read.csv(&quot;my_linear_cpm_or_tpm.csv&quot;, row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(&quot;metadata.csv&quot;, colClasses = &quot;character&quot;, check.names = FALSE)
+
+# 按表达矩阵的列顺序排列样本信息
+metadata &lt;- metadata[match(colnames(exp), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+# 拟合通路
+psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE)
+
+# 绘制配对样本的通路变化
+ps_pathway_plot(psobj, metadata, group.by = &quot;my_group&quot;, group.1 = &quot;treated&quot;, group.2 = &quot;control&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  type = &quot;delta&quot;)
+
+# 保存结果，供第 18 章读回
+saveRDS(psobj, &quot;ps_result.rds&quot;)
+write.csv(metadata, &quot;aligned_metadata.csv&quot;, row.names = FALSE)</code></pre>
+<details>
+<summary>
+输入说明
+</summary>
+<p>人类 Hallmark 基因集使用基因符号。线性 CPM 或 TPM 设 <code>log = TRUE</code>，已取 log2(x + 1) 设 <code>log = FALSE</code>。</p>
+</details>
+<p><a id="single-cell-seurat-rds"></a></p>
+<h2 id="单细胞seurat-对象">单细胞：Seurat 对象</h2>
+<p>将原始 counts 放在 Seurat 的 RNA assay 中，<code>sample_id</code> 标明每个细胞的来源样本。聚合方法见<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单细胞教程</a>。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 读取 Seurat 对象
+seu &lt;- readRDS(&quot;single_cell.rds&quot;)
+
+# 拟合通路
+psobj &lt;- ps_fit_sc(seu, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  assay = &quot;RNA&quot;, sample_column = &quot;sample_id&quot;, supercell = FALSE)
+
+# 按样本绘制通路组成
+ps_overview_plot(psobj, metadata = psobj$metadata, group.by = &quot;sample_id&quot;,
+  type = &quot;composition&quot;, top_n = 8)</code></pre>
+<details>
+<summary>
+输入说明
+</summary>
+<p>表达矩阵和基因集要用同一类型的基因 ID。</p>
+</details>
+<p><a id="spatial-seurat-rds"></a></p>
+<h2 id="空间seurat-对象">空间：Seurat 对象</h2>
+<p>使用 Spatial assay 中各个测点的原始计数，保留样本编号和组织图像或空间坐标。下例绘制 EMT Activity。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 读取空间对象
+spatial &lt;- readRDS(&quot;spatial.rds&quot;)
+
+# 拟合通路
+psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  assay = &quot;Spatial&quot;, sample_column = &quot;sample_id&quot;)
+
+# 在组织切片上绘制通路 Activity
+ps_spatial_plot(psobj, pathway = &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;activity&quot;)</code></pre>
+<details>
+<summary>
+输入说明
+</summary>
+<p>可将 EMT 换成拟合中的其他通路。</p>
+</details>
+<p>引用：<a href="https://doi.org/10.1093/bioinformatics/btp616">edgeR</a> · <a href="https://doi.org/10.1186/gb-2010-11-3-r25">TMM</a> · <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr</a> · <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat</a>。</p>
+
+
+
+</main></body></html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Interpreting results</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/18-plotting.html">中文</a></nav><main>
+<p><a id="tutorial-page-toc"></a> <a id="plot-reading-guide"></a> <a id="tutorial-section-01"></a> <a id="continue-example"></a> <a id="tutorial-section-02"></a> <a id="read-the-results"></a></p>
+<h1 id="interpreting-results">Interpreting results</h1>
+<p>Use <code>psobj</code> and <code>metadata</code> from the <a href="15-paired-treatment-workflow.html">paired exercise in Chapter 15</a>. The GSE196793 fit includes 56 PBMC samples from 28 participants. The first plot matches the two visits by participant ID.</p>
+<p>Start with Activity and Share. Use <code>ps_known_coefficient_share()</code> to extract Share and see <a href="25-choosing-plots-and-share.html#share-guide">Chapter 25</a> to see which denominator each plot uses.</p>
+<p><a id="tutorial-section-03"></a> <a id="which-pathways-change-between-visits"></a></p>
+<h2 id="how-does-the-ifn-γ-response-pathway-change-between-two-visits-in-the-same-patient">IFN-γ response Activity on day 3 versus baseline</h2>
+
+<p><a id="first-rstudio-plot"></a></p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)
+print(p)</code></pre>
+<p><img src="../../assets/native_gallery/paired_delta_intro.png" alt="Paired changes in IFN-γ response Activity for 28 participants, day 3 minus baseline" width="647"></p><p>Each point is the difference in IFN-γ response Activity between Day3 and Pre for one participant. Of the 28 differences, 19 were positive. The median was +0.0511.</p>
+<p>Sample plots default to no test. To show the BH q value from a paired Wilcoxon test, add <code>, test = "wilcoxon", use_fdr = TRUE</code> after <code>type = "delta"</code>. Paired tests require at least three complete pairs.</p>
+<p><a id="tutorial-section-04"></a></p>
+<h2 id="how-do-member-genes-change">IRF1, CXCL10 and STAT1 expression</h2>
+
+<p>Calculate the paired differences.</p>
+<pre class="r"><code>markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, method = &quot;wilcoxon&quot;, wilcoxon_exact = FALSE,
+  pathway = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;)</code></pre>
+<p>Plot the member genes.</p>
+<pre class="r"><code>ps_gene_plot(markers, pathway = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  genes = c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;), type = &quot;boxplot&quot;,
+  use_fdr = TRUE, label = &quot;fdr&quot;)</code></pre>
+<p><img src="../../assets/symbol_paired/paired_gene_box.png" alt="IRF1, CXCL10 and STAT1 expression in paired samples collected before vaccination and on day 3" width="854"></p><p>Compare member-gene expression between the two visits for each participant. The labels show P values adjusted by the Benjamini-Hochberg method across all 14,785 tested genes.</p>
+<h2 id="condition-cost-after-equalizing-group-mean-activity">IFN-γ response Activity and gene contributions</h2>
+<p>Compare the 28 Day3 and 28 Pre samples as two groups without pair matching.</p>
+<details>
+<summary>
+Show the R code
+</summary>
+<pre class="r"><code>cost &lt;- ps_condition_cost(psobj, target = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  metadata = metadata, sample_col = &quot;sample_id&quot;, group.by = &quot;visit&quot;,
+  group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;)
+cost$delta_point  # condition cost κ
+head(ps_condition_gene(cost)$signed_rank)</code></pre>
+</details>
+<p>Requiring the same mean IFN-γ response Activity in both groups increased the fitting error by 1.1315. This increase is the condition cost. The last command lists individual genes’ signed contributions.</p>
+<p>See the <a href="29-condition-cost.html#example-tnf">HEK293 example in Chapter 29</a> to read a gene contribution plot.</p>
+<p><a id="α-departure-from-the-reference-relationship"></a></p>
+<h2 id="α-degree-of-departure-from-the-reference-relationship">The complement pathway before and after vaccination</h2>
+<p>Compare day 3 (Day3) with baseline (Pre) as two groups.</p>
+<pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = TRUE, top_per_quadrant = 0, label_unknown_top_n = 0,
+  label_pathways = &quot;HALLMARK_COMPLEMENT&quot;)</code></pre>
+<p><img src="../../assets/symbol_paired/complement_alpha.png" alt="Change in pathway Share versus α for day 3 compared with baseline, highlighting the complement pathway" width="699"></p><p>The x-axis shows the change in mean Share (ΔShare). The y-axis shows α, the observed association minus its expectation at that ΔShare.</p>
+<p><a href="../../assets/symbol_paired/complement_alpha.csv">Pathway values</a> · <a href="../../scripts/plot_complement_example.R">Figure script</a></p>
+<p>Complement had ΔShare = −0.00063 percentage points and α = −0.0222. Its absolute change in Share was below the 0.01 percentage point threshold, so it falls in the <a href="24-alpha.html#four-quadrants">boundary band</a>.</p>
+<a id="save-plot"></a>
+<p>Save a plot object such as <code>p</code> to PDF with Cairo so symbols such as α, Δ and ≥ display correctly.</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;IFNG_paired_Day3_vs_Pre.pdf&quot;, p, device = grDevices::cairo_pdf)</code></pre>
+<p><a id="display-helper"></a></p>
+<p><a id="single-cell-spatial-result"></a></p>
+<p><a href="21-visualization-gallery.html#composition">Composition, pathway and gene plots</a> · <a href="21-visualization-gallery.html#spatial_activity">Spatial plots</a> <a id="tutorial-section-05"></a> <a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a> · <a href="29-condition-cost.html">Condition cost</a> · <a href="24-alpha.html">α</a> · <a href="21-visualization-gallery.html">Gallery and full code</a> · <a href="14-technical-reference.html">Function reference</a></p>
+<p><a id="own-bulk-result"></a></p>
+<p><a id="continue-with-a-saved-bulk-result"></a></p>
+<h2 id="continuing-with-a-saved-bulk-result">Continuing with a saved bulk result</h2>
+<p><a href="../../articles/replot-en.html">Choose groups, pathways and colors for one plot at a time using the same fit</a>.</p>
+<p>Open the folder containing the files saved by the <a href="../../articles/quick-bulk-en.html">dialogs</a>, the <a href="15-paired-treatment-workflow.html">Chapter 15 exercise</a> or the <a href="27-quickstart.html#bulk-csv">Chapter 27 bulk example</a>. If you came from <a href="17-run-ps.html">Chapter 17</a>, replace <code>"aligned_metadata.csv"</code> with the filename of your own sample table. Use a sample table with the groups you plan to compare. If its ID column has a different name, such as one you selected in the dialogs, replace <code>sample_id</code> in both lines below and in <code>sample_col</code> if you run the condition cost example.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# Read the fit and its sample table
+psobj &lt;- readRDS(&quot;ps_result.rds&quot;)
+metadata &lt;- read.csv(&quot;aligned_metadata.csv&quot;, colClasses = &quot;character&quot;,
+                     check.names = FALSE)
+
+# Put the sample table in the same order as the fitted samples
+metadata &lt;- metadata[match(rownames(psobj$analysis_activity), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id</code></pre>
+<p>Substitute your group column, group labels and pathway in the examples above. For paired samples, set <code>paired_by</code> to the column that identifies each participant. See <a href="25-choosing-plots-and-share.html">Chapter 25</a> for the Share denominator and the meaning of percentage points.</p>
+<p><a id="plot-to-experiment"></a></p>
+<h2 id="from-plots-to-experimental-validation">From plots to experimental validation</h2>
+<ol type="1">
+<li>Start with the pathway effect plot. Check the points for each sample or pair to see whether a single sample drives the mean difference.</li>
+<li>Use <code>ps_gene_plot()</code> to check whether member-gene expression changes consistently across independent replicates.</li>
+<li>When choosing genes for qPCR or Western blotting with <code>ps_condition_gene()</code>, check the direction across replicates and decide whether to measure RNA or protein. See the <a href="29-condition-cost.html#example-ly">LY294002 example in Chapter 29</a>.</li>
+</ol>
+</main></body></html>

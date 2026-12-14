@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra API guide for AI assistants</title><link rel="stylesheet" href="tutorial.css"></head><body><nav><a href="index.html">Tutorial home</a><a href="docs/en/index.html">Contents</a></nav><main><h1 id="pathwayspectra-self-contained-context-for-an-unfamiliar-ai">PathwaySpectra API guide for AI assistants</h1>
+<p>Activity is a jointly fitted coefficient under a fixed dictionary and scale. Share is the percentage of total Known Activity contributed by one Known pathway in the same unit. Compare results with the same dictionary, retained genes, preprocessing and scale. For two groups, excess return α = Cliff’s δ − E(ΔShare), using adjusted activity and market expectation at the same ΔShare. Continuous-anchor α uses the declared response correlation − E at the declared Share–anchor correlation. Neither α describes activation nor a causal treatment effect. Joint fitting is not unique to this package.</p>
+<p><a href="AI-context.html">English</a> | <a href="AI-context_CN.html">中文</a></p>
+<p>Attach this API guide when asking an AI assistant to help run a bulk analysis with PathwaySpectra. If you are new to the package, see the <a href="docs/en/12-understand-ps.html">introduction</a> and <a href="docs/en/11-from-sequencing-to-ps.html">data preparation</a>.</p>
+<p>This technical reference accompanies the <a href="articles/home-en.html#usage">Riaz example on the homepage</a> and the <a href="docs/en/15-paired-treatment-workflow.html">paired-data exercise in Chapter 15</a>.</p>
+<h2 id="task-and-study-assumptions">Task and study assumptions</h2>
+<p>Start with the <a href="docs/en/04-ai-assisted.html">AI-assisted tutorial</a>. <code>ps_quick_bulk()</code> asks for a grouping column and samples to fit together (all by default). After saving the full fit, preview individual plots, export a batch or finish. The two groups and complete pairs restrict only the comparison.</p>
+<p>Reopen <code>ps_result.rds</code> from the same menu or set <code>fit_rds</code> in code to <a href="articles/quick-bulk-en.html#reuse-fit">change groups or plots</a>. Edit a copy of <code>aligned_metadata.csv</code> to change groups. Choose <strong>New analysis</strong> to include samples missing from the fit.</p>
+<p>For your own unpaired two-group bulk RNA-seq data, use the <a href="prompts/real_data_form_en.txt">real-data form</a>. The homepage script <a href="scripts/quick_start.R"><code>quick_start.R</code></a> compares pretreatment samples from responders and nonresponders in the Riaz cohort. It uses <a href="PUBLIC_DATA_INPUTS.html#riaz-paper">the same three inputs</a> as <a href="scripts/run_riaz_paper.R"><code>run_riaz_paper.R</code></a> in <a href="docs/en/13-real-data-workflow.html#riaz-paper">Chapter 13</a>.</p>
+<p>Units, species, gene IDs and dictionary must be explicit; group comparison additionally needs complete labels, metadata and study design. Ask for missing information, especially expression transformations and FPKM provenance, rather than inferring it from values. Use R for all scientific parsing, conversion and fitting. Install normally by <a href="docs/en/01-installation.html">Installation</a>, then use <code>library(PathwaySpectra)</code>. The README quickstart uses the fit default <strong>12345</strong>. Keep an explicit seed when reproducing a saved workflow.</p>
+<h2 id="scoring-and-group-comparison-are-separate-tasks">Scoring and group comparison are separate tasks</h2>
+<p>With expression only, use <code>ps_fit_bulk()</code> to fit the complete genes-by-samples matrix and return results for each sample without invented groups. It does not accept metadata. Use the <a href="prompts/scoring_only_en_prompt.txt">scoring prompt</a> with verified scales and matching gene sets. The two-group workflow uses the sample table and study design described below. The real-data form provides the inputs for a <code>ps_quick_bulk()</code> call.</p>
+<p>Gene Symbols, Ensembl gene IDs and Entrez/NCBI identifiers work as row names with matching species/identifier dictionaries. Ordinary presets load Symbols by default. For Ensembl input, use a matching Ensembl GMT/list or pass a preset with <code>gene_id_type = "ensembl"</code> to <code>ps_fit_bulk()</code>. The preset default is <code>gene_id_type = "symbol"</code>. Matching uses the supplied ID strings. Preserve version suffixes and case; ENST/transcript rows need appropriate gene-level preparation first. See <a href="docs/en/03-input-formats.html">input formats</a>.</p>
+<h2 id="files-and-input-tables-bundled-two-group-runner">Files and input tables for a two-group comparison</h2>
+<p><strong>Example file paths. Replace these paths with your own.</strong></p>
+<pre class="text"><code>PROJECT/input/expression.csv
+PROJECT/input/metadata.csv
+PROJECT/input/pathways.gmt
+PROJECT/output/run_TIMESTAMP/</code></pre>
+<p><code>expression.csv</code>: the first column contains unique gene identifiers and its header may have any name. <code>gene_id</code> is only an example header, not an identifier system or a name to hard-code in a reader. Read that column by position as text, then use its values as row names; other headers are exact unique sample IDs. Confirm the actual Symbol/Ensembl/Entrez system from the file and annotation records and match the dictionary; renaming a header does not convert identifiers. All expression cells numeric, finite and nonnegative. For <code>ps_quick_bulk()</code>, name the sample ID column, for example <code>sample_column = "sample_id"</code>. Each row identifies one sample. Configure actual names from the form’s <code>GROUP_COLUMN</code>, <code>REFERENCE</code> and <code>COMPARISON</code>; do not rename groups merely to match the example. Require exact sets of sample IDs; reorder metadata to expression column order. Use <code>check.names = FALSE</code>, text ID handling, and UTF-8 BOM-safe reading. Do not trim/rename sample IDs, silently intersect samples, aggregate duplicate genes, or fill missing expression with zero.</p>
+<p>Convert the expression table to a numeric matrix before fitting. Reject duplicate expression sample headers, duplicate metadata field names, blank/whitespace IDs and zero-total sample columns. Preserve input files and declare source units from quantification records, not from numeric appearance.</p>
+<p>Before fitting, set expression row names to gene IDs and remove the first column. Before plotting, set metadata row names to sample IDs. Keep identifiers as strings throughout. Gene-set IDs must match expression IDs and species. GMT uses tab-separated <code>set_name</code>, <code>description</code>, then gene IDs. Use unique set names.</p>
+<h2 id="scale-rules">Scale rules</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>User input</th>
+<th>Required preprocessing</th>
+<th>Fit log</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw integer counts</td>
+<td><code>DGEList</code>, deliberate <code>filterByExpr</code>, <code>calcNormFactors(method="TMM")</code>, <code>cpm(log=FALSE, normalized.lib.sizes=TRUE)</code></td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>Verified linear CPM/TPM</td>
+<td>None</td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>Verified linear FPKM over complete comparable gene universe</td>
+<td>Before gene filtering, <code>sweep(fpkm,2,colSums(fpkm),"/")*1e6</code> to TPM</td>
+<td><code>TRUE</code></td>
+</tr>
+<tr>
+<td>Verified <code>log2(CPM+1)</code> or <code>log2(TPM+1)</code></td>
+<td>None</td>
+<td><code>FALSE</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ps_fit_bulk()</code> does not convert raw counts. When you select raw counts, <code>ps_quick_bulk()</code> filters genes, applies TMM normalization and converts the counts to linear CPM. TMM factors alone are not a matrix. Use CPM or TPM for bulk fitting. Convert FPKM to TPM using the full quantified gene set for each sample. Do not convert a selected-gene FPKM panel to TPM using its subset denominator. Do not TMM-normalize TPM/FPKM. No double log, z-scores, negative logCPM, arbitrary transformed scales or guessed units.</p>
+<h2 id="public-calls-and-outputs">Public calls and outputs</h2>
+<p><strong>These examples require the objects prepared in the preceding steps.</strong></p>
+<pre class="r"><code>ps_fit_bulk(expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE,
+  duplicate_genes = c(&quot;error&quot;, &quot;sum&quot;, &quot;max_mean&quot;),
+  gene_id_type = c(&quot;symbol&quot;, &quot;ensembl&quot;), ...)
+ps_pathways(psobj, type = c(&quot;all&quot;, &quot;known&quot;, &quot;unknown&quot;, &quot;background&quot;, &quot;unallocated&quot;))
+ps_overview_plot(psobj, metadata = NULL, group.by = NULL,
+  type = c(&quot;composition&quot;, &quot;unknown&quot;, &quot;phenotype&quot;), phenotype_type = NULL,
+  measure = c(&quot;activity&quot;, &quot;known_share&quot;), palette = NULL,
+  output = c(&quot;plot&quot;, &quot;table&quot;, &quot;both&quot;), ...)
+ps_pathway_plot(psobj, metadata, pathways = NULL,
+  type = c(&quot;lollipop&quot;, &quot;delta&quot;), paired_by = NULL, palette = NULL, ...,
+  group.by = NULL, group.1 = NULL, group.2 = NULL,
+  measure = &quot;activity&quot;)</code></pre>
+<p><code>ps_fit_bulk</code> has <strong>no metadata argument</strong>. <code>gene_sets</code> accepts one of <code>hallmark/kegg/reactome</code> (requires <code>msigdbr</code>, may download), a local GMT path, or a named list. <code>species</code> is <code>"human"</code> or <code>"mouse"</code>. Record the fit seed (default <code>12345</code>). To reproduce a saved workflow, pass its documented seed through <code>...</code>. HALS NMF in Unknown discovery runs on one thread. <code>num_cores</code> sets the thread budget for NNLS and projection. Do not guess unsupported arguments or fit-control lists.</p>
+<p>The fit is a <code>psobj</code>. Activity has analysis-unit rows and fitted-component columns. Share has analysis-unit rows and Known-pathway columns. Export <code>psobj$analysis_activity</code> and <code>ps_known_coefficient_share(psobj)</code> with an explicit <code>sample_id</code> column. For cell-level display, use <code>unit = &quot;display&quot;</code>. Share is stored as a percentage, so contrasts are in percentage points. Activity and Share summarize a fit. Compare CSV and RDS values within serialization precision.</p>
+<p><strong>These examples require the objects prepared in the preceding steps.</strong></p>
+<pre class="r"><code>library(PathwaySpectra)
+known_ids &lt;- PathwaySpectra::ps_pathways(psobj, &quot;known&quot;)
+overview &lt;- PathwaySpectra::ps_overview_plot(psobj, metadata = meta,
+  group.by = &quot;condition&quot;, type = &quot;composition&quot;, top_n = 10, output = &quot;both&quot;)
+contrast &lt;- PathwaySpectra::ps_pathway_plot(psobj, metadata = meta,
+  group.by = &quot;condition&quot;, group.2 = &quot;Control&quot;, group.1 = &quot;Treated&quot;,
+  pathways = known_ids, type = &quot;lollipop&quot;, measure = &quot;activity&quot;)</code></pre>
+<p><code>overview$plot</code> contains the figure and <code>overview$table</code> its source values. When saving a composition or Unknown plot, keep the default right-hand legend and read the width and height in inches from <code>attr(overview$plot, "ps_recommended_width_in")</code> and <code>attr(overview$plot, "ps_recommended_height_in")</code>. <code>contrast</code> is a ggplot. Retrieve its full source table with <code>attr(contrast, "ps_data")</code>.</p>
+<p>Composition renormalizes displayed Known and pooled Unknown to 100% and excludes Background and Unallocated. By default both <code>ps_pathway_plot()</code> views compare fitted Activity at the recorded analysis units. Paired differences use each patient’s own reference.</p>
+<p>By default, <code>ps_pathway_plot()</code> uses <strong>median difference</strong> (<code>diff_stat="median"</code>). The source table’s <code>delta</code> also records a <strong>mean difference</strong>, while <code>median_delta</code>/<code>plot_delta</code> represent the default plotted quantity. The <code>ps_quick_bulk()</code> batch checklist lets you select several plots. The basic Activity lollipop shows the mean difference without a test. For a two-group sample plot, use <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> in Quick bulk or <code>test = "wilcoxon", use_fdr = TRUE</code> in <code>ps_pathway_plot(type = "delta")</code>. Both sample plots default to no test. Consult the <a href="docs/en/21-visualization-gallery.html">full visualization reference</a> for each figure’s question, denominator and source. Follow the <a href="docs/en/07-single-cell-10x.html">single-cell</a> or <a href="docs/en/08-spatial-10x.html">spatial</a> input instructions for those data.</p>
+<p>For advanced work, <code>ps_market_plot(psobj, metadata, group.by = group, group.2 = reference, group.1 = comparison, alpha=TRUE, output="both")</code> uses Share (Known Activity / sum Known Activity) and returns a point estimate of excess return α. Alpha is not a causal effect or a significance test. Keep these denominators separate.</p>
+<h2 id="validation-and-result-requirements">Validation and result requirements</h2>
+<p>Before analysis, confirm <code>packageVersion("PathwaySpectra")</code> and check identifiers, expression values, group labels and group sample counts. The two-group pathway lollipop plot shows Wilcoxon P values by default. Its source table also provides BH-adjusted values.</p>
+<p>Save <code>ps_result.rds</code>, Activity, <code>known_share_percent.csv</code>, prepared expression, gene-filter records if applicable, input/dictionary hashes, declared scale, transformation, parameters, version and <code>sessionInfo()</code>. Save aligned metadata when used, TMM factors for count processing, and PDFs with full source tables when plotting. Save PDF figures with <code>ggplot2::ggsave(file, plot, device = grDevices::cairo_pdf)</code>. Create a new output directory to preserve inputs and other results. Report failed or non-estimable results and keep the fitting settings fixed.</p>
+<p>Do not say the analysis ran unless R actually executed with exit status checked and outputs inspected. A browser chat cannot access a local path merely because it appears in the prompt. A local AI tool needs project access and installed R. Tutorial examples demonstrate the methods; results vary with the input data.</p>
+<h2 id="plotting-and-small-sample-rules">Plotting and small-sample rules</h2>
+<ul>
+<li>Pathway <code>test</code> defaults to “wilcoxon” and accepts “none”. Compute gene DE with <code>ps_find_markers()</code> (method=“limma” by default, also “edger”/“wilcoxon”/“welch_t”/“none”), then render with <code>ps_gene_plot(markers, pathway=...)</code>; plotting never reruns DE.</li>
+<li>Gene plots default to BH q (<code>use_fdr=TRUE</code>) because DE tests all PathwaySpectra-retained expression genes by default. Pathway and phenotype plots default to unadjusted P (<code>FALSE</code>) for exploratory reading alongside effects. Unadjusted P does not control multiplicity; explicitly select <code>TRUE</code> for BH q.</li>
+<li>Pathway dots use <code>abs(plot_delta)</code>: median by default, mean only when selected. Use fitted Activity units for pathway differences. Extract Known-pathway Share with <code>ps_known_coefficient_share()</code>. Gene dots use absolute standardized effects; small samples display Hedges&rsquo; g or Hedges&rsquo; g_z for small independent or paired samples, respectively. Larger samples display Cohen&rsquo;s d or paired Cohen&rsquo;s d. Noncentral-t intervals target population standardized effect δ; d/g share the interval without J rescaling. They require the relevant normality/equal-variance assumptions and are not multiplicity-adjusted CIs.</li>
+<li>Limma uses trend+robust across PathwaySpectra-retained expression genes; this is not voom. EdgeR needs the full raw-count background and uses TMM, filtering and robust QL; CPM cannot reconstruct counts. The result table and default BH family cover evaluable PathwaySpectra-retained genes. Label <code>adjustment_scope="selected"</code> explicitly as a selected family.</li>
+<li><code>duplicate_genes="error"</code> prevents silent merging. Explicit <code>sum</code> requires linear input (<code>log=TRUE</code>); <code>max_mean</code> retains the highest across-sample mean. Empty/NA identifiers remain errors and provenance must be retained. Prefer summing confirmed same-Symbol counts before normalization.</li>
+</ul>
+<p>To analyze raw counts, start with <a href="docs/en/26-my-data-workflow.html">Chapter 26</a>.</p>
+<p>If either group n&lt;6, use g throughout the plot; pairs use complete-pair counts. Save/reload results with saveRDS/readRDS; export <code>markers$table</code> and filter non-NA q&lt;0.05 for the DEG list. Storing <code>psobj$gene_markers &lt;- markers</code> appends saved DE columns to alpha sensitivity without rerunning DE; DE P is not an alpha-sensitivity P value. Cells/SuperCells/spots allow descriptive method=“none” only; formal group DE requires donor/sample pseudobulk.</p>
+<p>In two-group calls, <code>group.by</code> names the group column, <code>group.1</code> is the comparison and <code>group.2</code> is the reference. Effects use the direction 1−2. Use the labels recorded in your metadata. For <code>ps_pathway_plot(type = "delta")</code>, set <code>group.1 = "all_others"</code> or name the comparison levels. <code>ps_share_stack_plot(display = "dumbbell")</code> requires exactly two groups. For a condition cost comparison, pass <code>metadata</code> and, if needed, <code>sample_col</code>. Set <code>contrast_weights</code> only when supplying your own contrast instead of groups. See <a href="docs/en/28-explicit-groups-and-cost.html">group and weight examples</a>.</p>
+<p>Definitions and α support requirements are in the <a href="docs/en/24-alpha.html#technical-details">α chapter</a>.</p>
+<p>To report the results, use <code>ps_market_plot(output="table", alpha=TRUE)</code> for α, <code>ps_condition_cost()</code> with explicit comparison and reference groups for condition cost κ, and <code>ps_known_coefficient_share()</code> for Share. Use <code>ps_alpha_exclude_target()</code> to check whether a pathway influences the fitted market.</p>
+</main></body></html>

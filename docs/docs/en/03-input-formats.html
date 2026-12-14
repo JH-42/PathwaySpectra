@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparing the expression table and sample sheet</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/03-input-formats.html">中文</a></nav><main><p><a id="prepare-your-expression-table-and-sample-sheet"></a></p>
+<h1 id="preparing-the-expression-table-and-sample-sheet">Preparing the expression table and sample sheet</h1>
+<p>If you already have an expression table or a Seurat object, go to <a href="27-quickstart.html">Chapter 27</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/03-input-formats.html">中文</a> · <a href="00-start-here.html">Getting started</a> · <a href="10-glossary.html">Glossary</a> · <a href="11-from-sequencing-to-ps.html">Files from your sequencing provider</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">What is the minimum required input?</a></li>
+<li><a href="#tutorial-section-02">What does an expression table look like?</a></li>
+<li><a href="#tutorial-section-03">Matching gene IDs to a dictionary</a></li>
+<li><a href="#tutorial-section-04">What does each row of the metadata represent?</a></li>
+<li><a href="#tutorial-section-05">What to record in the sample sheet</a></li>
+<li><a href="#tutorial-section-06">Bulk RNA-seq input formats</a></li>
+<li><a href="#tutorial-section-07">Saving from Excel</a></li>
+<li><a href="#tutorial-section-08">Help with reading your own file</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>Start with the expression table and the sample information you want to use for plotting. If your files end in <code>.fastq.gz</code>, you still have sequencing reads. The guide to <a href="11-from-sequencing-to-ps.html">files from your sequencing provider</a> explains which table to request. If you already have the table in Excel, follow <a href="19-excel-to-input.html">the instructions for exporting CSV or TXT files without changing gene IDs</a> before saving it. That guide also covers how to recover gene names from the original data if Excel has turned them into dates.</p>
+<p><a id="tutorial-section-01"></a> <a id="what-is-the-minimum-you-must-provide"></a></p>
+<h2 id="what-is-the-minimum-required-input">What is the minimum required input?</h2>
+<p>Match each expression column to its sample ID in the sample sheet.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Your goal</th>
+<th>Minimum required input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Practicing with public data</td>
+<td>No data of your own is needed, so you can start directly with the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>.</td>
+</tr>
+<tr>
+<td>Scoring your own bulk samples</td>
+<td>A complete gene × sample matrix along with its species, units, transformation, and gene ID type, paired with a matching public gene set collection or your own GMT file. Calling <code>ps_fit_bulk()</code> on its own requires no group metadata.</td>
+</tr>
+<tr>
+<td>Analyzing single-cell or spatial data</td>
+<td>Raw RNA UMI counts, cell or spot IDs, and real sample IDs, retaining donor IDs as well if recorded. Spatial plots additionally require matching images and coordinate data, as covered in the respective tutorials.</td>
+</tr>
+</tbody>
+</table>
+<p>Presets such as <code>"hallmark"</code> provide gene sets ready to use.</p>
+<p>For paired samples, retain donor IDs. Keep technical replicates with their biological sample.</p>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="what-does-the-expression-table-look-like"></a></p>
+<h2 id="what-does-an-expression-table-look-like">What does an expression table look like?</h2>
+<p>In <code>expression.csv</code>, put gene IDs in the first column and one sample in each remaining column. Use unique sample IDs as headers.</p>
+<p>Use <code>check.names = FALSE</code> in <code>read.csv()</code> to keep R from changing <code>Pt-01</code> to <code>Pt.01</code>.</p>
+<p>Raw counts give the number of reads or fragments assigned to a gene.</p>
+<table>
+<thead>
+<tr>
+<th>gene_id</th>
+<th style="text-align: right;">Sample01</th>
+<th style="text-align: right;">Sample02</th>
+<th style="text-align: right;">Sample03</th>
+<th style="text-align: right;">Sample04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TP53</td>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">350</td>
+<td style="text-align: right;">330</td>
+</tr>
+<tr>
+<td>STAT1</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">86</td>
+</tr>
+<tr>
+<td>IRF1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">54</td>
+</tr>
+</tbody>
+</table>
+<p>The same gene can be identified by a symbol (such as <code>TP53</code>) or an Ensembl gene ID.</p>
+<table>
+<thead>
+<tr>
+<th>gene_id</th>
+<th style="text-align: right;">Sample01</th>
+<th style="text-align: right;">Sample02</th>
+<th style="text-align: right;">Sample03</th>
+<th style="text-align: right;">Sample04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ENSG00000141510</td>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">350</td>
+<td style="text-align: right;">330</td>
+</tr>
+<tr>
+<td>ENSG00000115415</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">86</td>
+</tr>
+<tr>
+<td>ENSG00000125347</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">54</td>
+</tr>
+</tbody>
+</table>
+<p>Fit the full expression table. If the provider filtered genes before delivering the table, record how. The <a href="../../examples/exp_template.csv">expression CSV template</a> uses example TPM values.</p>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="match-the-gene-ids-to-a-dictionary"></a></p>
+<h2 id="matching-gene-ids-to-a-dictionary">Matching gene IDs to a dictionary</h2>
+<p>Match the species and ID type of your matrix to the dictionary, the collection of gene sets you are fitting. Examples: <a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000141510">TP53</a>, <a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000115415">STAT1</a> and <a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000125347">IRF1</a>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>IDs in the matrix</th>
+<th>Compatible dictionaries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Human or mouse gene symbols</td>
+<td>A public preset for the corresponding species (such as <code>hallmark</code>), or a matching gene-symbol GMT file.</td>
+</tr>
+<tr>
+<td>Ensembl gene IDs</td>
+<td>A matching Ensembl GMT file or named R list, or an MSigDB preset used with <code>gene_id_type = "ensembl"</code>.</td>
+</tr>
+<tr>
+<td>Entrez/NCBI IDs</td>
+<td>A matching Entrez GMT file or named list, without directly applying a Symbol preset.</td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary>
+Advanced: Ensembl gene sets, version numbers, and transcript identifiers
+</summary>
+<p>Use <code>hallmark</code>, <code>kegg</code> (KEGG Legacy) or <code>reactome</code>. For mouse data, <code>species = "mouse"</code> selects the mouse orthologs supplied by msigdbr. First use may require internet access.</p>
+<p>For Reactome merges and removals, inspect <code>psobj$fit$reactome_cleanup</code>. Use <code>ps_gsea()</code> for GO enrichment after fitting.</p>
+<p>Presets match symbols by default. For Ensembl gene IDs, use <code>gene_id_type = "ensembl"</code>. The input below is linear CPM or TPM.</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(
+  expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  gene_id_type = &quot;ensembl&quot;, log = TRUE
+)</code></pre>
+<p>Single-cell, spatial and pseudobulk fits accept the same presets. For a custom GMT or list, match its members to the matrix row names.</p>
+<p>Ensembl IDs lack the symbol prefixes (such as <code>MT-</code>, <code>RPL</code> and <code>RPS</code>) used to filter genes during Unknown discovery. <a href="https://igordot.github.io/msigdbr/reference/msigdbr.html">msigdbr documentation</a></p>
+<p>In a custom GMT or named list, the order of pathways and of genes within each pathway affects the NMF starting point. Reordering them can change the fit as much as changing the seed. To reproduce a fit, keep both the seed and the original order. <code>ps_quick_bulk()</code> saves the gene sets as <code>gene_sets_used.rds</code>. Pass <code>gene_sets = readRDS("gene_sets_used.rds")</code> to use that list with any installed version of msigdbr. For a new analysis, you can choose a consistent order for your named list:</p>
+<pre class="r"><code>gene_sets &lt;- gene_sets[sort(names(gene_sets), method = "radix")]
+gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
+<p><code>ENSG</code> and <code>ENSMUSG</code> identify genes. <code>ENST</code> and <code>ENSMUST</code> identify transcripts. Aggregate transcript estimates to genes before fitting.</p>
+<p>To remove ID version suffixes, work on a copy and check for duplicates. <a href="https://www.ensembl.org/info/genome/stable_ids/index.html">Ensembl’s official documentation</a></p>
+</details>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-does-one-metadata-row-represent"></a></p>
+<h2 id="what-does-a-single-row-in-the-metadata-represent">What does each row of the metadata represent?</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Data type</th>
+<th>One metadata row represents</th>
+<th>Unique key for alignment</th>
+<th>Other information to keep</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bulk</td>
+<td>One sample</td>
+<td>sample_id, matching the columns of the expression matrix</td>
+<td>Patient, group, time point</td>
+</tr>
+<tr>
+<td>Single-cell</td>
+<td>One cell/barcode</td>
+<td>cell_id, matching the matrix barcodes</td>
+<td>sample_id, plus a donor column if recorded</td>
+</tr>
+<tr>
+<td>Spatial</td>
+<td>One spot</td>
+<td>spot_id, matching the matrix barcodes</td>
+<td>sample_id or a section column, keeping original coordinates, images, and scale files separately</td>
+</tr>
+</tbody>
+</table>
+<p>Keep 10x counts in sparse MTX or H5 format and metadata in a separate table.</p>
+<p>Use unique sample IDs for bulk data and unique cell or spot IDs for single-cell or spatial data. Multiple cells or spots may share a sample ID. Record patient IDs for paired samples.</p>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="sample-sheets-contain-real-information"></a></p>
+<h2 id="what-to-record-in-the-sample-sheet">What to record in the sample sheet</h2>
+<p><code>sample_id</code> matches an expression column. <code>condition</code> records the group.</p>
+<table>
+<thead>
+<tr>
+<th>sample_id</th>
+<th>condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sample01</td>
+<td>Control</td>
+</tr>
+<tr>
+<td>Sample02</td>
+<td>Control</td>
+</tr>
+<tr>
+<td>Sample03</td>
+<td>Treated</td>
+</tr>
+<tr>
+<td>Sample04</td>
+<td>Treated</td>
+</tr>
+</tbody>
+</table>
+<p>Read sample IDs as text with <code>colClasses = "character"</code> to keep leading zeros. See the <a href="../../examples/metadata_template.csv">sample CSV template</a>. For group comparisons, record donors, pairing and relevant batches.</p>
+<p>The four rows illustrate the format. The number of independent samples needed for inference depends on your study design.</p>
+<p><a id="tutorial-section-06"></a></p>
+<p><a id="counts-tpm-cpm-and-fpkm-in-plain-language"></a></p>
+<h2 id="plain-language-explanation-of-counts-tpm-cpm-and-fpkm">Bulk RNA-seq input formats</h2>
+<p>Choose the conversion below that matches your input. The result should be a gene-by-sample matrix. Set <code>sets</code> to the matching gene sets, such as the <code>"hallmark"</code> preset or the fixed dictionary supplied with a paper example.</p>
+<h3 id="conversion-code">Raw counts</h3>
+<p>Use edgeR to filter low-expression genes and calculate linear TMM CPM. <code>filter_group</code> contains one group label for every column of <code>counts</code>. In the example below, <code>metadata</code> has <code>sample_id</code> and <code>condition</code> columns. Match the sample IDs to put the labels in matrix column order. This example filters first. The <a href="26-my-data-workflow.html">LPS time course</a> describes that study’s normalization order.</p>
+<pre class="r"><code>filter_group &lt;- metadata$condition[match(colnames(counts), metadata$sample_id)]
+dge &lt;- edgeR::DGEList(counts, group = filter_group)
+keep &lt;- edgeR::filterByExpr(dge)
+dge &lt;- edgeR::calcNormFactors(dge[keep, , keep.lib.sizes = FALSE], method = &quot;TMM&quot;)
+cpm &lt;- edgeR::cpm(dge, log = FALSE, normalized.lib.sizes = TRUE)
+psobj &lt;- PathwaySpectra::ps_fit_bulk(cpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>Linear FPKM or RPKM</h3>
+<p>Rescale each sample to TPM before selecting genes. Use the same full gene list for all samples. Each column total must be finite and positive.</p>
+<pre class="r"><code>tpm &lt;- sweep(fpkm_or_rpkm, 2, colSums(fpkm_or_rpkm), &quot;/&quot;) * 1e6
+psobj &lt;- PathwaySpectra::ps_fit_bulk(tpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>Linear TPM or CPM</h3>
+<p>Pass the documented linear matrix as supplied. If yours contains linear CPM, use it in place of <code>linear_tpm</code>.</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(linear_tpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>Log-transformed expression values</h3>
+<p>Use <code>log = FALSE</code> for a verified non-negative <code>log2(CPM + 1)</code> or <code>log2(TPM + 1)</code> matrix.</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(already_logged, gene_sets = sets, log = FALSE)</code></pre>
+<p>See <a href="https://bioconductor.org/packages/release/bioc/html/edgeR.html">edgeR</a>, <a href="https://doi.org/10.1186/gb-2010-11-3-r25">TMM</a> and <a href="https://deweylab.github.io/RSEM/rsem-calculate-expression.html">RSEM</a> for methods and expression units.</p>
+<p><a id="tutorial-section-07"></a></p>
+<p><a id="save-from-excel"></a></p>
+<h2 id="saving-from-excel">Saving from Excel</h2>
+<p>Format IDs as text. Keep one header row, remove merged cells and footnotes, then save each sheet as a UTF-8 CSV.</p>
+<details>
+<summary>
+Optional: export Activity and Share after fitting
+</summary>
+<h3 id="export-activity-and-share">Export Activity and Share</h3>
+<p>If you would like help describing your files and analysis, use the <a href="04-ai-assisted.html">AI assistance guide</a>. The example below starts with <code>expression</code>, a complete matrix of linear CPM or TPM with uniquely named genes in rows and samples in columns. It calculates Activity and Share for each sample from human gene symbols in your matrix. No group labels or demonstration data are needed. For Ensembl IDs, add <code>gene_id_type = "ensembl"</code>. For mouse data, change <code>species = "human"</code> to <code>species = "mouse"</code>. If your input has already undergone exactly the <code>log2(x+1)</code> transformation, use <code>log = FALSE</code>.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# Fit the pathways.
+psobj &lt;- ps_fit_bulk(expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE)
+
+# Save the fit and the Activity and Share tables.
+out &lt;- tempfile(&quot;PS_scores_&quot;, tmpdir = getwd())
+if (!dir.create(out)) stop(&quot;Cannot create result folder&quot;)
+saveRDS(psobj, file.path(out, &quot;ps_result.rds&quot;))
+write.csv(data.frame(sample_id = rownames(psobj$activity), psobj$activity,
+                     check.names = FALSE), file.path(out, &quot;activity.csv&quot;), row.names = FALSE)
+known_share &lt;- ps_known_coefficient_share(psobj)
+write.csv(data.frame(sample_id = rownames(known_share), known_share,
+                     check.names = FALSE), file.path(out, &quot;known_share_percent.csv&quot;), row.names = FALSE)
+normalizePath(out)</code></pre>
+<p><code>known_share_percent.csv</code> divides each Known pathway’s Activity by total Known pathway Activity in the same sample.</p>
+The printed directory contains the fit. Reload it with <code>readRDS()</code> in a later session.
+</details>
+<p>Once the files are ready, <a href="27-quickstart.html#bulk-csv">read the expression table into R (Chapter 27)</a>. If you are new to importing tables, the <a href="04-ai-assisted.html">AI assistance</a> workflow explains how to pass your files and their descriptions to an assistant.</p>
+<p><a id="tutorial-section-08"></a></p>
+<p><a id="help-reading-your-own-file"></a></p>
+<h2 id="help-with-reading-your-own-file">Help with reading your own file</h2>
+<p>Send the <a href="../../prompts/scoring_only_en_prompt.txt">expression-only prompt</a> with the complete <a href="../../AI-context.html">API context</a> and the environment report from <a href="04-ai-assisted.html">AI assistance</a>. A web assistant needs the actual file uploaded to the chat. A local assistant can open it from a path it can access. Include the matching sample sheet for a group comparison.</p>
+
+
+
+</main></body></html>

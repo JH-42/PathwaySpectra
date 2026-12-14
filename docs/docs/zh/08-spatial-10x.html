@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>首次空间分析：10x 乳腺组织切片</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/08-spatial-10x.html">English</a></nav><main><p><a id="first-spatial-analysis-a-10x-breast-tissue-section"></a> <a id="第一次空间分析10x-乳腺组织切片"></a></p>
+<h1 id="首次空间分析10x-乳腺组织切片">首次空间分析：10x 乳腺组织切片</h1>
+<p>本章用到的文件见教程目录中的「示例数据下载」。</p>
+<p>本示例通过 <code>msigdbr</code> 加载人类 Hallmark 基因集，首次加载可能需要联网。</p>
+<p>这张 Visium 切片的组织区域内有 3,798 个 spot。如果已有 Seurat 对象，请先确认其中保存了 Spatial 原始计数、切片编号和组织坐标。</p>
+<p>运行下面的代码前，先展开「运行步骤」，读入数据并创建 <code>spatial</code> 对象。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 拟合通路 Activity
+psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  assay = &quot;Spatial&quot;, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)
+
+# 画通路的空间分布图
+ps_spatial_plot(psobj, pathway = ps_pathways(psobj, &quot;known&quot;)[[1]], measure = &quot;known_share&quot;)</code></pre>
+<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="乳腺 A1 切片的通路 Share" width="647"></p>
+<p><a href="../../assets/tenx/breast_A1_plotted_known_share.csv.gz">绘图数据 (CSV.gz)</a></p>
+<p>每个点代表一个 spot，颜色是第一条 Known 通路的 Share，即其 Activity 占该 spot 全部 Known 通路 Activity 之和的百分比。</p>
+<details>
+<summary>
+运行步骤：准备数据、读入、拟合和作图
+</summary>
+<p>
+<strong>开始前，请准备好同一张切片的计数矩阵、组织图像和 spot 坐标。</strong>
+</p>
+<p>要比较多张切片的 Activity，请将各切片的原始 spot 计数放在一起拟合，让所有切片共用一套字典。</p>
+<p>如果做过<a href="15-paired-treatment-workflow.html">配对数据练习</a>，可以沿用当时的 R 环境。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/08-spatial-10x.html">English</a> · <a href="01-installation.html">安装</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">1. 准备矩阵、元数据和图像</a></li>
+<li><a href="#tutorial-section-02">把 R 指向学习文件夹</a></li>
+<li><a href="#tutorial-section-03">2. 读取、拟合与保存</a></li>
+<li><a href="#tutorial-section-04">3. 将结果映射到组织上</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>使用 <a href="https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-1-1-standard-1-1-0">10x 乳腺 A1</a> 的原始计数、组织图像和 spot 坐标。</p>
+<a id="准备矩阵metadata-和图像"></a> <a id="tutorial-section-01"></a>
+<h2 id="prepare-the-matrix-metadata-and-images">1. 准备矩阵、元数据和图像</h2>
+<p>完成<a href="01-installation.html">安装</a>后，为本例新建文件夹。</p>
+<pre class="r"><code>packages &lt;- c(&quot;Seurat&quot;, &quot;hdf5r&quot;, &quot;png&quot;)
+missing &lt;- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing)) install.packages(missing)</code></pre>
+<p>在 10x 页面中打开 <strong>Output and supplemental files</strong>，把下面两个配套文件下载到项目的 <code>data/breast_A1</code> 文件夹里：</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>下载标签</th>
+<th>文件名</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feature / barcode matrix HDF5 (filtered)</td>
+<td><code>V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5</code></td>
+</tr>
+<tr>
+<td>Spatial imaging data</td>
+<td><code>V1_Breast_Cancer_Block_A_Section_1_spatial.tar.gz</code></td>
+</tr>
+</tbody>
+</table>
+<p>保留 H5 文件。把空间压缩包解压到同一个 <code>data/breast_A1</code> 文件夹，得到 <code>spatial</code> 子文件夹。</p>
+<p>从<a href="../../PUBLIC_DATA_INPUTS.html#visium">示例数据下载</a>取得 <code>breast_A1_metadata.csv</code>，放在项目根目录。每个组织 spot 对应一个唯一的 <code>spot_id</code>。</p>
+<pre class="text"><code>你的学习项目/
+  breast_A1_metadata.csv
+  data/breast_A1/
+    V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5
+    spatial/
+      tissue_positions_list.csv
+      scalefactors_json.json
+      tissue_lowres_image.png
+      tissue_hires_image.png</code></pre>
+<a id="先让-r-找到学习文件夹"></a> <a id="tutorial-section-02"></a>
+<h2 id="point-r-to-the-learning-folder">
+把 R 指向学习文件夹
+</h2>
+<p>选中本例文件夹里的 <code>breast_A1_metadata.csv</code>。</p>
+<pre class="r"><code>setwd(dirname(file.choose()))</code></pre>
+<a id="读入拟合并保存"></a> <p>将工作目录设为项目根目录后，可用 R 解压已下载的空间文件。</p>
+<pre class="r"><code>untar(file.path(&quot;data/breast_A1&quot;,
+  &quot;V1_Breast_Cancer_Block_A_Section_1_spatial.tar.gz&quot;), exdir = &quot;data/breast_A1&quot;)</code></pre>
+<a id="tutorial-section-03"></a>
+<h2 id="read-fit-and-save">2. 读取、拟合与保存</h2>
+<p>在同一 R 会话中读取计数与坐标，按 spot ID 对齐样本表。</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)
+
+# 读入空间计数、组织图像和测点信息
+data_dir &lt;- &quot;data/breast_A1&quot;
+spatial &lt;- Load10X_Spatial(data.dir = data_dir, filename = &quot;V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5&quot;, assay = &quot;Spatial&quot;, slice = &quot;breast_A1&quot;, filter.matrix = TRUE)
+metadata &lt;- read.csv(&quot;breast_A1_metadata.csv&quot;, row.names = 1, check.names = FALSE)
+
+# 按测点条形码对齐样本信息
+spatial &lt;- AddMetaData(spatial, metadata = metadata[colnames(spatial), , drop = FALSE])
+
+# 拟合通路 Activity
+psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, assay = &quot;Spatial&quot;, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)
+saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>保留全部 36,601 个特征和 3,798 个组织 spot。<code>Spatial</code> 中是原始计数，<code>sample_id</code> 标记切片。</p>
+<p><code>ps_fit_spatial()</code> 逐个拟合 spot，并保留组织图像。</p>
+<p>本例使用 <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a> 准备输入对象。Hallmark 预设由 <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, package citation)</a> 提供。请记录 msigdbr 的版本。如果能查到相应的 MSigDB 版本，也请一并记录。</p>
+<a id="得到结果后再画到组织上"></a> <a id="tutorial-section-04"></a>
+<h2 id="map-the-result-onto-tissue">3. 将结果映射到组织上</h2>
+<pre class="r"><code>pathway &lt;- ps_pathways(psobj, &quot;known&quot;)[[1]]
+p &lt;- ps_spatial_plot(psobj, pathway = pathway, measure = &quot;known_share&quot;,
+                     image = names(psobj$seurat@images)[[1]])
+print(p)</code></pre>
+<p>从 <code>ps_pathways(psobj, "known")</code> 选择通路。画 Activity 时设置 <code>measure = "activity"</code>。</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;spatial_share.png&quot;, p, width = 5, height = 4.6, dpi = 600, bg = &quot;white&quot;)</code></pre>
+<p>颜色表示各 spot 的通路 Share。分母是该 spot 的全部已知通路 Activity 之和。</p>
+<p>同一结果可用于<a href="14-technical-reference.html#tutorial-section-05">通用的组成图、通路图和基因图</a>。不同指标见<a href="12-understand-ps.html">结果指南</a>。 如按细胞、SuperCell 或 spot 拟合，通路图用 <code>test = &quot;none&quot;</code>，基因比较用 <code>method = &quot;none&quot;</code>。</p>
+<details>
+<summary>
+需要完整的下载校验、质控和图表导出吗？
+</summary>
+<p><a href="../../scripts/run_10x_spatial.R">完整 R 脚本</a>会下载数据、检查组织位点并生成通路活性图和份额图。把脚本放入当前工作目录，在 R Console 运行下面的代码。将 <code>NEW_LEARNING_DIR</code> 换成学习文件夹路径，结果保存在该文件夹的 <code>output</code> 下。</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+  args = shQuote(c(&quot;run_10x_spatial.R&quot;, &quot;NEW_LEARNING_DIR&quot;)))</code></pre>
+<p>官方 H5 文件的 MD5 为 <code>646ccf04a0f809b6f371debe2205f849</code>，空间压缩包的 MD5 为 <code>980c707b0379aab42f394457c538e618</code>。数据取自上述 10x 页面，经 Space Ranger 1.1.0 处理，按 CC BY 4.0 许可协议发布。原始 H5 和图像文件保持原样即可，不要混入同一组织块另一张切片（Block A Section 2）的文件，也不要手动缩放坐标。随该数据提供的 <code>tissue_positions_list.csv</code> 没有表头，不必额外添加。</p>
+<p><a href="https://satijalab.org/seurat/reference/load10x_spatial">Seurat 的 Load10X_Spatial</a> 会读入配套的空间文件。不同版本的 Seurat 可能读成 VisiumV1 或 VisiumV2 对象，这两种对象的存储格式不同。实际研究中，应结合组织结构和实验设计来制定质控与排除规则。</p>
+<p>对照组织图像，确认 spot 位置正确。</p>
+</details>
+<p>需要 AI 协助时，按 <a href="04-ai-assisted.html">AI 指南</a>说明实际的矩阵格式、元数据字段和图像文件夹。如果手头已有现成的多样本 Seurat 对象，直接看<a href="17-run-ps.html#multiple-samples">运行指南</a>。</p>
+</details>
+
+</main></body></html>

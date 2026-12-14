@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>选择基因集</title><link rel="stylesheet" href="../../tutorial.css"><style>
+.cancer-links{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem .6rem;margin:.8rem 0}
+.cancer-links a{display:block;padding:.2rem 0;font-weight:500;text-align:center}
+.cancer-links a:hover,.cancer-links a:focus{background:var(--tint);border-radius:.3rem}
+@media(max-width:43rem){.cancer-links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:21rem){.cancer-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/05-gene-sets.html">English</a></nav><main>
+<h1 id="gene-sets">选择基因集</h1>
+<h2 id="built-in">内置基因集</h2>
+<p>PathwaySpectra 通过 <code>msigdbr</code> 读取以下基因集，无需另行下载 GMT 文件。</p>
+<ul>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/26771021/">Hallmark</a> 涵盖 50 个常见生物过程，适合先看整体变化。<code>gene_sets = "hallmark"</code>（默认）</li>
+<li><a href="https://academic.oup.com/nar/article/28/1/27/2384332">KEGG Legacy</a> 适合查看经典代谢和信号通路。<code>gene_sets = "kegg"</code></li>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> 适合进一步查看一个生物过程中的具体环节。<code>gene_sets = "reactome"</code></li>
+</ul>
+<h2 id="downloads">人类样本的专用基因集</h2>
+<p>在 R 中运行 <code>getwd()</code>，把下载的 <code>.gmt</code> 文件放到显示的文件夹里，保留原文件名。以下基因集使用人类基因符号。</p>
+<h3 id="nichenet"><a href="https://www.nature.com/articles/s41592-019-0667-5">NicheNet</a> · 细胞因子与其他配体</h3>
+<p>查看 IFN-γ、IL-15 等配体的下游响应。</p>
+<p><a href="../../data/gene_sets/nichenet.gmt" download>下载 nichenet.gmt</a> 后，在 <code>ps_fit_bulk()</code> 中设置 <code>gene_sets = "nichenet.gmt"</code>。</p>
+<p><small>从 <a href="https://doi.org/10.5281/zenodo.7074291">Robin Browaeys 发布的 NicheNet 网络（2022）</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）中选取 49 个配体，每个配体保留排名前 50 的预测靶基因。</small></p>
+<h3 id="consensustme"><a href="https://pubmed.ncbi.nlm.nih.gov/31641033/">ConsensusTME</a> · 肿瘤微环境</h3>
+<p>用对应癌种的标志基因比较不同肿瘤样本中的免疫和基质细胞信号。得分不代表细胞比例。</p>
+<p>点击癌种缩写，下载对应的 GMT 文件。</p>
+<div class="cancer-links">
+<a href="../../data/gene_sets/ConsensusTME_ACC.gmt" download>ACC</a>
+<a href="../../data/gene_sets/ConsensusTME_BLCA.gmt" download>BLCA</a>
+<a href="../../data/gene_sets/ConsensusTME_BRCA.gmt" download>BRCA</a>
+<a href="../../data/gene_sets/ConsensusTME_CESC.gmt" download>CESC</a>
+<a href="../../data/gene_sets/ConsensusTME_CHOL.gmt" download>CHOL</a>
+<a href="../../data/gene_sets/ConsensusTME_COAD.gmt" download>COAD</a>
+<a href="../../data/gene_sets/ConsensusTME_DLBC.gmt" download>DLBC</a>
+<a href="../../data/gene_sets/ConsensusTME_ESCA.gmt" download>ESCA</a>
+<a href="../../data/gene_sets/ConsensusTME_GBM.gmt" download>GBM</a>
+<a href="../../data/gene_sets/ConsensusTME_HNSC.gmt" download>HNSC</a>
+<a href="../../data/gene_sets/ConsensusTME_KICH.gmt" download>KICH</a>
+<a href="../../data/gene_sets/ConsensusTME_KIRC.gmt" download>KIRC</a>
+<a href="../../data/gene_sets/ConsensusTME_KIRP.gmt" download>KIRP</a>
+<a href="../../data/gene_sets/ConsensusTME_LGG.gmt" download>LGG</a>
+<a href="../../data/gene_sets/ConsensusTME_LIHC.gmt" download>LIHC</a>
+<a href="../../data/gene_sets/ConsensusTME_LUAD.gmt" download>LUAD</a>
+<a href="../../data/gene_sets/ConsensusTME_LUSC.gmt" download>LUSC</a>
+<a href="../../data/gene_sets/ConsensusTME_MESO.gmt" download>MESO</a>
+<a href="../../data/gene_sets/ConsensusTME_OV.gmt" download>OV</a>
+<a href="../../data/gene_sets/ConsensusTME_PAAD.gmt" download>PAAD</a>
+<a href="../../data/gene_sets/ConsensusTME_PCPG.gmt" download>PCPG</a>
+<a href="../../data/gene_sets/ConsensusTME_PRAD.gmt" download>PRAD</a>
+<a href="../../data/gene_sets/ConsensusTME_READ.gmt" download>READ</a>
+<a href="../../data/gene_sets/ConsensusTME_SARC.gmt" download>SARC</a>
+<a href="../../data/gene_sets/ConsensusTME_SKCM.gmt" download>SKCM</a>
+<a href="../../data/gene_sets/ConsensusTME_STAD.gmt" download>STAD</a>
+<a href="../../data/gene_sets/ConsensusTME_TGCT.gmt" download>TGCT</a>
+<a href="../../data/gene_sets/ConsensusTME_THCA.gmt" download>THCA</a>
+<a href="../../data/gene_sets/ConsensusTME_THYM.gmt" download>THYM</a>
+<a href="../../data/gene_sets/ConsensusTME_UCEC.gmt" download>UCEC</a>
+<a href="../../data/gene_sets/ConsensusTME_UCS.gmt" download>UCS</a>
+<a href="../../data/gene_sets/ConsensusTME_UVM.gmt" download>UVM</a>
+</div>
+<p>例如，分析皮肤黑色素瘤（SKCM）时，设置 <code>gene_sets = "ConsensusTME_SKCM.gmt"</code>。</p>
+<p><small>每个文件都保留了 <a href="https://github.com/cansysbio/ConsensusTME/tree/6e14ba3d09e39d48b5b9a6b5fa9cd10296cce06a">ConsensusTME 原表</a>（<a href="../../LICENSE">GPL-3</a>）中该癌种的非空标志基因集，去除了 <code>Immune_Score</code>。多数癌种有 18 组标志基因，DLBC 有 17 组，THYM 有 16 组，UVM 有 3 组。</small></p>
+</main></body></html>

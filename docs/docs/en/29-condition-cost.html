@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>What condition cost tells you</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/29-condition-cost.html">中文</a></nav><main>
+<a id="pi3k-akt-mtor-signaling-after-ly294002-treatment"></a>
+<h1 id="what-condition-cost-tells-you">What condition cost tells you</h1>
+<p><a href="index.html">Tutorial contents</a> · <a href="28-explicit-groups-and-cost.html">Condition cost and the four quadrants</a> · <a href="24-alpha.html">Use the four quadrants to choose pathways</a> · <a href="../zh/29-condition-cost.html">中文</a></p>
+<p id="using-condition-cost"><strong>When Activity increases for several pathways, use condition cost (CC) to decide which pathways to examine and which genes to validate first.</strong></p>
+<p>Start with pathways with a large CC. Check the gene contribution table for the largest increases in fit error.</p>
+<p><a id="question"></a></p>
+<h2 id="what-condition-cost-measures">What condition cost measures</h2>
+<p>Set the target pathway’s mean Activity equal across groups, keep expression and the dictionary fixed, and adjust all coefficients. The increase in the minimum residual sum of squares (RSS) is κ. The original Activity difference gives the direction. <a id="saved-first"></a> <a id="read-figure"></a> <a id="example-tnf"></a> <a id="tnf-large-condition-cost"></a> <a id="tnf&#x03B1;-a-large-cost"></a></p>
+<h2 id="tnf-α-a-large-condition-cost">Pathway ranking and gene contributions after TNF-α stimulation</h2>
+<p>In a HEK293 experiment with 23 profiles, compare TNF-α at 4 h with time-matched BSA (two samples per group).</p>
+<p><img src="../../assets/condition_cost_examples/TNF_example.png" class="ps-wide-figure" alt="Condition-cost ranking and contributions from eight genes after TNF-α treatment" width="830"></p>
+<p>On the left, requiring equal mean TNF-α/NF-κB Activity in both groups increased the fitting error more than for any other pathway. On the right, RELB and NFKB2 contributed the most.</p>
+<p><a id="example-ly"></a> <a id="ly294002-small-net-condition-cost"></a></p>
+<h2 id="pi3kaktmtor-signaling-after-ly294002-treatment">Opposing gene contributions after LY294002 treatment</h2>
+<p>Compare LY294002 (10 µM, 4 h) with time-matched BSA using TMM-normalized expression and two samples per group.</p>
+<p><img src="../../assets/condition_cost_examples/LY_example.png" class="ps-wide-figure" alt="LY294002 condition-cost ranking and positive and negative gene contributions" width="830"></p>
+<p>Mean PI3K–AKT–mTOR Activity rose by 0.01471, yet the pathway ranked 44th of 50 by condition cost. The right panel shows why. With equal mean Activity across groups, the fit worsened for RIPK1 but improved for TRIB3.</p>
+<p><a id="signed-accounting"></a></p>
+<p>Across all genes, positive and negative contributions largely cancel, leaving a condition cost of 0.01130.</p>
+<p><a id="values-and-axes"></a></p>
+<h2 id="values-and-axes-in-the-figures">Values and axes in the figures</h2>
+<details>
+<summary>
+Expand axes and source data
+</summary>
+<p>The ranking axis is logarithmic. Costs at or below 0.001 appear on the baseline.</p>
+<p>For TNF-α, the right panel shows the contribution of each of eight genes as a fraction of the total cost (κ ≈ 47.757). For LY294002, it shows the eight largest positive and eight largest negative contributions among pathway members. Across all fitted genes, the positive and negative totals were +0.233373 and −0.222071.</p>
+<ul>
+<li>TNF-α: <a href="../../assets/condition_cost/TNF_condition_cost.csv">costs for all 50 pathways</a> · <a href="../../assets/condition_cost/TNF_gene_terms.csv">displayed gene contributions</a></li>
+<li>LY294002: <a href="../../assets/condition_cost/LY294002_condition_cost.csv">costs for all 50 pathways</a> · <a href="../../assets/condition_cost/LY294002_gene_terms.csv">displayed gene contributions</a> · <a href="../../assets/condition_cost/LY294002_signed_total.csv">sum of gene contributions</a></li>
+<li><a href="../../scripts/draw_ly_condition_cost.R">Draw the LY294002 panels</a></li>
+</ul>
+</details>
+<p><a id="scope-and-sources"></a></p>
+<h2 id="model-scale-and-comparison-scope">Model scale and comparison scope</h2>
+<details>
+<summary>
+Expand interpretation notes
+</summary>
+<p>Compare pathway costs within the same expression scale, dictionary, sample set and contrast weights.</p>
+</details>
+<details>
+<summary>
+Optional: calculate condition cost and inspect the tables for your own data
+</summary>
+<p><a id="native-api"></a></p>
+<h2 id="calculate-it-for-your-data">Calculate it for your data</h2>
+<p>Use your <code>psobj</code> and matching sample table. Set the pathway, sample ID column, grouping column and group labels. For the mouse exercise in Chapter 26, the grouping column is <code>group</code>, the comparison is <code>d0.5</code> and the reference is <code>d0</code>.</p>
+<pre class="r"><code>cost &lt;- ps_condition_cost(
+  psobj, target = &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;,
+  metadata = metadata, sample_col = &quot;sample_id&quot;,
+  group.by = &quot;condition&quot;, group.1 = &quot;Treated&quot;, group.2 = &quot;Control&quot;
+)
+saveRDS(cost, &quot;condition_cost.rds&quot;)
+cost$delta_point  # condition cost κ</code></pre>
+<h2 id="read-the-gene-and-pathway-results">Read the gene and pathway results</h2>
+<details>
+<summary>
+Expand gene contributions and arguments
+</summary>
+<p>Inspect gene contributions.</p>
+<pre class="r"><code>gene_cost &lt;- ps_condition_gene(cost, detail = &quot;gene&quot;)
+gene_cost$signed_rank
+gene_cost$ratio_status
+ps_condition_pathway(cost, view = &quot;positive&quot;)</code></pre>
+<p>In R, type <code>?ps_condition_cost</code> for arguments and return values.</p>
+<p>Read the signed ratio κ_g/κ in <code>gene_cost$signed_rank$kappa_ratio</code>. <code>gene_cost$ratio_status</code> tells you whether the ratio is available. The <a href="23-other-capabilities.html#export-all-tables">backup table in Chapter 23</a> shows how component contrasts shift under the constraint.</p>
+</details>
+</details>
+</main></body></html>

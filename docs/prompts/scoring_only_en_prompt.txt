@@ -1,0 +1,22 @@
+Record actual `packageVersion("PathwaySpectra")` and check the public interfaces required by the supplied script.
+Help me compute results using PathwaySpectra in my actual environment by fitting the complete genes-by-samples matrix once and returning results for every sample, without group comparison or separate per-column fits. I will supply AI-context.html as complete text or an attachment, and expression data. Confirm access first; merely naming a file in chat does not supply it.
+
+Route: WEB (return complete R code for me to save/run) / AGENT (local access and actual R execution) [choose one]
+Actual environment report: [WEB: paste the complete tutorial-04 check output; AGENT: first check actual R/Rscript and the packages and public interfaces needed for this task]
+Expression table: uploaded filename or AGENT-accessible absolute path [fill]
+New output folder: absolute path [fill]
+Species: human / mouse / unknown [fill]
+Gene identifiers: Gene Symbol / Ensembl gene ID / Entrez/NCBI / unknown [fill]
+Expression units and previous transformations: company wording or an exact description of counts, FPKM, CPM/TPM, log2(CPM+1)/log2(TPM+1) [fill; use unknown if unsure]
+Gene-set choice: preset/local dictionary or help choosing a matching collection [fill]
+Original company explanation: [paste or state unavailable]
+
+For a CSV/TXT expression table with a header, the first column contains gene identifiers and may have any heading. Read it by position as text, without hard-coding a gene_id column or inferring the ID system from its title. Symbols, Ensembl and Entrez identifiers need documented identities and matching dictionaries; renaming a header does not map IDs. Metadata is not required here. For later plots, its sample-key and group fields must follow the actual code, not an arbitrary-header rule.
+
+Explain missing materials in plain language. Ask first when units, transformations, species, gene/transcript level or identifier matching is unclear. Preset dictionaries default to Gene Symbols. For Ensembl input, use a matching Ensembl GMT/list or pass gene_id_type = "ensembl" with a preset to ps_fit_bulk. The preset default is gene_id_type = "symbol". Do not silently convert IDs, remove version suffixes, change case or aggregate duplicate rows.
+
+AI-context.html describes PS as a known documentation reference; confirm the current public interfaces against the actual environment. If a necessary package or critical interface cannot be confirmed, explain the specific gap and smallest remedy first, without automatically installing, upgrading or downgrading. Keep the analysis code concise and clearly laid out, with environment checks separate. Prepare a numeric genes-by-samples matrix; check complete table, unique gene/sample names, finite nonnegative values and nonzero sample columns; preserve originals. Verified linear CPM/TPM uses log=TRUE; verified exact log2(CPM+1) or log2(TPM+1) uses log=FALSE. Avoid repeated transformations. For raw counts, pause direct scoring and establish a documented normalization/filtering policy from upstream records; explain needed information without inventing groups. Also obtain missing FPKM provenance/full-gene information before transformation.
+
+ps_fit_bulk sample scoring does not require metadata. Without groups, return fitted output for each sample. Use the installed public package functions for this task. Installation is separate; if R/PS is missing, follow installation instructions rather than claiming execution.
+
+Save a PS R object, Activity and Share tables with sample_id, prepared expression, used dictionary and version information in a new output folder. Preserve inputs and prior results. Distinguish fitted signals from research conclusions. WEB: return one complete R code block suitable for a .R file and explain saving/Source; do not claim execution. AGENT: execute and report actual error/completion and exact paths. Explain results in plain language and point to the PS introduction; do not infer causal mechanisms.

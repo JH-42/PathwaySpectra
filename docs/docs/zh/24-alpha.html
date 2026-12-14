@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>用四象限挑通路</title><link rel="stylesheet" href="../../tutorial.css">
+<style>
+.ps-quad-table { display: table; width: 100%; }
+.ps-quad-table th:nth-child(2), .ps-quad-table td:nth-child(2) {
+  white-space: nowrap;
+}
+.ps-quad-table .ps-quad-label { display: none; }
+@media (max-width: 640px) {
+  .ps-quad-table, .ps-quad-table tbody { display: block; }
+  .ps-quad-table thead, .ps-quad-table thead tr { display: block; }
+  .ps-quad-table thead th:nth-child(2) { display: block; margin-bottom: 0.5rem; }
+  .ps-quad-table thead th:not(:nth-child(2)) {
+    padding: 0;
+    border: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ps-quad-table tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.25rem 0.7rem;
+    margin-bottom: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+  }
+  .ps-quad-table tbody td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .ps-quad-table tbody td:nth-child(-n + 2) { font-weight: 700; }
+  .ps-quad-table tbody td:nth-child(n + 3) { grid-column: 1 / -1; }
+  .ps-quad-table .ps-quad-label {
+    display: inline;
+    margin-inline-end: 0.4em;
+    font-weight: 600;
+  }
+}
+.ps-quad-table .ps-quad-name-note {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--fg);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+}
+.ps-fig1-quadrant {
+  width: 100%;
+  max-width: 380px;
+  margin: 0.65rem auto 1rem;
+}
+.ps-fig1-quadrant .ps-fig1-quadrant-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ps-fig1-quadrant figcaption { margin-top: 0.4rem; }
+</style>
+</head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/24-alpha.html">English</a></nav><main><h1 id="α先看市场再看目标">用四象限挑通路</h1>
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="18-plotting.html">作图入口</a> · <a href="../en/24-alpha.html">English</a></p>
+<p id="using-alpha"><strong>在通路占比变化相同时，α 帮你判断这条通路与分组的关联比预期高还是低。</strong></p>
+<p><strong><a href="#four-quadrants">四象限</a>帮你挑出 A、B 两组中占比更高、回报也高于预期的通路。</strong></p>
+<h2 id="four-quadrants"><a id="四个象限怎么读"></a>四个象限怎么读？</h2>
+<p>四个名称借自投资。按 A 减 B，从 A 组看，占比（Share）升高像加仓，降低像减仓。“回报”指校正后 Activity 与分组的关联。</p>
+<table class="ps-quad-table" role="table">
+<thead role="rowgroup">
+<tr role="row"><th scope="col" role="columnheader">象限</th><th scope="col" role="columnheader">图中名称（从 A 组看）</th><th scope="col" role="columnheader">哪组占比更高</th><th scope="col" role="columnheader">A 组回报</th><th scope="col" role="columnheader">性价比（打个比方）</th></tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row"><td role="cell">Q1，右上</td><td role="cell"><span class="ps-quad-name">Double Down</span><small class="ps-quad-name-note">加码，回报超预期</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">占比更高</span> A 组（ΔShare &gt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">A 组回报</span> 高于预期（α &gt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">性价比</span> A 组性价比高</td></tr>
+<tr role="row"><td role="cell">Q2，左上</td><td role="cell"><span class="ps-quad-name">Clean Cut</span><small class="ps-quad-name-note">减仓，回报仍超预期</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">占比更高</span> B 组（ΔShare &lt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">A 组回报</span> 高于预期（α &gt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">性价比</span> B 组性价比低，换成 B 对 A 就是 Q4</td></tr>
+<tr role="row"><td role="cell">Q3，左下</td><td role="cell"><span class="ps-quad-name">Cash Drag</span><small class="ps-quad-name-note">像闲置现金拖累回报</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">占比更高</span> B 组（ΔShare &lt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">A 组回报</span> 低于预期（α &lt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">性价比</span> B 组性价比高，换成 B 对 A 就是 Q1</td></tr>
+<tr role="row"><td role="cell">Q4，右下</td><td role="cell"><span class="ps-quad-name">Value Trap</span><small class="ps-quad-name-note">加码，回报却不及预期</small></td><td role="cell"><span class="ps-quad-label" aria-hidden="true">占比更高</span> A 组（ΔShare &gt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">A 组回报</span> 低于预期（α &lt; 0）</td><td role="cell"><span class="ps-quad-label" aria-hidden="true">性价比</span> A 组性价比低</td></tr>
+</tbody>
+</table>
+<figure class="ps-fig1-quadrant">
+<div role="img" aria-label="投稿 Fig. 1 的四象限示意图。横轴为 ΔShare，纵轴为超额收益 α。右上 Double Down，左上 Clean Cut，左下 Cash Drag，右下 Value Trap。每个象限有一个示意点。">
+<svg class="ps-fig1-quadrant-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 79.6530 79.7535" aria-hidden="true" focusable="false">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect data-pptx-id="8169" x="8.0290" y="1.0998" width="35.6369" height="34.9889" fill="#E8EEF6" fill-opacity="1"/>
+<rect data-pptx-id="8170" x="43.6659" y="1.0998" width="35.6369" height="34.9889" fill="#F7E7E2" fill-opacity="1"/>
+<rect data-pptx-id="8171" x="8.0290" y="36.0887" width="35.6369" height="34.9889" fill="#E2F0F2" fill-opacity="1"/>
+<rect data-pptx-id="8172" x="43.6659" y="36.0887" width="35.6369" height="34.9889" fill="#F4ECDF" fill-opacity="1"/>
+<line data-pptx-id="8227" x1="8.0290" y1="36.0887" x2="79.3030" y2="36.0887" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<line data-pptx-id="8228" x1="43.6659" y1="1.0998" x2="43.6659" y2="71.0777" stroke="#8C8C8C" stroke-width="0.6000" stroke-opacity="1" stroke-linecap="butt"/>
+<circle data-pptx-id="8252" cx="30.3021" cy="12.9960" r="1.4946" fill="#345F9C" fill-opacity="1"/>
+<circle data-pptx-id="8253" cx="55.9262" cy="27.0621" r="1.4946" fill="#C0553C" fill-opacity="1"/>
+<circle data-pptx-id="8254" cx="61.3408" cy="56.1813" r="1.4946" fill="#B0813E" fill-opacity="1"/>
+<circle data-pptx-id="8255" cx="36.7513" cy="48.2339" r="1.4946" fill="#1E8E9E" fill-opacity="1"/>
+<text data-pptx-id="8288" x="7.8341" y="3.9852" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.5350" lengthAdjust="spacingAndGlyphs">Clean</text>
+<text data-pptx-id="8289" x="7.8341" y="9.4273" fill="#345F9C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="10.0976" lengthAdjust="spacingAndGlyphs">Cut</text>
+<text data-pptx-id="8290" x="58.2594" y="3.9852" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="20.4477" lengthAdjust="spacingAndGlyphs">Double</text>
+<text data-pptx-id="8291" x="62.2985" y="9.4273" fill="#C0553C" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.4087" lengthAdjust="spacingAndGlyphs">Down</text>
+<text data-pptx-id="8292" x="7.8341" y="62.4467" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="14.8940" lengthAdjust="spacingAndGlyphs">Cash</text>
+<text data-pptx-id="8293" x="7.8341" y="67.4356" fill="#1E8E9E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.8843" lengthAdjust="spacingAndGlyphs">Drag</text>
+<text data-pptx-id="8294" x="62.5509" y="62.4467" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="16.1562" lengthAdjust="spacingAndGlyphs">Value</text>
+<text data-pptx-id="8295" x="65.5802" y="67.4356" fill="#B0813E" font-family="Arial, sans-serif" font-size="6" font-weight="700" dominant-baseline="central" textLength="13.1269" lengthAdjust="spacingAndGlyphs">Trap</text>
+<text data-pptx-id="8296" x="36.0395" y="75.7683" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="20.3216" lengthAdjust="spacingAndGlyphs">ΔShare</text>
+<text data-pptx-id="8315" x="-17.1568" y="36.1397" transform="rotate(270 3.9852 36.1397)" fill="#4D4D4D" font-family="Arial, sans-serif" font-size="6" font-weight="400" dominant-baseline="central" textLength="42.2839" lengthAdjust="spacingAndGlyphs">Excess return α</text>
+</svg>
+</div>
+<figcaption>想找占比增加、回报又高于预期的通路，A 组看 Q1，B 组看 Q3。</figcaption>
+</figure>
+<details>
+<summary>坐标轴和边界带</summary>
+<p>横轴为 ΔShare（百分点），纵轴为 α。任一坐标落在边界带内（ΔShare 在 ±0.01 个百分点内，或 α 在 ±0.01 内）时标为 <code>Boundary</code>。</p>
+<p><a href="21-visualization-gallery.html#alloplot_load_off">δ 图</a>的纵轴是观测 δ。α 象限使用扣除参照后的纵轴。</p>
+</details>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页导航
+</summary>
+<h2 id="本页目录">
+本页目录
+</h2>
+<ul>
+<li><a href="#using-alpha">用 α 挑通路</a></li>
+<li><a href="#four-quadrants">四个象限怎么读？</a></li>
+<li><a href="#why-alpha">为什么还要看 α？</a></li>
+<li><a href="#market-first">从表达数据到 α，怎么算？</a></li>
+<li><a href="#real-example">IFN-γ 响应通路与免疫治疗应答</a></li>
+<li><a href="#use-alpha">拿到 α 之后做什么？</a></li>
+</ul>
+</details>
+<a id="why-alpha"></a>
+<h2 id="为什么还要看-α">
+为什么还要看 α？
+</h2>
+<p>两条通路的占比变化相同，校正后 Activity 与分组的关联却可能不同。</p>
+<p>Share 的计算和分母见<a href="25-choosing-plots-and-share.html#share-denominators">第 25 章</a>。</p>
+<p><a id="pathway-economics"></a></p>
+<p>α 这一名称借鉴了金融学的 <a href="https://doi.org/10.1111/j.1540-6261.1968.tb00815.x">Jensen α</a>。这里的参照来自同一比较中的已知通路。</p>
+<details>
+<summary>看一个带数字的例子</summary>
+<p>假设 A 和 B 两条通路的 ΔShare 相同，处理组和对照组各有 10 份样本。把每份处理组样本与每份对照组样本逐一比较，共 100 种组合。比较的是校正后的 Activity，校正时考虑每份样本中全部已知通路的 Activity 总量。</p>
+<p>假设没有平局，按参照预期，对每条通路，100 种组合中有 65 种是处理组的校正后 Activity 更高（δ = +0.3）。如果 A 有 75 种（δ = +0.5），B 有 55 种（δ = +0.1），两条通路的校正后 Activity 都倾向于在处理组更高。A 的 α 是 +0.2，B 的 α 是 −0.2。</p>
+</details>
+<p><a href="#tutorial-page-toc">返回目录</a></p>
+<a id="market-first"></a>
+<details><summary id="从表达数据到-α怎么算">
+从表达数据到 α，怎么算？
+</summary>
+<p>要复现本章的图，请先运行<a href="13-real-data-workflow.html#riaz-paper">第 13 章的 Riaz 分析脚本</a>，生成本章使用的市场结果（market）。需要先练习两组比较时，可以跟着<a href="26-my-data-workflow.html">第 26 章的小鼠示例</a>画一张通路图。</p>
+<p>A 组是 <code>group.1</code>（比较组），B 组是 <code>group.2</code>（对照组）。比较方向为 A 组减 B 组。</p>
+<p>本例中的 α 是点估计，计算分为三步。</p>
+
+<ol type="1">
+<li><p><strong>确定每条 Known 通路的坐标。</strong>横坐标 x 为 ΔShare，即两组平均 Share 之差，单位为百分点。纵坐标 y 为校正后 Activity 的 Cliff’s δ，等于 2 × AUC − 1。</p>
+<p>δ 为正时，A 组的校正后 Activity 倾向于更高。δ 为负时，B 组倾向于更高。δ 越接近 −1 或 1，两组分得越开。</p></li>
+<li><p><strong>读出目标通路的期望值。</strong>用这次比较中所有符合条件的 Known 通路拟合共同的参照曲线 <code>f_M</code>。符合条件的目标通路也参与拟合。在目标通路的 ΔShare 处，曲线对应的值就是该通路的期望值 E(ΔShare)，保存在 <code>market_expected</code> 列中。</p></li>
+<li><p><strong>用观测值减去期望值。</strong></p>
+<p><strong>α = δ − E(ΔShare)</strong></p>
+<p>目标点在参照曲线上方时，α 为正，在曲线下方时，α 为负。结合 ΔShare 和 α 的正负判断象限。落在边界带内的点在下图中标为 Boundary，在结果表中记为 alpha_quadrant = "boundary"。</p></li>
+</ol>
+<details>
+<summary>
+想核对负荷校正和市场曲线？
+</summary>
+<p>默认先用总 Known Activity 校正各样本的通路 Activity，再用残差计算 AUC。</p>
+<p>市场曲线为 <code>2 × plogis(a + b × x) − 1</code>，斜率可正可负。α 扣除包括截距在内的整个预测值。<a href="14-technical-reference.html">绘图 API 与设置</a></p>
+<p>默认参照曲线的期望值在 −1 到 1 之间，离原点越远的通路权重越大。</p>
+</details>
+<p><a href="#tutorial-page-toc">返回目录</a></p>
+</details>
+<p><a id="real-example"></a> <a id="riaz-paper"></a></p>
+<h2 id="用真实的-ifn-γ-读一遍">IFN-γ 响应通路与免疫治疗应答</h2>
+<a id="counts-practice"></a>
+<p>以 Fig. 5c 的 Riaz 队列为例，比较 10 名应答者和 39 名未应答者的治疗前活检。</p>
+<p><img src="../../assets/riaz_paper/fig5c_reference.png" alt="观测与预期 Cliff’s δ 随 ΔShare 的变化" width="497"></p>
+<p>实心点表示校正后的通路活性与应答的关联（Cliff’s δ）。空心点表示按两组的份额差推算的预期值，参照本队列的 50 条通路。</p>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="α 随 ΔShare 的变化" width="497"></p>
+<p>IFN-γ 响应通路落在右下角。应答组的份额更大，但与应答的关联低于预期，α 为 −0.0846。</p>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 13%" />
+</colgroup>
+<thead>
+<tr>
+<th>Hallmark 通路</th>
+<th style="text-align: right;">ΔShare（百分点）</th>
+<th style="text-align: right;">观测 Cliff’s δ</th>
+<th style="text-align: right;">预期 δ</th>
+<th style="text-align: right;">α</th>
+<th>象限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IFN-γ 响应</td>
+<td style="text-align: right;">+0.1513</td>
+<td style="text-align: right;">+0.1487</td>
+<td style="text-align: right;">+0.2333</td>
+<td style="text-align: right;">−0.0846</td>
+<td>Q4 · Value Trap</td>
+</tr>
+</tbody>
+</table>
+<p>在第 13 章的工作目录读回市场结果，查看 IFN-γ 响应这一行。</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+market$table[market$table$Pathway == &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  c(&quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;, &quot;alpha&quot;, &quot;alpha_quadrant&quot;)]</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a> · <a href="#tutorial-page-toc">返回目录</a></p>
+<a id="use-alpha"></a>
+<h2 id="拿到-α-之后做什么">
+拿到 α 之后做什么？
+</h2>
+<p>在同一次拟合中，<code>psobj$analysis_activity</code> 里这条通路对应的列给出了各样本的 Activity。</p>
+<ul>
+<li>查看<a href="21-visualization-gallery.html#pathway_delta_box">每位患者的 IFN-γ 响应通路 Activity 与未应答组均值之差</a>，以及<a href="21-visualization-gallery.html#gene_lollipop">成员基因图</a>。</li>
+<li>需要进一步核对计算时，可使用<a href="14-technical-reference.html#secondary-functions">第 14 章的诊断和辅助函数</a>。</li>
+<li>用自己的 bulk 数据画 α 图，见<a href="18-plotting.html#own-bulk-result">第 18 章</a>。</li>
+</ul>
+<p>跨分析比较 α 时，核对组别方向、Share 分母、负荷校正和参照设置。</p>
+<p><a href="#tutorial-page-toc">返回目录</a> · <a href="index.html">教程目录</a> · <a href="../../articles/home-zh.html">首页</a></p>
+<p><a id="technical-details"></a></p>
+<h2 id="技术细节">技术细节</h2>
+<details>
+<summary>
+列名、支持条件和默认市场
+</summary>
+<p>默认要求通路的原始系数在两组合计至少 <code>max(10, 0.05 × n)</code> 个单位中大于零，n 是两组总样本数或分析单元数。各组及共同参照还须满足<a href="20-model-and-estimands.html#minimum-n">最低样本量与支持条件</a>。</p>
+<p>共同参照保留所有合格的 Known 通路，包括目标本身和其他高度相关的通路。</p>
+</details>
+
+</main></body></html>

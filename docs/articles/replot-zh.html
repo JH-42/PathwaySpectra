@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用已有的 bulk 结果逐张作图 · PathwaySpectra</title>
+<link rel="stylesheet" href="../tutorial.css">
+<style>
+nav{align-items:baseline;gap:.45rem 1rem}nav small{margin-left:auto}
+main h1{font-size:clamp(1.55rem,5vw,2rem);margin:0 0 .65rem}
+main h2{font-size:1.32rem;margin:1.65rem 0 .65rem}main h3{font-size:1.08rem;margin:1.35rem 0 .45rem}
+p,ol,pre,details{margin:.65rem 0}ol{padding-left:1.55rem}li+li{margin-top:.48rem}
+pre{padding:.75rem .95rem}pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{color:var(--ink);font-weight:600}aside{border-left-color:var(--ink);font-size:1rem}
+#all-samples,.options details{border:1px solid var(--line);border-radius:.3rem;padding:.6rem .85rem}
+#all-samples{margin:1rem 0;background:var(--tint)}#all-samples[open]{background:var(--bg)}
+a[download],button{display:inline-block;border:1px solid var(--ink);background:var(--tint);border-radius:.3rem;color:var(--ink);font:inherit;padding:.32rem .7rem;text-decoration:none;font-weight:600}
+button{font-size:.82rem;cursor:pointer;padding:.14rem .55rem;float:right;margin:0 0 .35rem .7rem}
+a[download]:is(:hover,:focus-visible),button:is(:hover,:focus-visible){background:var(--ink);color:var(--bg)}
+@media(max-width:35rem){body{padding:1rem}pre{font-size:.9rem;padding:.65rem}button{float:none;display:block;margin-left:auto}}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<nav><a href="home-zh.html">教程首页</a><a href="quick-bulk-zh.html">首次分析</a><a href="#dialogs">点选作图</a><a href="#code">用 R 画图</a><small><a href="replot-en.html">English</a></small></nav>
+<main>
+<h1>用已有的 bulk 结果逐张作图</h1>
+<p><strong>拟合一次，每张图都可以重新选组、换通路、改配色。</strong></p>
+<details id="all-samples">
+<summary>有三组以上？默认全部一起拟合</summary>
+<p>在<a href="quick-bulk-zh.html">新分析</a>里选分组列，保留所有样本的勾选。先保存整批结果，再为每一张图选两组。配对比较只使用完整配对，原拟合中的样本不会减少。</p>
+<p>用同一份拟合结果做多次比较，每个样本的 Activity 都保持不变。一起拟合不会自动消除批次效应。</p>
+<p><strong>已经有整批样本的结果？</strong>有 RDS 和样本表就直接<a href="#dialogs">点选作图</a>。如果 R 里已有 <code>psobj</code> 和 <code>metadata</code>，跳到<a href="#save-fit">对齐并保存</a>。</p>
+<p>要加入未参与拟合的样本，请选「新分析」。</p>
+<h3>一次拟合 7 个时间点的 27 份小鼠骨髓样本</h3>
+<p>下载这两个文件。运行代码时先选 RDS，再选 CSV。</p>
+<p><a href="../data/lps_paper/BM_paper_input.rds" download>BM_paper_input.rds</a> <a href="../data/lps_paper/metadata.csv" download>metadata.csv</a></p>
+<pre class="r" data-example="many"><code>library(PathwaySpectra)
+input &lt;- readRDS(file.choose())
+metadata &lt;- read.csv(
+  file.choose(), check.names = FALSE, colClasses = "character",
+  fileEncoding = "UTF-8", na.strings = NULL
+)
+stopifnot(!anyDuplicated(metadata$sample_id),
+          setequal(colnames(input$linear_cpm), metadata$sample_id))
+psobj &lt;- ps_fit_bulk(
+  input$linear_cpm, gene_sets = input$hallmark,
+  species = "mouse", log = TRUE, seed = 12345, num_cores = 2
+)</code></pre>
+<p>用自己的数据时，换成未取对数的 CPM 或 TPM 矩阵（行是基因，列是样本）和配套样本表，按物种和基因 ID 选择基因集。原始 counts 先参考<a href="../docs/zh/26-my-data-workflow.html#optional-two-group">第 26 章</a>，对全部待拟合样本一起过滤、做 TMM、换算 CPM。</p>
+<h3 id="save-fit">对齐并保存整批结果</h3>
+<p>样本 ID 列名不同就改下面的 <code>id_col</code>。</p>
+<details>
+<summary>样本 ID 只在行名里？先运行这一行</summary>
+<pre class="r" data-example="from-rows"><code>metadata$sample_id &lt;- rownames(metadata)</code></pre>
+</details>
+<p>检查样本 ID 是否一一对应，再按拟合顺序排列。</p>
+<pre class="r" data-example="align-all"><code>id_col &lt;- "sample_id"
+ids &lt;- rownames(psobj$analysis_activity)
+stopifnot(id_col %in% names(metadata))
+key &lt;- metadata[[id_col]]
+stopifnot(!anyNA(key), all(nzchar(key)), !anyDuplicated(key),
+          setequal(ids, key))
+rownames(metadata) &lt;- key
+metadata &lt;- metadata[ids, , drop = FALSE]
+stopifnot(identical(rownames(metadata), ids))</code></pre>
+<p>保存到当前工作目录下的新文件夹。</p>
+<pre class="r" data-example="savefit"><code>out &lt;- tempfile("PS_all_", tmpdir = getwd())
+stopifnot(dir.create(out))
+rds &lt;- file.path(out, "ps_result.rds")
+saveRDS(psobj, rds)
+write.csv(metadata, file.path(out, "aligned_metadata.csv"),
+          row.names = FALSE, fileEncoding = "UTF-8")
+print(out)</code></pre>
+<h3>同一份结果，画两次比较</h3>
+<p><a href="#dialogs">点选</a>时将分组列设为 <code>timepoint</code>，对照选 <code>d0</code>。比较组先选 <code>d0.5</code>，下一张再换成 <code>d2</code>。</p>
+<p>用 R 时，运行下面这段，再运行<a href="#effects">均值差作图代码</a>。</p>
+<pre class="r" data-example="multi1"><code>by_col &lt;- "timepoint"
+ref &lt;- "d0"
+cmp &lt;- "d0.5"
+table(metadata[[by_col]])</code></pre>
+<p>第二张只需改下面这一行，再运行同一段作图代码。</p>
+<pre class="r" data-example="multi2"><code>cmp &lt;- "d2"</code></pre>
+</details>
+<h2 id="dialogs">点选一张图</h2>
+<pre class="r" data-example="dialogs"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "zh")</code></pre>
+<ol>
+<li>选「打开已有拟合，重新分组画图」，打开 <code>ps_result.rds</code>。沿用同目录的 <code>aligned_metadata.csv</code>，或选改过分组的副本。刚完成<a href="quick-bulk-zh.html">新分析</a>可直接从下一步开始。</li>
+<li>选<strong>「逐张预览并保存」</strong>。<a href="quick-bulk-zh.html">8 只小鼠示例</a>按 <code>group</code> 分组，对照选 <code>d0</code>，比较组选 <code>d0.5</code>，不配对。配对数据另选配对 ID 列。</li>
+<li>选图型，按提示选通路、显示条数或样式。有检验选项时先选检验方式，最后选配色。逐样本图可选箱线图或小提琴图。有 2 个完整配对时只提供箱线图。配对时选中四象限图，会提示改用批量出图或选择不配对。</li>
+<li id="sample-tests">逐样本图默认不检验。独立样本每组至少 2 份，可选 Wilcoxon 秩和检验、Welch t 检验或 limma。至少 3 个完整配对时，可选 Wilcoxon 符号秩检验、配对 t 检验或配对 limma。可显示原始 P 值或 BH q 值，结果保存为 <code>statistics.csv</code>。<details><summary>怎么计算？</summary><p>选 Wilcoxon 时，两组各少于 50 份且无并列值，用精确检验，否则用带连续性校正的正态近似。配对时看差值的绝对值，零差值也算并列。limma 只用可检验的通路拟合。</p></details></li>
+<li>选「保存这张图」用推荐尺寸。选<strong>「调整尺寸后保存」</strong>可拖动 R 图窗或 RStudio 的 Plots 面板，再回控制台按回车。只调 Zoom 窗口无效。窗口宽或高超过 50 cm 时会等比缩小。也可输入 <code>18 12</code>，按宽 18 cm、高 12 cm 保存。</li>
+</ol>
+<aside>下一张选「沿用比较，另选图或样式」或「更换比较」。画完选「退出」。每次保存都在 RDS 旁新建文件夹，例如 <code>PS_plot_activity_difference_20261214_153012</code>，里面有 <code>plot.png</code>、<code>plot.pdf</code>、本次比较的 <code>metadata.csv</code> 和可编辑的单图脚本 <code>replot.R</code>。请保留原 RDS。</aside>
+<p>要一次导出多张图或计算 CC，请选<a href="quick-bulk-zh.html#reuse-fit">「批量出图」</a>。CC 需要额外的约束拟合。</p>
+<h2 id="code">自己写 R 代码，每次画一张</h2>
+<p>下面以 Quick bulk 的 8 只小鼠为例，两组各 4 只，样本相互独立。配对数据请看<a href="../docs/zh/15-paired-treatment-workflow.html">配对示例</a>。</p>
+<h3>1. 选 ps_result.rds，读入结果和样本表</h3>
+<p>把 <code>row.names</code> 里的 <code>sample_id</code> 换成实际的样本 ID 列名。若检查报错，先核对两份文件中的样本 ID。</p>
+<pre class="r" data-example="read"><code>library(PathwaySpectra)
+rds &lt;- file.choose()
+psobj &lt;- readRDS(rds)
+metadata &lt;- read.csv(
+  file.path(dirname(rds), "aligned_metadata.csv"),
+  row.names = "sample_id", check.names = FALSE, colClasses = "character",
+  fileEncoding = "UTF-8", na.strings = NULL
+)
+ids &lt;- rownames(psobj$analysis_activity)
+stopifnot(setequal(ids, rownames(metadata)))
+metadata &lt;- metadata[ids, , drop = FALSE]</code></pre>
+<h3 id="groups">2. 选两组</h3>
+<p><code>by_col</code> 是分组列。差值为比较组 <code>cmp</code> 减对照组 <code>ref</code>。</p>
+<pre class="r" data-example="cmp"><code>by_col &lt;- "group"
+ref &lt;- "d0"
+cmp &lt;- "d0.5"
+table(metadata[[by_col]])</code></pre>
+<p>如果第 1 步打开的是上方 27 份样本的结果，把 <code>by_col</code> 改为 <code>"timepoint"</code>，保留 <code>ref</code> 为 <code>"d0"</code>，<code>cmp</code> 可选 <code>"d0.5"</code> 或 <code>"d2"</code>。</p>
+<h3 id="effects">3. 画两组 Activity 均值差</h3>
+<p>与 Quick bulk 第一张图一样，按均值差的绝对值取前 8 条已知通路，不做显著性检验。正值表示比较组的均值更高。</p>
+<pre class="r" data-example="effects"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  diff_stat = "mean", test = "none", top_n = 8
+)
+print(p)</code></pre>
+<aside>换组时，改第 2 步，再运行想画的那段代码，直到 <code>print(p)</code>。只换图时，直接运行下方对应的代码。每张新图都会替换 R 里的 <code>p</code>，需要保留的图请先<a href="#save">保存</a>。</aside>
+<h3>换一条通路或换一张图</h3>
+<p>画单通路或成员基因前，先从列表里选一个完整的通路名，填入 <code>pathway</code>。</p>
+<pre class="r" data-example="choose"><code>known &lt;- ps_pathways(psobj, "known")
+print(known)
+pathway &lt;- "HALLMARK_INTERFERON_GAMMA_RESPONSE"
+stopifnot(pathway %in% known)</code></pre>
+<div class="options">
+<details>
+<summary>单条通路的逐样本 Activity，改图型、配色和标题</summary>
+<p>每个点是该样本的 Activity 减去对照组均值。把 <code>"boxplot"</code> 换成 <code>"violin"</code>，把 <code>"color1"</code> 换成 <code>"color4"</code>，或在配色参数后加 <code>, title = "My pathway"</code> 自定义标题，然后重跑这段。</p>
+<p>要显示 BH q 值，把 <code>test = "wilcoxon", use_fdr = TRUE,</code> 加在 <code>palette</code> 那行之前。即使只画一条通路，也会对本次比较中该指标可检验的全部已知通路一起校正。Unknown 模块单独校正。</p>
+<pre class="r" data-example="samples"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  pathways = pathway, type = "delta", plot_type = "boxplot",
+  palette = "color1"
+)
+print(p)</code></pre>
+</details>
+<details>
+<summary>Known Share 的组间均值差</summary>
+<p>每个样本中，一条已知通路的 Activity 占所有已知通路总 Activity 的比例。组间差值以百分点表示。</p>
+<pre class="r" data-example="share"><code>p &lt;- ps_pathway_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  measure = "known_share", diff_stat = "mean", test = "none", top_n = 8
+)
+print(p)</code></pre>
+</details>
+<details>
+<summary>所选通路的成员基因表达</summary>
+<p>下例按均值差绝对值从大到小排，最多显示 6 个成员基因。要加 Wilcoxon 检验，把 <code>method</code> 改为 <code>"wilcoxon"</code>，再将 <code>label</code> 设为 <code>"fdr"</code>（BH q 值）或 <code>"p"</code>（原始 P 值）。检验后按 P 值从小到大排，P 值相同则均值差绝对值大的排在前面。BH 校正覆盖这条通路所有可检验的成员基因。</p>
+<pre class="r" data-example="genes"><code>markers &lt;- ps_find_markers(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  pathway = pathway, method = "none",
+  interval_features = character(), adjustment_scope = "selected"
+)
+p &lt;- ps_gene_plot(markers, pathway = pathway,
+                  type = "boxplot", label = "none", top_n = 6)
+print(p)</code></pre>
+</details>
+<details>
+<summary>占比与活性四象限（δ），仅用于独立样本</summary>
+<p>要看 α，在选图菜单中选<a href="../docs/zh/24-alpha.html#four-quadrants">「占比与超额回报四象限（α）」</a>。这 8 只小鼠未达到估计 α 所需的最低样本数。</p>
+<p>横轴是 Share 的变化，纵轴是校正后 Activity 与分组的观测关联。此图不校正配对，也不估计 α。</p>
+<pre class="r" data-example="observed"><code>p &lt;- ps_market_plot(
+  psobj, metadata, group.by = by_col, group.1 = cmp, group.2 = ref,
+  alpha = FALSE, output = "plot", top_per_quadrant = 1
+)
+print(p)</code></pre>
+</details>
+</div>
+<h3 id="save">保存当前这张图</h3>
+<p>运行 <code>print(p)</code> 后调好图窗或 Plots 面板大小，再运行下面这段。每次在 RDS 旁另存一张 600 dpi 的 PNG，控制台会显示路径。</p>
+<pre class="r" data-example="saveplot"><code>size &lt;- grDevices::dev.size("cm")
+png_file &lt;- tempfile("plot_", tmpdir = dirname(rds), fileext = ".png")
+ggplot2::ggsave(
+  png_file, plot = p, width = size[1], height = size[2],
+  units = "cm", dpi = 600, bg = "white"
+)
+print(png_file)</code></pre>
+<p>固定尺寸时，把第一行换成 <code>size &lt;- c(18, 12)</code>，括号内依次是宽和高，单位为厘米。</p>
+<p><a href="../docs/zh/18-plotting.html">读图示例</a> · <a href="../docs/zh/25-choosing-plots-and-share.html">其他图与 Share</a> · <a href="quick-bulk-zh.html#reuse-fit">批量作图</a></p>
+</main>
+<script>
+function showFullFit() {
+  if (location.hash === "#all-samples" || location.hash === "#save-fit") {
+    document.getElementById("all-samples").open = true;
+    document.getElementById(location.hash.slice(1)).scrollIntoView();
+  }
+}
+showFullFit();
+window.addEventListener("hashchange", showFullFit);
+const zh = document.documentElement.lang === "zh-CN";
+for (const pre of document.querySelectorAll("pre.r")) {
+  const code = pre.querySelector("code");
+  const button = document.createElement("button");
+  button.type = "button";
+  const label = zh ? "复制" : "Copy";
+  button.textContent = label;
+  button.onclick = async () => {
+    const select = () => {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+    } catch {
+      select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch {}
+      if (!ok) {
+        button.textContent = zh ? "已选中，请手动复制" : "Selected. Copy manually";
+        return;
+      }
+      window.getSelection().removeAllRanges();
+    }
+    button.textContent = zh ? "已复制" : "Copied";
+    window.setTimeout(() => { button.textContent = label; }, 1600);
+  };
+  pre.prepend(button);
+}
+</script>
+</body>
+</html>

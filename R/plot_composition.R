@@ -1,0 +1,1106 @@
+#' Stacked pathway Share plots (multi-view)
+#'
+#' Builds six related ggplots from a saved result. By default, the three
+#' composition panels use Share over all Known pathways. The remaining plots
+#' show saved Unknown proportions, raw Activity with error bars, and group
+#' shares within each Activity category. The closed option uses the saved
+#' proportions.
+#'
+#' @param result A fitted result list, such as `psobj$fit`. The default
+#'   requires `raw_activity_matrix` coefficients.
+#'   `proportion_matrix` is used only for the separate Unknown panel and for
+#'   the explicit `denominator = "closed"` display.
+#' @param showpathway Number of top Known pathways to keep individually when
+#'   supplied explicitly. Calls omitting it display eight pathways unless
+#'   `n_top` is supplied.
+#' @param meta Sample metadata. Optional. When used for grouping, an explicit
+#'   `Sample` column must contain unique sample IDs.
+#' @param ... No additional arguments are used.
+#' @param group.by Optional grouping column in `meta`.
+#' @param group.1,group.2 Supply one comparison and one reference level for
+#'   `display = "dumbbell"`. Differences and ranking use `group.1 - group.2`, independent
+#'   of sample or metadata order. Other groups are excluded from this display.
+#' @param sort_by One of `"mean"`, `"variance"`, `"cv"`, `"alphabetical"`.
+#'   Defaults to `"mean"`.
+#' @param group_colors Optional named character vector of group -> color.
+#' @param drop_noise Logical. If `TRUE`, drop noise-pattern columns.
+#'   Defaults to `FALSE`.
+#' @param unknown_palette Optional character vector of colors used for
+#'   Unknown modules.
+#' @param pathway_colors Optional named pathway colors. Unspecified pathways
+#'   use category colors and within-category tints.
+#' @param plot_theme A ggplot theme. Defaults to `theme_yting()`.
+#' @param n_top Display limit for Known pathways. By default, show eight when
+#'   `showpathway` is omitted. An explicit `n_top` overrides the `showpathway` limit. Selection uses
+#'   `sort_by`; input matrices are unchanged.
+#' @param display `"stack"` (default), `"ledger"`, or `"dumbbell"`.
+#'   Alternate displays consume the same summaries and preserve each slot's
+#'   units. Dumbbells require exactly two groups and connect group summaries,
+#'   not paired samples. Items are ranked by the absolute difference of the
+#'   group.1 minus group.2 summary. No tests or
+#'   uncertainty estimates are added; ledger and dumbbell do not display SEM.
+#'   Dumbbell group-shape legends are placed inside the top of the panel.
+#' @param highlight Optional pathway or category names to show in the focus
+#'   color in alternate displays. Ledger levels use category tints and gray
+#'   Unknown/Other by default; dumbbell endpoints use gray. Explicit user
+#'   colors take priority.
+#' @param label_categories Logical. Add direct category names to the three
+#'   composition stacks, supplementing hue and within-category tints. Defaults
+#'   to `TRUE`; alternate displays already label items on their axes.
+#' @param denominator `"known"` (default) uses each sample's raw coefficient
+#'   divided by the sum of ALL Known coefficients before averaging by group.
+#'   Top-K is display only; unselected Known components form Other Known.
+#'   Unknown and Background are excluded from this denominator. Zero or invalid
+#'   Known totals remain not estimable; see the `ps_structure_coordinate`
+#'   attribute. `"closed"` uses the saved `proportion_matrix`, whose rows need
+#'   not sum to one. With `"known"`, `known_only_100` uses the same composition
+#'   as `allpath`. With `"closed"`, `known_only_100` rescales the selected Known
+#'   pathways to 100% within each group. Unknown panels retain their saved
+#'   proportions and Activity panels retain raw units.
+#' @details For `allpath_bar_err`, each sample contributes the mean of its
+#'   member values in each category. Group means and SEM use these sample-level
+#'   means. Missing member values propagate to the category summary.
+#' @return Named list of ggplots: `allpath`, `known_only`, `known_only_100`,
+#'   `unknown`, `allpath_bar_err`, `allpath_stacked100`.
+#' @examples
+#' \dontrun{
+#' plots <- ps_share_stack_plot(res, meta = meta, group.by = "group")
+#' print(plots$allpath)
+#' }
+#' @export
+ps_share_stack_plot <- function(result,
+                            showpathway = 20,
+                            meta = NULL,
+                            sort_by = "mean",
+                            drop_noise = FALSE,
+                            unknown_palette = NULL,
+                            pathway_colors = NULL,
+                            plot_theme = theme_yting(),
+                            n_top = NULL,
+                            display = c("stack", "ledger", "dumbbell"),
+                            highlight = NULL,
+                            label_categories = TRUE,
+                            denominator = c("known", "closed"), ...,
+                            group.by = NULL, group.1 = NULL, group.2 = NULL,
+                            group_colors = NULL) {
+
+  .ps_fap_check_extra_options(list(...), character(), "ps_share_stack_plot")
+  denominator <- match.arg(denominator)
+  display <- match.arg(display)
+  if (display == "dumbbell") {
+    contrast <- .ps_cg_validate_contrast(group.by, group.1, group.2)
+  } else if (!is.null(group.by) && !.ps_cg_is_label(group.by)) {
+    stop("group.by must name one metadata column.", call. = FALSE)
+  }
+  group <- group.by
+  if (!is.null(group) && !group %in% names(meta)) {
+    stop("group.by column not found in metadata: ", group, call. = FALSE)
+  }
+  if (!is.logical(label_categories) || length(label_categories) != 1L || is.na(label_categories)) {
+    stop("label_categories must be TRUE or FALSE", call. = FALSE)
+  }
+  user_group_colors <- group_colors
+  user_unknown_palette <- unknown_palette
+
+  if (is.null(n_top)) n_top <- if (missing(showpathway)) 8 else showpathway
+  if (!is.numeric(n_top) || length(n_top) != 1L || !is.finite(n_top) ||
+      n_top < 0 || n_top > .Machine$integer.max || n_top != floor(n_top)) {
+    stop("Use a non-negative integer for n_top or showpathway.", call. = FALSE)
+  }
+
+  if (inherits(result, "psobj")) {
+    stop("Supply the fitted result list as result = psobj$fit.", call. = FALSE)
+  }
+  if (!is.list(result)) {
+    stop("result must be a fitted result list, such as psobj$fit.", call. = FALSE)
+  }
+  if (denominator == "closed" && is.null(result$proportion_matrix)) {
+    stop("The fitted result needs proportion_matrix for denominator = 'closed'.",
+         call. = FALSE)
+  }
+
+  share_bundle <- NULL
+  share_roles <- NULL
+  pm <- result$proportion_matrix
+  saved_pm <- pm
+  if (denominator == "known") {
+    H <- result$raw_activity_matrix
+    if (is.null(H)) {
+      stop("The fitted result needs raw_activity_matrix to plot Known Share. Supply result = psobj$fit.",
+           call. = FALSE)
+    }
+    H <- as.matrix(H)
+    share_roles <- .ps_cr_saved_component_roles(result, colnames(H))
+    known <- names(share_roles)[share_roles == "known"]
+    share_bundle <- .ps_ks_compute_known_share(H, known)
+    # The separate Unknown panel uses saved proportions.
+    pm <- matrix(NA_real_, nrow(H), ncol(H), dimnames = dimnames(H))
+    if (!is.null(saved_pm)) {
+      saved_pm <- as.matrix(saved_pm)
+      if (is.null(rownames(saved_pm)) || is.null(colnames(saved_pm)) ||
+          anyDuplicated(rownames(saved_pm)) || anyDuplicated(colnames(saved_pm)) ||
+          !all(rownames(H) %in% rownames(saved_pm)))
+        stop("Saved proportion_matrix must have unique named axes covering raw Activity samples.", call. = FALSE)
+      common <- intersect(colnames(H), colnames(saved_pm))
+      pm[, common] <- saved_pm[rownames(H), common, drop = FALSE]
+    }
+    pm[, known] <- share_bundle$share_percent / 100
+  }
+  if (all(grepl("^V\\d+$", colnames(pm))) && !is.null(result$gene_sets_combined)) {
+    cn <- names(result$gene_sets_combined)
+    if (length(cn) >= ncol(pm)) colnames(pm) <- cn[seq_len(ncol(pm))]
+  }
+  df <- as.data.frame(pm, check.names = FALSE)
+  df$Sample <- rownames(df)
+
+  if (display == "dumbbell") {
+    meta <- .ps_cg_align_contrast_data(meta, rownames(pm),
+      if (is.data.frame(meta) && "Sample" %in% names(meta)) "Sample" else NULL)
+    .ps_cg_validate_contrast(group, contrast$group.1, contrast$group.2, meta[[group]])
+  }
+
+  df_long <- df %>%
+    tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion")
+
+  if (drop_noise) {
+    is_noise <- grepl(.NOISE_RE, df_long$Pathway, ignore.case = TRUE)
+    # Keep components marked Known even when their names match the pattern.
+    if (denominator == "known") {
+      is_noise <- is_noise & !df_long$Pathway %in% share_bundle$known_columns
+    }
+    df_long <- df_long[!is_noise, , drop = FALSE]
+  }
+
+  valid_meta <- !is.null(meta) && !is.null(group) && group %in% colnames(meta)
+  if (valid_meta) {
+    meta2 <- meta
+    if (!"Sample" %in% colnames(meta2)) {
+      meta2 <- tibble::rownames_to_column(meta2, var = "Sample")
+    }
+    if (anyDuplicated(meta2$Sample)) {
+      stop("metadata Sample IDs must be unique for grouping.", call. = FALSE)
+    }
+    missing_samples <- setdiff(df$Sample, meta2$Sample)
+    if (length(missing_samples)) {
+      stop("metadata must contain every plotted sample. Missing: ",
+           paste(utils::head(missing_samples, 8L), collapse = ", "), ".", call. = FALSE)
+    }
+    df_long <- df_long %>%
+      dplyr::left_join(meta2[, c("Sample", group), drop = FALSE], by = "Sample") %>%
+      dplyr::rename(Group = !!rlang::sym(group))
+  } else {
+    df_long$Group <- "All"
+  }
+
+
+  group_levels <- unique(df_long$Group)
+  if (display == "dumbbell") {
+    group_levels <- c(contrast$group.2, contrast$group.1)
+    df_long <- df_long[!is.na(df_long$Group) & df_long$Group %in% group_levels, , drop = FALSE]
+  }
+  df_long$Group <- factor(df_long$Group, levels = group_levels)
+
+  if (denominator == "known") {
+    unknowns <- names(share_roles)[share_roles == "unknown"]
+    known_paths <- share_bundle$known_columns
+    other_known <- "Other Known"
+  } else {
+    unknowns <- grep(.UNKNOWN_RE, unique(df_long$Pathway), value = TRUE)
+    known_paths <- setdiff(unique(df_long$Pathway), unknowns)
+    other_known <- "Other"
+  }
+
+  pathway_stats <- df_long %>%
+    dplyr::filter(Pathway %in% known_paths, is.finite(Proportion)) %>%
+    dplyr::group_by(Group, Pathway) %>%
+    dplyr::summarise(mu = mean(Proportion, na.rm = TRUE), .groups = "drop") %>%
+    dplyr::group_by(Pathway) %>%
+    dplyr::summarise(
+      avg = mean(mu, na.rm = TRUE),
+      var = stats::var(mu, na.rm = TRUE),
+      cv = stats::sd(mu, na.rm = TRUE) / (avg + 1e-10),
+      .groups = "drop"
+    )
+
+  if (!.ps_cg_is_label(sort_by) || !sort_by %in% c("mean", "variance", "cv", "alphabetical")) {
+    stop("sort_by must be one of 'mean','variance','cv','alphabetical'", call. = FALSE)
+  }
+  pathway_stats <- switch(sort_by,
+    mean = dplyr::arrange(pathway_stats, dplyr::desc(avg)),
+    variance = dplyr::arrange(pathway_stats, dplyr::desc(var)),
+    cv = dplyr::arrange(pathway_stats, dplyr::desc(cv)),
+    alphabetical = dplyr::arrange(pathway_stats, Pathway)
+  )
+
+  top_known <- pathway_stats %>% dplyr::slice_head(n = n_top) %>% dplyr::pull(Pathway)
+
+  bucket <- function(pathway) {
+    dplyr::case_when(
+      pathway %in% top_known ~ pathway,
+      pathway %in% unknowns ~ "Unknown",
+      pathway %in% known_paths ~ other_known,
+      TRUE ~ "Other"
+    )
+  }
+  df_cat <- df_long %>% dplyr::mutate(Category = bucket(Pathway))
+
+  if (denominator == "known") {
+    # First sum display buckets per sample, then average sample Shares.
+    # Keep invalid samples in the table with missing values.
+    comb <- df_cat %>%
+      dplyr::filter(Pathway %in% known_paths) %>%
+      dplyr::group_by(Group, Sample, Category) %>%
+      dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
+      dplyr::group_by(Group, Category) %>%
+      dplyr::summarise(P = mean(P), Percentage = P * 100, .groups = "drop")
+  } else {
+    comb <- df_cat %>%
+      dplyr::group_by(Group, Category) %>%
+      dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
+      dplyr::group_by(Group) %>%
+      dplyr::mutate(Percentage = P / sum(P) * 100) %>%
+      dplyr::ungroup()
+  }
+
+  legend_levels <- unique(c(top_known, other_known, "Other", "Unknown"))
+  comb$Category <- factor(comb$Category, levels = legend_levels)
+
+  cols_all <- .ps_pr_program_colors(c(top_known, "Unknown", "Other"))
+  if (denominator == "known") cols_all["Other Known"] <- cols_all["Other"]
+  if (!is.null(pathway_colors)) {
+    use <- intersect(names(pathway_colors), names(cols_all))
+    cols_all[use] <- pathway_colors[use]
+  }
+  known_cols <- cols_all[top_known]
+
+  p_all <- ggplot2::ggplot(comb, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
+    ggplot2::geom_col() +
+    ggplot2::scale_fill_manual(values = cols_all, breaks = legend_levels, labels = .ps_ph_short_component_names, name = NULL) +
+    plot_theme
+
+  kno2 <- if (denominator == "known") comb else df_cat %>%
+    dplyr::filter(Category %in% top_known) %>%
+    dplyr::group_by(Group, Category) %>%
+    dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
+    dplyr::group_by(Group) %>%
+    dplyr::mutate(Percentage = P / sum(P) * 100) %>%
+    dplyr::ungroup()
+
+  p_kno100 <- ggplot2::ggplot(kno2, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
+    ggplot2::geom_col() +
+    ggplot2::scale_fill_manual(values = if (denominator == "known") cols_all else known_cols,
+      labels = .ps_ph_short_component_names, name = NULL) +
+    plot_theme
+
+  kno <- comb %>% dplyr::filter(Category %in% top_known)
+  p_kno <- ggplot2::ggplot(kno, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
+    ggplot2::geom_col() +
+    ggplot2::scale_fill_manual(values = known_cols, labels = .ps_ph_short_component_names, name = NULL) +
+    plot_theme
+
+  prop_max <- suppressWarnings(max(if (denominator == "known") saved_pm else df_cat$Proportion, na.rm = TRUE))
+  if (!is.finite(prop_max)) {
+    prop_max <- NA_real_
+  }
+  needs_percent <- !is.na(prop_max) && prop_max <= (1 + sqrt(.Machine$double.eps))
+  scale_factor <- if (needs_percent) 100 else 1
+
+  unk <- df_cat %>%
+    dplyr::filter(Category == "Unknown") %>%
+    dplyr::group_by(Group, Pathway) %>%
+    dplyr::summarise(Percentage = mean(Proportion) * scale_factor, .groups = "drop")
+
+  present_unknown <- unk %>%
+    dplyr::group_by(Pathway) %>%
+    dplyr::summarise(total = sum(Percentage, na.rm = TRUE), .groups = "drop") %>%
+    dplyr::filter(total > 0)
+  unk <- dplyr::semi_join(unk, present_unknown, by = "Pathway")
+
+  unk_lv <- sort(unique(unk$Pathway))
+  if (length(unk_lv) > 0) {
+    if (is.null(unknown_palette) || !length(unknown_palette)) {
+      pal_unk <- .ps_pr_unknown_colors(unk_lv)
+    } else {
+      pal_unk <- setNames(rep(unknown_palette, length.out = length(unk_lv)), unk_lv)
+    }
+    # The Unknown bars are stacked within each group.
+    grp_tot <- tapply(unk$Percentage, unk$Group, sum, na.rm = TRUE)
+    max_unknown <- suppressWarnings(max(grp_tot, na.rm = TRUE))
+    if (!is.finite(max_unknown)) max_unknown <- 0
+    y_upper <- max(max_unknown * 1.1, max_unknown + 1)
+    y_upper <- min(100, y_upper)
+    if (y_upper <= 0) y_upper <- 5
+  } else {
+    pal_unk <- character(0)
+    y_upper <- 100
+  }
+
+  p_unk <- ggplot2::ggplot(unk, ggplot2::aes(x = Group, y = Percentage, fill = Pathway)) +
+    ggplot2::geom_col() +
+    ggplot2::scale_y_continuous(limits = c(0, y_upper), expand = ggplot2::expansion(mult = c(0, .02))) +
+    ggplot2::scale_fill_manual(values = pal_unk, breaks = unk_lv, labels = .ps_ph_short_component_names, name = NULL) +
+    ggplot2::labs(title = "Unknown Module Proportions (per Group)",
+                  x = "Group", y = "Percentage (%)") +
+    plot_theme
+
+  # Keep the same pathway buckets when computing group Activity summaries.
+  if (!is.null(result$raw_activity_matrix)) {
+    df_raw <- as.data.frame(result$raw_activity_matrix, check.names = FALSE)
+    df_raw$Sample <- rownames(df_raw)
+
+    df_cat_raw <- df_raw %>%
+      tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion") %>%
+      dplyr::mutate(Category = bucket(Pathway))
+
+    if (valid_meta) {
+      group_info <- df_long %>%
+        dplyr::select(Sample, Group) %>%
+        dplyr::distinct()
+
+      df_cat_raw <- df_cat_raw %>%
+        dplyr::left_join(group_info, by = "Sample")
+    } else {
+      df_cat_raw$Group <- "All"
+    }
+    if (display == "dumbbell") {
+      df_cat_raw <- df_cat_raw[!is.na(df_cat_raw$Group) &
+        df_cat_raw$Group %in% group_levels, , drop = FALSE]
+    }
+
+    category_members <- df_cat_raw
+    activity_scale <- 1
+  } else {
+    message("No raw_activity_matrix found, using proportion_matrix for allpath_bar_err")
+    category_members <- df_cat
+    activity_scale <- scale_factor
+  }
+  group_pw_cat <- category_members %>%
+    dplyr::group_by(Category, Group, Sample) %>%
+    dplyr::summarise(Proportion = mean(Proportion), .groups = "drop_last") %>%
+    dplyr::summarise(mean_prop = mean(Proportion) * activity_scale,
+                     se_prop = stats::sd(Proportion) / sqrt(dplyr::n()) * activity_scale,
+                     .groups = "drop")
+  group_pw_cat$Category <- factor(group_pw_cat$Category, levels = legend_levels)
+
+  if (is.null(group_colors)) {
+    group_colors <- setNames(rep(yting_palette("accent"), length.out = length(group_levels)), group_levels)
+  } else {
+    miss <- setdiff(group_levels, names(group_colors))
+    if (length(miss) > 0) {
+      extra <- rep(yting_palette("accent"), length.out = length(miss))
+      group_colors <- c(group_colors, setNames(extra, miss))
+    }
+    group_colors <- group_colors[group_levels]
+  }
+
+  allpath_bar_err <- ggplot2::ggplot(group_pw_cat,
+                         ggplot2::aes(x = Category, y = mean_prop, fill = Group)) +
+    ggplot2::geom_col(position = ggplot2::position_dodge(width = 0.8), width = 0.75) +
+    ggplot2::geom_errorbar(ggplot2::aes(ymin = mean_prop - se_prop,
+                                        ymax = mean_prop + se_prop),
+                           width = 0.2,
+                           position = ggplot2::position_dodge(width = 0.8)) +
+    ggplot2::scale_x_discrete(drop = FALSE, labels = .ps_ph_short_component_names) +
+    ggplot2::scale_fill_manual(values = group_colors) +
+    plot_theme
+
+  # Use the program total across groups as the denominator.
+  group_pw_pct_cat <- group_pw_cat %>%
+    dplyr::group_by(Category) %>%
+    dplyr::mutate(pct_within_cat = mean_prop / sum(mean_prop) * 100) %>%
+    dplyr::ungroup()
+
+  allpath_stacked100 <- ggplot2::ggplot(group_pw_pct_cat,
+                              ggplot2::aes(x = Category, y = pct_within_cat, fill = Group)) +
+    ggplot2::geom_col(position = "fill", width = 0.75) +
+    ggplot2::scale_x_discrete(drop = FALSE, labels = .ps_ph_short_component_names) +
+    ggplot2::scale_y_continuous(labels = scales::percent_format()) +
+    ggplot2::scale_fill_manual(values = group_colors) +
+    plot_theme
+
+  out <- list(
+    allpath            = p_all,
+    known_only         = p_kno,
+    known_only_100     = p_kno100,
+    unknown            = p_unk,
+    allpath_bar_err    = allpath_bar_err,
+    allpath_stacked100 = allpath_stacked100
+  )
+  known_axis <- if (denominator == "known") "Share (%)" else "Allocation share across displayed programs (%)"
+  out$allpath <- out$allpath + ggplot2::labs(
+    title = if (denominator == "known") "Known pathway composition" else "Program composition", y = known_axis)
+  out$known_only <- out$known_only + ggplot2::labs(
+    title = paste("Top", n_top, "Known pathways"), y = known_axis
+  )
+  out$known_only_100 <- out$known_only_100 + ggplot2::labs(
+    title = if (denominator == "known") "Known pathway composition" else "Composition within selected Known pathways",
+    y = if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)")
+  out$unknown <- out$unknown + ggplot2::labs(
+    title = if (denominator == "known" && is.null(saved_pm))
+      "Unknown allocation unavailable" else
+      "Unknown modules",
+    y = if (needs_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)")
+  mean_axis <- if (!is.null(result$raw_activity_matrix)) {
+    "Mean Activity"
+  } else if (needs_percent) {
+    "Mean allocation share (%)"
+  } else {
+    "Mean proportion (input units)"
+  }
+  out$allpath_bar_err <- out$allpath_bar_err + ggplot2::labs(
+    title = "Mean Activity by group", x = NULL, y = mean_axis
+  )
+  out$allpath_stacked100 <- out$allpath_stacked100 + ggplot2::labs(
+    title = "Group composition by program", x = NULL, y = "Group share within each program (%)"
+  )
+  if (display == "stack" && label_categories) {
+    for (nm in c("allpath", "known_only", "known_only_100")) {
+      out[[nm]] <- .ps_pcom_composition_labels(out[[nm]], cols_all)
+    }
+  }
+  if (display != "stack") {
+    colors <- cols_all[!names(cols_all) %in% highlight]
+    unk_colors <- setNames(rep(yting_palette("grey")[[4]], length(unk_lv)), unk_lv)
+    unk_colors <- unk_colors[!names(unk_colors) %in% highlight]
+    specs <- list(
+      allpath = list("Category", "Percentage", known_axis, colors),
+      known_only = list("Category", "Percentage", known_axis, colors),
+      known_only_100 = list("Category", "Percentage", if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)", colors),
+      unknown = list("Pathway", "Percentage", if (needs_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)", unk_colors),
+      allpath_bar_err = list("Category", "mean_prop", mean_axis, colors),
+      allpath_stacked100 = list("Category", "pct_within_cat", "Group share within each program (%)", colors)
+    )
+    gray <- setNames(rep(yting_palette("grey")[[3]], 3), c("positive", "negative", "zero"))
+    for (nm in names(out)) {
+      spec <- specs[[nm]]
+      src <- out[[nm]]$data
+      if (display == "ledger") {
+        p <- .ps_pbar_draw_summary_bars(src, spec[[1]], spec[[2]], group = "Group",
+                               highlight = highlight, colors = spec[[4]],
+                               plot_theme = plot_theme, xlab = spec[[3]])
+      } else {
+        p <- .ps_pbar_draw_dumbbell(src, spec[[1]], spec[[2]], "Group", gray,
+                                 highlight, plot_theme, spec[[3]], groups = group_levels)
+        p <- p + ggplot2::labs(subtitle = paste(contrast$group.1, "\u2212", contrast$group.2))
+        attr(p, "ps_contrast") <- paste0(contrast$group.1, " - ", contrast$group.2)
+      }
+      grp <- as.character(p$data$.ps_group)
+      item <- as.character(p$data$.ps_item)
+      use <- grp %in% names(user_group_colors)
+      p$data$.ps_color[use] <- user_group_colors[grp[use]]
+      use <- item %in% names(pathway_colors)
+      p$data$.ps_color[use] <- pathway_colors[item[use]]
+      if (nm == "unknown" && !is.null(user_unknown_palette)) {
+        use <- item %in% names(pal_unk)
+        p$data$.ps_color[use] <- pal_unk[item[use]]
+      }
+      out[[nm]] <- .ps_pbar_attach_bar_data(p, src)
+    }
+  }
+  attr(out, "ps_structure_coordinate") <- list(
+    denominator = denominator,
+    known_columns = if (denominator == "known") share_bundle$known_columns else NULL,
+    role_source = if (denominator == "known") attr(share_roles, "source") else "saved_proportions",
+    sample_share_percent = if (denominator == "known") share_bundle$share_percent else NULL,
+    unit_status = if (denominator == "known") share_bundle$unit_status else NULL)
+  out
+}
+
+.ps_cr_saved_component_roles <- function(result, columns) {
+  if (is.null(columns) || anyNA(columns) || any(!nzchar(columns)) ||
+      anyDuplicated(columns)) stop("Structure requires unique named component columns.", call. = FALSE)
+  known <- names(result$known_gene_sets)
+  if (length(known)) {
+    if (anyNA(known) || any(!nzchar(known)) || anyDuplicated(known) ||
+        any(!known %in% columns))
+      stop("The names of known_gene_sets must be unique, non-empty, non-missing, and present among the saved coefficient columns.", call. = FALSE)
+    roles <- .ps_fap_read_component_roles(result, columns)
+    roles[] <- ifelse(columns %in% known, "known",
+                      ifelse(roles == "unknown", "unknown", "other"))
+    attr(roles, "source") <- "known_gene_sets"
+    return(roles)
+  }
+  roles <- .ps_fap_read_component_roles(result, columns)
+  attr(roles, "source") <- if (!is.null(result$component_roles))
+    "component_roles_helper" else "column_name_roles_background_excluded"
+  roles
+}
+
+.ps_pcom_composition_labels <- function(p, colors) {
+  d <- p$data
+  d$.ps_category_label <- unname(.ps_pr_program_category(as.character(d$Category)))
+  d$.ps_category_label[!is.finite(d$Percentage) | d$Percentage <= 0] <- ""
+  d$.ps_category_ink <- .ps_pr_label_text_color(unname(colors[as.character(d$Category)]))
+  p + ggplot2::geom_text(data = d,
+                          ggplot2::aes(label = .ps_category_label, color = .ps_category_ink,
+                                       group = Category),
+                          position = ggplot2::position_stack(vjust = 0.5),
+                          size = 5 * 25.4 / 72.27, show.legend = FALSE) +
+    ggplot2::scale_color_identity()
+}
+
+# Order bars by the largest absolute value per item, breaking ties by item name.
+# Prefer item colors over group colors, highlights, and sign colors.
+.ps_pbar_draw_summary_bars <- function(data, item, value, group = NULL, n_top = NULL,
+                             highlight = NULL, colors = NULL,
+                             plot_theme = theme_yting(),
+                             xlab = .ps_pbar_format_axis_label(value), title = NULL) {
+  cols <- c(item, value, group)
+  if (!is.data.frame(data) || !all(cols %in% names(data))) {
+    stop("data must contain the specified item, value and group columns", call. = FALSE)
+  }
+  if (!is.numeric(data[[value]])) stop("value must identify a numeric column", call. = FALSE)
+  .ps_pbar_check_n_top(n_top)
+  if (!is.null(colors) && (is.null(names(colors)) || any(!nzchar(names(colors))))) {
+    stop("colors must be a named vector of sign, group or item colors", call. = FALSE)
+  }
+  d <- data
+  d$.ps_item <- as.character(d[[item]])
+  keep <- !is.na(d$.ps_item) & is.finite(d[[value]])
+  d <- d[keep, , drop = FALSE]
+  d$.ps_value <- d[[value]]
+  if (!is.null(group)) d$.ps_group <- d[[group]]
+  key <- d[c(".ps_item", if (!is.null(group)) ".ps_group")]
+  if (anyDuplicated(key)) stop("each item must have one value per group", call. = FALSE)
+  ord <- .ps_pbar_order_bar_items(d$.ps_item, d$.ps_value, n_top)
+  d <- d[d$.ps_item %in% ord, , drop = FALSE]
+  d$.ps_item <- factor(d$.ps_item, levels = rev(ord))
+  d$.ps_color <- .ps_pbar_bar_colors(as.character(d$.ps_item), d$.ps_value,
+                                   if (!is.null(group)) as.character(d$.ps_group),
+                                   highlight, colors)
+  d$.ps_alpha <- rep(1, nrow(d))
+
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = .ps_value, y = .ps_item)) +
+    ggplot2::geom_vline(xintercept = 0, color = yting_palette("grey")[[3]], linewidth = 0.25) +
+    ggplot2::geom_col(ggplot2::aes(fill = .ps_color, alpha = .ps_alpha), width = 0.72) +
+    ggplot2::scale_fill_identity() +
+    ggplot2::scale_alpha_identity() +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.12)), labels = .ps_ph_format_number) +
+    ggplot2::labs(x = xlab, y = NULL, title = title) +
+    plot_theme
+  if (nrow(d) && !tolower(item) %in% c("gene", "gene_id", "gene_symbol", "symbol", "entrez", "ensembl")) {
+    p <- p + ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names)
+  }
+  if (!is.null(group) && nrow(d)) p <- p + ggplot2::facet_wrap(~.ps_group)
+  p
+}
+
+.ps_pbar_format_axis_label <- function(column) {
+  switch(column, dShare = "\u0394Share (pp)", alpha = "Excess return \u03b1",
+    tools::toTitleCase(gsub("_", " ", column, fixed = TRUE)))
+}
+
+.ps_pbar_check_n_top <- function(n_top) {
+  if (!is.null(n_top) && (!is.numeric(n_top) || length(n_top) != 1L ||
+                         !is.finite(n_top) || n_top < 0 || n_top != floor(n_top))) {
+    stop("n_top must be NULL or a non-negative integer", call. = FALSE)
+  }
+}
+
+.ps_pbar_order_bar_items <- function(item, value, n_top = NULL) {
+  if (!length(item)) return(character())
+  score <- tapply(abs(value), item, max)
+  ord <- names(score)[order(-score, names(score))]
+  if (!is.null(n_top)) ord <- head(ord, n_top)
+  ord
+}
+
+.ps_pbar_bar_colors <- function(item, value, group = NULL, highlight = NULL, colors = NULL) {
+  pal <- c(positive = yting_palette("diverging")[[5]], negative = yting_palette("diverging")[[1]],
+           zero = yting_palette("grey")[[3]])
+  sign <- ifelse(value > 0, "positive", ifelse(value < 0, "negative", "zero"))
+  use <- intersect(names(pal), names(colors))
+  pal[use] <- colors[use]
+  out <- unname(pal[sign])
+  out[item %in% highlight] <- yting_palette("accent")[["focus"]]
+  if (!is.null(group)) {
+    use <- group %in% names(colors)
+    out[use] <- colors[group[use]]
+  }
+  use <- item %in% names(colors)
+  out[use] <- colors[item[use]]
+  out
+}
+
+.ps_pbar_draw_dumbbell <- function(data, item, value, group, colors, highlight,
+                                plot_theme, xlab, title = NULL, groups = NULL) {
+  lv <- if (is.null(groups)) unique(as.character(data[[group]])) else as.character(groups)
+  lv <- lv[!is.na(lv)]
+  if (length(lv) != 2L) stop("display = 'dumbbell' requires exactly two groups", call. = FALSE)
+  d <- data
+  d$.ps_item <- as.character(d[[item]])
+  d$.ps_value <- d[[value]]
+  d$.ps_group <- factor(d[[group]], levels = lv)
+  d <- d[is.finite(d$.ps_value) & !is.na(d$.ps_item), , drop = FALSE]
+  a <- d[d$.ps_group == lv[1], , drop = FALSE]
+  b <- d[d$.ps_group == lv[2], , drop = FALSE]
+  j <- match(as.character(a$.ps_item), as.character(b$.ps_item))
+  seg <- data.frame(.ps_item = a$.ps_item, .ps_from = a$.ps_value,
+                     .ps_to = b$.ps_value[j])
+  ord <- as.character(seg$.ps_item)[order(-abs(seg$.ps_to - seg$.ps_from),
+                                         as.character(seg$.ps_item), na.last = TRUE)]
+  ord <- c(ord, sort(setdiff(d$.ps_item, ord)))
+  d$.ps_item <- factor(d$.ps_item, levels = rev(ord))
+  seg$.ps_item <- factor(seg$.ps_item, levels = rev(ord))
+  d$.ps_color <- .ps_pbar_bar_colors(as.character(d$.ps_item), d$.ps_value,
+                                   as.character(d$.ps_group), highlight, colors)
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = .ps_value, y = .ps_item)) +
+    ggplot2::geom_segment(data = seg,
+                         ggplot2::aes(x = .ps_from, xend = .ps_to, yend = .ps_item),
+                         color = yting_palette("grey")[[4]], linewidth = 0.4, na.rm = TRUE) +
+    ggplot2::geom_point(ggplot2::aes(color = .ps_color, shape = .ps_group), size = 1.8) +
+    ggplot2::scale_color_identity() +
+    ggplot2::scale_shape_manual(values = setNames(c(16, 17), lv), name = NULL) +
+    ggplot2::scale_x_continuous(labels = .ps_ph_format_number) +
+    ggplot2::guides(shape = ggplot2::guide_legend(nrow = 1, byrow = TRUE, title = NULL)) +
+    ggplot2::labs(x = xlab, y = NULL, title = title) +
+    plot_theme
+  if (nrow(d)) p <- p + ggplot2::scale_y_discrete(
+    expand = ggplot2::expansion(add = c(0.6, 1.5)), labels = .ps_ph_short_component_names
+  )
+  p
+}
+
+.ps_pbar_attach_bar_data <- function(p, data) {
+  shown <- p$data
+  for (i in seq_along(p$layers)) {
+    if (inherits(p$layers[[i]]$data, "waiver")) p$layers[[i]]$data <- shown
+  }
+  p$data <- data
+  p
+}
+
+#' Display pathway pair correlations
+#'
+#' Supply sample-by-pathway observations to compute correlations or a
+#' previously computed pair correlation matrix to display its values.
+#' Undefined correlations remain missing.
+#' @param proportion_matrix Optional sample-by-pathway matrix.
+#' @param method Correlation method for sample input.
+#' @param pair_display Use "ecdf" for absolute correlations or "matrix" for signed correlations.
+#' @param pair_matrix Named symmetric matrix of previously computed correlations.
+#' @param pair_use Missing-value rule for sample input.
+#' @param pair_pathways Optional pathway names to display.
+#' @param pair_min_n Minimum finite sample count for sample input.
+#' @param heatmap_colors Optional matrix colors.
+#' @param plot_theme Theme applied to the plot.
+#' @return A list with plot, pair_correlation_matrix, pair_data, pair_input,
+#'   pair_filter and pair_summary.
+#' @export
+#' @examples
+#' values <- cbind(A = c(1, 2, 3, 4), B = c(4, 1, 2, 3), C = c(4, 3, 2, 1))
+#' result <- ps_pathway_corr_plot(values, pair_display = "matrix")
+#' result$plot
+ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
+                           pair_display = c("ecdf", "matrix"), pair_matrix = NULL,
+                           pair_use = c("pairwise.complete.obs", "complete.obs"),
+                           pair_pathways = NULL, pair_min_n = 3L,
+                           heatmap_colors = NULL, plot_theme = theme_yting()) {
+  if (!is.null(pair_matrix) && !missing(proportion_matrix)) stop("Supply either proportion_matrix or pair_matrix, not both.", call. = FALSE)
+  if (is.null(pair_matrix) && missing(proportion_matrix)) stop("Pair mode requires a sample matrix or a saved pair_matrix.", call. = FALSE)
+  input <- .ps_pcor_correlation_input(
+    if (is.null(pair_matrix)) proportion_matrix else NULL, pair_matrix,
+    pair_pathways, method, match.arg(pair_use, c("pairwise.complete.obs", "complete.obs")), pair_min_n
+  )
+  values <- .ps_pcor_pathway_correlations(input, pair_min_n)
+  mat <- values$matrix
+  pairs <- values$pairs
+  display <- match.arg(pair_display)
+  plot <- .ps_pcor_draw_pathway_corr(mat, pairs, display, heatmap_colors, plot_theme)
+  list(plot = plot, pair_correlation_matrix = mat, pair_data = pairs,
+         pair_input = input[c("source", "n_samples", "sample_ids", "sample_indices", "original_dim",
+                               "original_pathways", "method", "use", "min_n_applied")],
+         pair_filter = list(pathways = input$filter, min_pair_n = pair_min_n,
+                              pairs_excluded_from_ecdf = pairs[!is.finite(pairs$r), , drop = FALSE],
+                              diagonal_excluded_from_ecdf = TRUE, mirrored_pairs_excluded_from_ecdf = TRUE),
+         pair_summary = list(n_pathways = ncol(mat), n_unique_pairs = nrow(pairs),
+                               n_finite_pairs = sum(is.finite(pairs$r)),
+                               symmetric = isTRUE(all.equal(mat, t(mat), check.attributes = FALSE)),
+                               display = display, estimation_target = "pathway_by_pathway_correlation"))
+}
+
+.ps_pcor_correlation_input <- function(x, pair_matrix, pathways, method, use, min_n) {
+  provided <- !is.null(pair_matrix)
+  input <- if (provided) pair_matrix else x
+  if (!is.matrix(input) || !is.numeric(input)) stop("pair input must be a numeric matrix", call. = FALSE)
+  ids <- colnames(input)
+  if (is.null(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
+    stop("pair input must have unique, non-missing pathway column names", call. = FALSE)
+  }
+  if (!is.null(pathways) && (!is.character(pathways) || anyNA(pathways) ||
+                            anyDuplicated(pathways) || !all(pathways %in% ids))) {
+    stop("pair_pathways must be unique pathway names present in the input", call. = FALSE)
+  }
+  selected <- if (is.null(pathways)) ids else pathways
+  if (!is.numeric(min_n) || length(min_n) != 1L || !is.finite(min_n) ||
+      min_n < 2 || min_n != floor(min_n)) stop("pair_min_n must be an integer of at least two", call. = FALSE)
+  filter <- data.frame(pathway = ids, kept = ids %in% selected,
+                        reason = ifelse(ids %in% selected, "retained", "not_selected"),
+                        n_finite = rep(NA_integer_, length(ids)), stringsAsFactors = FALSE)
+  if (provided) {
+    if (nrow(input) != ncol(input) || !identical(rownames(input), ids)) {
+      stop("pair_matrix must be square with identical row and column pathway names", call. = FALSE)
+    }
+    if (any(is.infinite(input)) || any(abs(input[is.finite(input)]) > 1)) {
+      stop("pair_matrix values must be correlations between -1 and 1 or NA", call. = FALSE)
+    }
+    if (!isTRUE(all.equal(input, t(input), tolerance = 1e-10, check.attributes = FALSE))) {
+      stop("pair_matrix must be symmetric, including its missing-value pattern", call. = FALSE)
+    }
+    diagonal <- diag(input)
+    if (any(is.finite(diagonal) & abs(diagonal - 1) > 1e-10)) stop("pair_matrix diagonal must be one or NA", call. = FALSE)
+    input <- input[selected, selected, drop = FALSE]
+    return(list(matrix = input, filter = filter, source = "provided_matrix",
+                  n_samples = NA_integer_, sample_ids = NULL, sample_indices = NULL,
+                  original_dim = dim(pair_matrix), original_pathways = ids,
+                  method = NA_character_, use = NA_character_, min_n_applied = FALSE))
+  }
+  method <- match.arg(method, c("pearson", "spearman", "kendall"))
+  d <- input[, selected, drop = FALSE]
+  d[!is.finite(d)] <- NA_real_
+  samples <- seq_len(nrow(d))
+  if (use == "complete.obs" && ncol(d)) {
+    samples <- which(stats::complete.cases(d))
+    d <- d[samples, , drop = FALSE]
+  }
+  n <- colSums(is.finite(d))
+  variable <- vapply(seq_len(ncol(d)), function(j) {
+    vals <- d[, j][is.finite(d[, j])]
+    length(vals) >= 2L && length(unique(vals)) > 1L
+  }, logical(1))
+  keep <- n >= min_n & variable
+  idx <- match(selected, filter$pathway)
+  filter$n_finite[idx] <- as.integer(n)
+  filter$kept[idx] <- keep
+  filter$reason[idx] <- ifelse(n < min_n, "insufficient_finite_samples",
+                               ifelse(!variable, "constant_pathway", "retained"))
+  d <- d[, keep, drop = FALSE]
+  list(data = d, filter = filter, source = "sample_pathway_matrix",
+         n_samples = nrow(d), sample_ids = rownames(input)[samples], sample_indices = samples,
+         original_dim = dim(input), original_pathways = ids,
+         method = method, use = use, min_n_applied = TRUE)
+}
+
+.ps_pcor_pathway_correlations <- function(input, min_n) {
+  provided <- input$source == "provided_matrix"
+  ids <- as.character(if (provided) colnames(input$matrix) else colnames(input$data))
+  mat <- if (provided) input$matrix else matrix(NA_real_, length(ids), length(ids), dimnames = list(ids, ids))
+  if (!provided && length(ids)) diag(mat) <- 1
+  ij <- which(upper.tri(mat), arr.ind = TRUE)
+  pairs <- data.frame(pathway1 = ids[ij[, 1]], pathway2 = ids[ij[, 2]],
+                       r = rep(NA_real_, nrow(ij)), abs_r = rep(NA_real_, nrow(ij)),
+                       n_complete = rep(NA_integer_, nrow(ij)),
+                       status = rep("", nrow(ij)), stringsAsFactors = FALSE)
+  for (k in seq_len(nrow(ij))) {
+    i <- ij[k, 1]
+    j <- ij[k, 2]
+    if (provided) {
+      r <- mat[i, j]
+      status <- if (is.finite(r)) "provided" else "nonfinite_provided_correlation"
+    } else {
+      x <- input$data[, i]
+      y <- input$data[, j]
+      finite <- is.finite(x) & is.finite(y)
+      x <- x[finite]
+      y <- y[finite]
+      pairs$n_complete[k] <- length(x)
+      if (length(x) < min_n) {
+        r <- NA_real_
+        status <- "insufficient_pair_samples"
+      } else if (length(unique(x)) < 2L || length(unique(y)) < 2L) {
+        r <- NA_real_
+        status <- "constant_within_pair"
+      } else {
+        r <- as.numeric(stats::cor(x, y, method = input$method))
+        status <- if (is.finite(r)) "computed" else "undefined_correlation"
+      }
+      mat[i, j] <- mat[j, i] <- r
+    }
+    pairs$r[k] <- r
+    pairs$abs_r[k] <- abs(r)
+    pairs$status[k] <- status
+  }
+  list(matrix = mat, pairs = pairs)
+}
+
+.ps_pcor_draw_pathway_corr <- function(mat, pairs, display, colors, plot_theme) {
+  finite <- pairs[is.finite(pairs$r), , drop = FALSE]
+  if (display == "ecdf") {
+    curve <- data.frame(abs_r = sort(unique(c(0, finite$abs_r, 1))))
+    curve$cumulative <- if (nrow(finite)) stats::ecdf(finite$abs_r)(curve$abs_r) else NA_real_
+    p <- ggplot2::ggplot(finite, ggplot2::aes(x = abs_r)) +
+      ggplot2::geom_step(data = curve, ggplot2::aes(y = cumulative), linewidth = 0.4,
+                         color = yting_palette("accent")[["method"]]) +
+      ggplot2::scale_x_continuous(limits = c(0, 1)) +
+      ggplot2::scale_y_continuous(limits = c(0, 1)) +
+      ggplot2::labs(x = "Absolute correlation between pathways", y = "Cumulative fraction") + plot_theme
+    if (!nrow(finite)) {
+      p <- ggplot2::ggplot(finite, ggplot2::aes(x = abs_r)) +
+        ggplot2::annotate("text", x = 0.5, y = 0.5, label = "No finite pathway-pair correlations", size = 2.1,
+                           color = "#333333") +
+        ggplot2::scale_x_continuous(limits = c(0, 1)) +
+        ggplot2::scale_y_continuous(limits = c(0, 1)) +
+        ggplot2::labs(x = "Absolute correlation between pathways", y = "Cumulative fraction") + plot_theme
+    }
+    return(p)
+  }
+  ids <- as.character(colnames(mat))
+  cells <- expand.grid(pathway1 = ids, pathway2 = ids, stringsAsFactors = FALSE)
+  cells$r <- as.vector(mat)
+  cells$pathway1 <- factor(cells$pathway1, levels = ids)
+  cells$pathway2 <- factor(cells$pathway2, levels = rev(ids))
+  p <- ggplot2::ggplot(cells, ggplot2::aes(x = pathway1, y = pathway2, fill = r)) +
+    ggplot2::geom_tile() +
+    ggplot2::scale_fill_gradientn(colors = if (is.null(colors)) yting_palette("diverging") else colors,
+                                   limits = c(-1, 1), na.value = yting_palette("grey")[[5]], name = "Correlation", labels = .ps_ph_format_number) +
+    ggplot2::labs(x = NULL, y = NULL) + plot_theme +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+  if (length(ids)) {
+    p <- p + ggplot2::scale_x_discrete(labels = .ps_ph_short_component_names) +
+      ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names)
+  } else {
+    p <- p + ggplot2::labs(caption = "No pathways available")
+  }
+  p
+}
+
+#' Delta-vs-control box / violin facets
+#'
+#' For each kept pathway, subtracts the control-group mean and plots the
+#' resulting deltas as a boxplot or violin plot faceted by pathway.
+#' To plot Share differences, the function first expresses each coefficient
+#' as a percentage of the total Known Activity in its unit.
+#' Pathways are either user-supplied or auto-picked by `sum(|delta|)`.
+#'
+#' @param result A unified `psobj` or a saved result list with
+#'   `proportion_matrix` or `raw_activity_matrix`.
+#' @param meta Sample metadata data frame.
+#' @param group.by Grouping column in `meta`.
+#' @param reference.group Required single reference level. All other groups are
+#'   shown separately, each minus this reference; groups are never pooled.
+#' @param ... No additional arguments are used.
+#' @param use Raw fitted Activity on the analysis units (`"raw_activity"`) is the default. `use = "proportion"` selects Share, the percentage of the total raw Activity of all Known pathways in that unit. The denominator is computed before pathway selection.
+#' @param within_known For a saved result list with `use = "proportion"`, the default `TRUE` selects Share from raw coefficients. `FALSE` uses the stored `proportion_matrix` in its original units. Unified objects always use the full Known denominator for `use = "proportion"`.
+#' @param pathways Optional character vector of pathway names to keep.
+#' @param top_n If `pathways` is `NULL`, keep top-N by sum of `|delta|`.
+#'   Defaults to `25`.
+#' @param drop_unknown Logical. Keep only Known components for unified input,
+#'   or drop Unknown, Other, and Noise for a saved result list. Defaults to `TRUE`.
+#'   Unified Share contains only Known components.
+#' @param order_groups Optional complete display order of the observed groups,
+#'   including the reference. Must contain each observed group exactly once.
+#' @param plot_type `"boxplot"` (default) or `"violin"`.
+#' @param point_alpha Jittered-point alpha. Defaults to `0.5`.
+#' @param group_colors Optional named colors for groups.
+#' @param plot_theme A ggplot theme. Defaults to `theme_yting()`.
+#' @param display `"distribution"` (default) shows the boxplot or violin selected
+#'   by `plot_type`. `"ledger"` displays the group-mean deltas as
+#'   horizontal bars; it adds no tests or uncertainty intervals.
+#' @param highlight Optional pathway names to show in the focus color in a ledger.
+#' @param n_top Optional ledger display limit, ranked by the maximum absolute
+#'   group-mean delta per pathway. `top_n` still controls the original pathway
+#'   selection and all returned tables.
+#' @param show_points Logical. In a ledger, overlay the existing sample deltas
+#'   using `point_alpha`. Defaults to `FALSE` in the ledger.
+#' @param show_control Logical. Include the control group in ledger displays.
+#'   Defaults to `FALSE`; all groups remain in the returned `data` and `raw`
+#'   tables.
+#' @return Invisibly, a list with `plot`, `data` (per-group stats), `raw`
+#'   (long table), and `contrast`. For unified inputs, the standard error uses
+#'   the number of non-missing deltas for each pathway and group.
+#'   The contrast records `group.by`, `reference.group`, and
+#'   `comparison.levels`. It also records the comparison levels and reference
+#'   as `group.1` and `group.2`, respectively.
+#' @examples
+#' \dontrun{
+#' x <- ps_diff_plot(res, meta, group.by = "group", reference.group = "Ctrl")
+#' print(x$plot)
+#' }
+#' @noRd
+ps_diff_plot <- function(
+  result,
+  meta,
+  use = c("raw_activity", "proportion"),
+  within_known = TRUE,
+  pathways = NULL,
+  top_n = 25,
+  drop_unknown = TRUE,
+  order_groups = NULL,
+  plot_type = c("boxplot", "violin"),
+  point_alpha = 0.5,
+  plot_theme = theme_yting(),
+  display = c("distribution", "ledger"),
+  highlight = NULL,
+  n_top = NULL,
+  show_points = FALSE,
+  show_control = FALSE,
+  ..., group.by = NULL, reference.group = NULL, group_colors = NULL
+) {
+  .ps_fap_check_extra_options(list(...), character(), "ps_diff_plot")
+  if (!.ps_cg_is_label(group.by) || !.ps_cg_is_label(reference.group)) {
+    stop("ps_diff_plot requires group.by and one reference.group; all other groups are shown separately, without pooling.", call. = FALSE)
+  }
+  contrast <- list(group.by = group.by, group.1 = "all_others",
+                   group.2 = reference.group)
+  group <- group.by
+  control_label <- reference.group
+  display <- match.arg(display)
+  if (!is.data.frame(meta)) {
+    stop("meta must be a sample metadata data frame.", call. = FALSE)
+  }
+  use <- match.arg(use)
+  unified <- inherits(result, "psobj")
+  mat <- if (unified) {
+    if (use == "proportion") ps_known_coefficient_share(result) else result$analysis_activity
+  } else {
+    if (use == "proportion" && !within_known) result$proportion_matrix else result$raw_activity_matrix
+  }
+  if (is.null(mat)) {
+    if (!unified && use == "proportion" && within_known)
+      stop("Share requires saved raw_activity_matrix coefficients. Set within_known = FALSE to use the saved proportion_matrix directly.", call. = FALSE)
+    stop("result has no ", use, " matrix", call. = FALSE)
+  }
+
+  if (is.null(rownames(mat))) {
+    rn <- rownames(meta)
+    if (!is.null(rn) && nrow(mat) == length(rn)) rownames(mat) <- rn
+  }
+  if (is.null(colnames(mat))) {
+    cn <- names(result$gene_sets_combined)
+    if (!is.null(cn) && ncol(mat) == length(cn)) colnames(mat) <- cn
+  }
+
+  if (!unified && use == "proportion" && within_known) {
+    roles <- .ps_cr_saved_component_roles(result, colnames(mat))
+    mat <- .ps_ks_compute_known_share(as.matrix(mat), names(roles)[roles == "known"])$share_percent
+  }
+  meta2 <- meta[rownames(mat), , drop = FALSE]
+  if (!group %in% colnames(meta2)) {
+    stop("group column not found in meta: '", group,
+         "'. Available: ", paste(colnames(meta2), collapse = ", "), call. = FALSE)
+  }
+  grp <- meta2[[group]]
+  selection <- .ps_cg_validate_contrast(group, contrast$group.1, control_label,
+                                      labels = grp, multiple = TRUE)
+  contrast$group.1 <- selection$group.1
+  contrast$reference.group <- control_label
+  contrast$comparison.levels <- selection$group.1
+  selected <- !is.na(grp) & as.character(grp) %in% c(control_label, contrast$group.1)
+  meta2 <- meta2[selected, , drop = FALSE]
+  mat <- mat[selected, , drop = FALSE]
+  grp <- grp[selected]
+  avail <- unique(stats::na.omit(as.character(grp)))
+  if (!control_label %in% avail) {
+    stop("control_label '", control_label, "' not in meta[['", group, "']]. ",
+         "Available: ", paste(avail, collapse = ", "), call. = FALSE)
+  }
+  if (is.null(order_groups)) order_groups <- c(control_label, contrast$group.1)
+  if (!is.character(order_groups) || anyNA(order_groups) ||
+      anyDuplicated(order_groups) || !setequal(order_groups, avail)) {
+    stop("order_groups must contain every observed group, including reference.group, exactly once; groups cannot be omitted or pooled.",
+         call. = FALSE)
+  }
+  grp <- factor(grp, levels = order_groups)
+
+  keep_cols <- colnames(mat)
+  if (drop_unknown) {
+    keep_cols <- if (unified) {
+      roles <- .ps_ph_roles_for_matrix(result, keep_cols)
+      keep_cols[roles == "known"]
+    } else if (use == "raw_activity") {
+      roles <- .ps_cr_saved_component_roles(result, keep_cols)
+      known <- keep_cols[roles == "known"]
+      if (identical(attr(roles, "source"), "column_name_roles_background_excluded"))
+        known <- known[!grepl("^Other", known)]
+      known
+    } else if (within_known) {
+      keep_cols
+    } else {
+      setdiff(keep_cols, grep("^(Unknown|Other|Noise)", keep_cols, value = TRUE))
+    }
+  }
+  mat_k <- mat[, keep_cols, drop = FALSE]
+
+
+  ctrl <- rownames(meta2)[meta2[[group]] == control_label]
+  mu_ctrl <- colMeans(mat_k[ctrl, , drop = FALSE], na.rm = TRUE)
+  Delta <- sweep(mat_k, 2, mu_ctrl, "-")
+
+  if (!is.null(pathways)) {
+    keep <- intersect(colnames(Delta), pathways)
+    if (length(keep) == 0) stop("none of the specified pathways found in matrix colnames", call. = FALSE)
+    Delta <- Delta[, keep, drop = FALSE]
+  } else {
+    score <- colSums(abs(Delta), na.rm = TRUE)
+    keep <- names(sort(score, decreasing = TRUE))[seq_len(min(top_n, length(score)))]
+    Delta <- Delta[, keep, drop = FALSE]
+  }
+
+  dlong <- data.frame(Sample = rownames(Delta),
+                      Group = grp,
+                      Delta[, , drop = FALSE],
+                      check.names = FALSE) |>
+           tidyr::pivot_longer(-c(Sample, Group), names_to = "Pathway", values_to = "Delta")
+  stat <- dlong |>
+    dplyr::group_by(Group, Pathway) |>
+    dplyr::summarise(mu = mean(Delta, na.rm = TRUE),
+                     se = sd(Delta, na.rm = TRUE) /
+                       sqrt(if (unified) sum(!is.na(Delta)) else dplyr::n()),
+                     .groups = "drop")
+
+  plot_type <- match.arg(plot_type)
+
+  p <- ggplot2::ggplot(dlong, ggplot2::aes(x = Group, y = Delta, fill = Group))
+
+  if (plot_type == "boxplot") {
+    p <- p + ggplot2::geom_boxplot(outlier.shape = NA, width = 0.65, alpha = 0.7)
+  } else {
+    p <- p + ggplot2::geom_violin(trim = FALSE, scale = "width", alpha = 0.7)
+  }
+
+  if (point_alpha > 0) {
+    p <- p + ggplot2::geom_point(
+      position = ggplot2::position_jitter(width = 0.12, height = 0),
+      size = 0.9,
+      alpha = point_alpha,
+      colour = "#333333"
+    )
+  }
+
+  unit <- if (use == "raw_activity") "Activity difference" else
+    if (unified || within_known) "\u0394Share (pp)" else "Saved proportion difference"
+  p <- p +
+    ggplot2::scale_fill_manual(values = if (is.null(group_colors))
+      setNames(rep(unname(yting_palette("accent")), length.out = length(order_groups)), order_groups)
+      else group_colors) +
+    ggplot2::facet_wrap(~Pathway, scales = "free_y",
+      labeller = ggplot2::as_labeller(.ps_ph_short_component_names)) +
+    ggplot2::scale_y_continuous(labels = .ps_ph_format_number) +
+    ggplot2::labs(title = paste("Difference from", control_label, "mean"),
+      x = NULL, y = unit, fill = NULL) +
+    plot_theme
+
+  if (display == "ledger") {
+    unit <- paste("Mean", unit)
+    shown <- if (show_control) stat else stat[as.character(stat$Group) != control_label, , drop = FALSE]
+    p <- .ps_pbar_draw_summary_bars(shown, "Pathway", "mu", group = "Group", n_top = n_top,
+                           highlight = highlight, colors = group_colors,
+                           plot_theme = plot_theme, xlab = unit,
+                           title = paste("Delta vs", control_label))
+    if (show_points && point_alpha > 0) {
+      pts <- dlong[dlong$Pathway %in% as.character(p$data$.ps_item), , drop = FALSE]
+      if (!show_control) pts <- pts[as.character(pts$Group) != control_label, , drop = FALSE]
+      pts$.ps_item <- factor(pts$Pathway, levels = levels(p$data$.ps_item))
+      pts$.ps_group <- pts$Group
+      p <- p + ggplot2::geom_point(data = pts,
+                                   ggplot2::aes(x = Delta, y = .ps_item),
+                                   inherit.aes = FALSE, size = 0.7, alpha = point_alpha,
+                                   color = yting_palette("grey")[[2]],
+                                   position = ggplot2::position_jitter(width = 0, height = 0.1, seed = 1))
+    }
+  }
+  p <- p + ggplot2::labs(subtitle = if (use == "raw_activity") "Raw fitted Activity" else
+    if (unified || within_known) "Share of total Known Activity" else "Saved proportions")
+  attr(p, "ps_contrast") <- paste0(paste(contrast$group.1, collapse = ", "), " - ", control_label)
+  invisible(list(plot = p, data = stat, raw = dlong, contrast = contrast))
+}

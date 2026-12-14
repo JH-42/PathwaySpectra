@@ -1,0 +1,18 @@
+Example bulk prompt for the included Symbol data.
+
+This task is only to generate R code: you do not need to read or execute my local files; I will run the code locally. The paths below are strings for the code to use. I am using PathwaySpectra for the first time. Include checks for required packages in the generated R code.
+Read-only input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+
+Files:
+Use GSE196793 PBMC counts. The UTF-8 file expression.csv has 35,156 distinct human gene symbols in its first column (symbol) and 56 sample columns of integer counts. Read metadata.csv as text and keep sample_id, participant_id, visit and gsm. Each of 28 participants has one Pre and one Day3 sample. Preserve sample names such as 0029-0 and 0029-3 with check.names=FALSE. Match samples by sample_id and confirm one sample per participant_id and visit.
+
+Read pinned_hallmark_symbol.rds with readRDS() and supply the resulting list of 50 human Hallmark sets as gene_sets. Normalize all 56 samples together with edgeR TMM, compute linear CPM using effective library sizes and fit once with ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE). Use the default seed and record it. Keep all input rows for the package to filter. Do not log-transform CPM before fitting. Do not supply metadata to ps_fit_bulk. Save ps_result.rds and metadata_aligned.csv in the output directory. Retain all original metadata columns and align rows to expression columns. Leave inputs unchanged.
+
+Reading and PS interface documentation:
+- read.csv changes column names by default. check.names=FALSE preserves original sample names containing hyphens and other characters and must not be omitted. colClasses can specify an ID column as character.
+- Match metadata to expression column names by sample_id and reorder it. The original tables may have different orders; do not require them to be in the same order immediately after reading. Combine necessary duplicate/missing-ID and sample-set checks in one stopifnot and stop on an inconsistency; do not take the sample intersection. Retain every metadata field, including sample_id as an ordinary named column. write.csv with row.names=FALSE avoids an extra row-name column.
+
+Include necessary package loading or namespaces. Keep the code concise. Use normal line breaks. Avoid repeated loading, repeated checks and unnecessary intermediate steps.
+
+Respond only in this order: one sentence saying to run the code in local R Console or RStudio; one complete R code block; one sentence explaining the output location after successful execution and that results can be used for data extraction or plotting. Do not plot now, invent other PS functions, or claim that code has already been executed or files saved.

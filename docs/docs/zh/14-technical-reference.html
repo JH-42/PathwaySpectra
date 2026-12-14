@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>公开绘图 API：完整技术参考</title><link rel="stylesheet" href="../../tutorial.css"><style>
+.reference-topic>summary{color:var(--ink);padding:.3rem 0}
+.reference-buttons button{background:var(--tint);border:1px solid var(--line);border-radius:.3em;padding:.4em .8em;font:inherit;color:var(--ink);cursor:pointer;margin:.2rem .5rem .2rem 0}
+</style></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/14-technical-reference.html">English</a></nav><main>
+<p><a id="public-plotting-api-complete-technical-reference"></a> <a id="公开图形接口完整技术参考"></a></p>
+<h1 id="公开绘图-api完整技术参考">公开绘图 API：完整技术参考</h1>
+<!-- quick-bulk-api-note -->
+<p>手头只有表达矩阵和样本表时，可先通过<a href="../../articles/quick-bulk-zh.html">弹窗</a>读入数据并拟合通路。<code>ps_quick_bulk()</code> 跟随当前 R 的语言，可用 <code>language = "zh"</code> 或 <code>language = "en"</code> 明确选择。<a href="../../man/ps_quick_bulk.html">离线函数帮助</a>。</p>
+<p><code>group.by</code> 指定分组列，差值方向为 <code>group.1 − group.2</code>。见<a href="28-explicit-groups-and-cost.html">分组接口与 condition cost</a> 和 <a href="29-condition-cost.html">condition cost 专题章节</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/14-technical-reference.html">English</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">先从这四张图中选一张</a></li>
+<li><a href="#tutorial-section-02">1. 无需输入文件路径即可打开结果</a></li>
+<li><a href="#tutorial-section-03">2. 这些指标测的是什么？</a></li>
+<li><a href="#tutorial-section-04">3. 先确定问题，再选择图表</a></li>
+<li><a href="#tutorial-section-05">4. 组成与保留的 Unknown 模块</a></li>
+<li><a href="#tutorial-section-06">5. 比较通路：处理组与对照组</a></li>
+<li><a href="#tutorial-section-07">6. 在不改动已拟合通路的前提下查看基因</a></li>
+<li><a href="#tutorial-section-08">7. 将程序与表型关联</a></li>
+<li><a href="#tutorial-section-09">8. 市场图的象限与 α</a></li>
+<li><a href="#secondary-functions">9. 可选函数</a></li>
+<li><a href="#tutorial-section-11">10. GSEA：基于完整排序的注释</a></li>
+<li><a href="#tutorial-section-12">11. 空间数据：把数值画回组织切片</a></li>
+<li><a href="#tutorial-section-13">12. 可选 UMAP 适配器：外部 Seurat 图形</a></li>
+<li><a href="#tutorial-section-14">13. 设置参考（成功画出第一张图后再看）</a></li>
+<li><a href="#tutorial-section-15">14. 保存、检查与故障排查</a></li>
+<li><a href="#effects-and-tests">15. 效应量、区间与基因检验</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a href="#tutorial-section-02">打开结果</a> · <a href="#tutorial-section-03">这些指标测的是什么？</a> · <a href="#tutorial-section-04">选择图表</a> · <a href="#tutorial-section-15">保存与排查</a></p>
+<p><a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单细胞教程</a>和<a href="08-spatial-10x.html">空间教程</a>介绍两类拟合对象。单供体 PBMC 示例可比较该供体内的细胞。</p>
+<p>初次使用 R 请见<a href="00-start-here.html">从零开始</a>。</p>
+<p>先读入保存的拟合结果。按组作图还需要样本表，画空间图则需要组织图像与坐标。</p>
+<p><code>psobj</code> 是读入 R 的拟合对象。常用名称见<a href="10-glossary.html">术语表</a>。</p>
+<p><a id="tutorial-section-01"></a> <a id="choose-one-of-these-four-figures-first"></a> <a id="第一次先选这四种图"></a></p>
+<h2 id="先从这四张图中选一张">先从这四张图中选一张</h2>
+<p>图中各项指标的定义见<a href="12-understand-ps.html">基因、通路与结果</a>。</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>你的问题</th>
+<th>首选图表</th>
+<th>颜色和点的含义</th>
+<th>它能告诉你什么，以及下一步看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>各组中程序的整体构成是怎样的？</td>
+<td>第 4 节 组成柱状图</td>
+<td>颜色区分不同程序，每根柱子表示该组在所展示成分中的平均比例。</td>
+<td>呈现整体格局，比例仅在 Known + Unknown 范围内重新归一化，下一步可以深入查看某一条具体程序。</td>
+</tr>
+<tr>
+<td>哪些通路在处理组和对照组之间存在差异？</td>
+<td>第 5 节 通路棒棒糖图</td>
+<td>每个点代表一条通路，偏左或偏右表示变化方向。</td>
+<td>真实分组之间的差异与检验结果，下一步可以检查各样本间的一致性并查看相关基因。</td>
+</tr>
+<tr>
+<td>该通路的成员基因在各样本间是否一致？</td>
+<td>第 6 节 基因箱线图</td>
+<td>颜色代表分组，每个点是该图使用的一个<a href="10-glossary.html#analysis-unit">分析单元</a>。</td>
+<td>比较组内的离散程度和组间的差异。</td>
+</tr>
+<tr>
+<td>信号位于组织的什么位置？</td>
+<td>第 11 节 空间图</td>
+<td>以组织图像为背景，每个圆点代表一个 spot，颜色表示所选数值。</td>
+<td>展示信号在该切片上的分布位置。由于单个 spot 可能包含多个细胞，判读时应结合组织学图像核对。</td>
+</tr>
+</tbody>
+</table>
+<div class="reference-buttons" hidden><button type="button" data-mode="open">展开全部，方便搜索</button> <button type="button" data-mode="close">全部收起</button></div>
+<details class="reference-topic">
+<summary><h2 id="1-无需输入文件路径即可打开结果">1. 无需输入文件路径即可打开结果</h2></summary>
+<p><a id="tutorial-section-02"></a> <a id="1-open-your-result-without-typing-a-file-path"></a> <a id="1-不会写路径也能打开结果"></a></p>
+<p>样本表和拟合须来自同一次运行，CSV 第一列放样本或细胞 ID。组织图见<a href="08-spatial-10x.html">空间教程</a>。</p>
+<p>如果已用自己的 bulk 数据完成拟合，可直接运行<a href="18-plotting.html#own-bulk-result">第 18 章的绘图代码</a>。</p>
+<p>把脚本和同一次运行保存的拟合对象、样本表放在当前工作目录，将代码中的文件名换成自己的，在 R Console 运行：</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+  args = shQuote(c(&quot;visualization_reference.R&quot;, &quot;ps_result.rds&quot;, &quot;aligned_metadata.csv&quot;)))</code></pre>
+<p>这条命令在独立的 R 进程中保存第一张图。要运行下方代码块，请先在当前 R 会话中运行绘图脚本的准备部分。</p>
+<p>先准备<a href="15-paired-treatment-workflow.html">配对数据练习</a>的 <code>ps_result.rds</code> 和 <code>aligned_metadata.csv</code>。<a href="../../scripts/visualization_reference.R">绘图脚本</a>默认用 <code>visit</code>、<code>Pre</code>、<code>Day3</code> 和 <code>participant_id</code>。用自己的数据时按样本表修改，独立样本设 <code>pair_column &lt;- NULL</code>。在 RStudio 里设置文件路径，再运行到 <code># FIRST FIGURE</code> 注释之前。默认路径找不到文件时才会弹出选择窗口。</p>
+<p><code>known_ids</code> 列出已拟合的 Known 通路。下方代码选第一条。若想换一条，把 <code>pathway_id</code> 设为列表中的完整 ID。</p>
+<pre class="r"><code>known_ids
+pathway_id &lt;- known_ids[[1]]</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="what-is-being-measured">2. 这些指标测的是什么？</h2></summary>
+<a id="先分清图里测量的是什么"></a> <a id="tutorial-section-03"></a>
+<p>进阶：精确定义、分母与分析单元（初次可跳过）</p>
+<p>各函数对输入数据的要求见<a href="20-model-and-estimands.html#minimum-n">最小样本量与支持条件</a>。实验设计与重复结构共同决定了结果能够支持哪些比较。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>名称</th>
+<th>实验层面含义</th>
+<th>怎么读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Activity</td>
+<td>联合拟合重叠基因信号时，分配给某个程序的系数</td>
+<td>同一字典、同一表达尺度下可比</td>
+</tr>
+<tr>
+<td>市场图使用的分母</td>
+<td><code>100 × Activity / sum(Known Activity coefficients)</code></td>
+<td>这里用全部 Known 系数之和作分母。市场图中的 Unknown 数值同样以 Known 之和为分母，因此图上各点相加可以超过 100%。Share 可用 <code>ps_known_coefficient_share()</code> 提取 Known 通路的百分比，然后按<a href="25-choosing-plots-and-share.html#share-guide">第 25 章</a>选图。</td>
+</tr>
+<tr>
+<td>Alpha</td>
+<td>校正后 Activity 的 Cliff’s δ，减去参照曲线在同一 ΔShare 处给出的预期 δ</td>
+<td>大于 0 表示与表型的关联高于同一比较的预期</td>
+</tr>
+</tbody>
+</table>
+<p>解读 Share 时同时查看 Activity 和分母。</p>
+<p>概览图使用 <code>psobj$activity</code> 的行，例如每个细胞。通路、基因和市场图使用 <code>psobj$analysis_activity</code> 的行，例如每个 SuperCell 或伪 bulk 样本。见<a href="20-model-and-estimands.html">第 20 章</a>。一个拟合单元内的分组和配对标签须一致。空间图按条形码匹配组织坐标。</p>
+<p>在配对通路棒棒糖图中，<code>median_delta</code> 汇总的是各配对内部的差值，配对 Cohen’s d 则用这些差值的均值除以其标准差。对于独立分组比较，请参阅第 5 节关于未配对通路图以及组间中位数和均值对比的说明。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="3-先确定问题再选择图表">3. 先确定问题，再选择图表</h2></summary>
+<p><a id="tutorial-section-04"></a> <a id="3-choose-the-question-then-the-plot"></a> <a id="3-根据问题选图当前公开可用的完整范围"></a></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>问题</th>
+<th>公开函数 / 模式</th>
+<th>图中呈现的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整体的分配结构是怎样的？</td>
+<td><code>ps_overview_plot(type="composition")</code></td>
+<td>在 Known + Unknown 范围内归一化为 100% 的分组堆叠柱状图</td>
+</tr>
+<tr>
+<td>哪些保留的 Unknown 模块在描述性上存在差异？</td>
+<td><code>ps_overview_plot(type="unknown")</code></td>
+<td>按组绘制的堆叠柱状图，各色段表示每个 Unknown 模块分得的表达量百分比，分母为各单元纳入拟合的表达总量，再按组平均</td>
+</tr>
+<tr>
+<td>数值型表型是否随程序变化？</td>
+<td><code>ps_phenotype_plot(phenotype_type="continuous")</code></td>
+<td>程序-表型相关性热图</td>
+</tr>
+<tr>
+<td>哪个类别与某条程序相关？</td>
+<td>同上，<code>phenotype_type="categorical"</code></td>
+<td>一对其余相关性热图</td>
+</tr>
+<tr>
+<td>哪些通路在两组之间存在差异？</td>
+<td><code>ps_pathway_plot(type="lollipop")</code></td>
+<td>带符号的通路差异及检验结果</td>
+</tr>
+<tr>
+<td>各组与对照组相比有何差异？</td>
+<td><code>ps_pathway_plot(type="delta", plot_type="boxplot"/"violin", group.1 = "all_others")</code></td>
+<td>各单元相对于参照组的偏差</td>
+</tr>
+<tr>
+<td>已拟合通路中的哪些基因存在差异？</td>
+<td><code>ps_gene_plot(markers, pathway=..., type="lollipop")</code></td>
+<td>带符号的基因均值差异</td>
+</tr>
+<tr>
+<td>基因差异在各样本间是否一致？</td>
+<td><code>ps_gene_plot(markers, pathway=..., type="boxplot")</code></td>
+<td>表达分布与单个分析单元</td>
+</tr>
+<tr>
+<td>Share 的组间差与校正后 Activity 的组间差方向一致吗？</td>
+<td><code>ps_market_plot(alpha=FALSE)</code></td>
+<td>两组平均 Share 之差（横轴）对校正后 Activity 的 Cliff’s δ（纵轴）象限图</td>
+</tr>
+<tr>
+<td>哪条 Known 程序偏离了市场关系？</td>
+<td><code>ps_market_plot(alpha=TRUE)</code></td>
+<td>基于共同参照的超额收益 α 图</td>
+</tr>
+<tr>
+<td>哪些术语可以注释基因排序或 Unknown 载荷？</td>
+<td><code>ps_gsea()</code></td>
+<td>带符号的归一化富集分数图</td>
+</tr>
+<tr>
+<td>某条程序位于组织的什么位置？</td>
+<td><code>ps_spatial_plot(measure="activity"/"known_share")</code></td>
+<td>在组织切片上按 spot 显示 Activity 或 Share</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details class="reference-topic">
+<summary><h2 id="4-组成与保留的-unknown-模块">4. 组成与保留的 Unknown 模块</h2></summary>
+<p><a id="tutorial-section-05"></a> <a id="4-composition-and-retained-unknown-programs"></a> <a id="4-整体构成和-unknown-模块"></a></p>
+<a id="4-组成与保留的-unknown-程序"></a>
+<pre class="r"><code>view &lt;- ps_overview_plot(psobj, metadata, group.by = group_column,
+  type = &quot;composition&quot;, top_n = 10, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;composition&quot;)</code></pre>
+<p>先按每条 Known 通路平均分到的输入表达量比例排序，选出前 <code>top_n</code> 条，其余合并为 Other Known，Unknown 合并为 Unknown total。各单元排除 Background 和 Unallocated 后重新缩放至 100%，再取组均值。</p>
+<p>CSV 中的 <code>n</code> 是该项有数值的展示单元数。细胞层面逐细胞取均值，细胞数较多的供体权重较大。</p>
+<pre class="r"><code>unknown_ids &lt;- ps_pathways(psobj, &quot;unknown&quot;)
+if (!length(unknown_ids)) stop(&quot;This fit has no retained Unknown cores; skip this panel.&quot;)
+view &lt;- ps_overview_plot(psobj, metadata, group.by = group_column,
+  type = &quot;unknown&quot;, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;unknown&quot;)</code></pre>
+<p>每个色段表示分给一个 Unknown 模块的表达量百分比。分母包括各分析单元纳入拟合的表达总量，其中包含分给 Background 或留在 Unallocated 的部分。</p>
+<p>Unknown 模块来自 <a href="10-glossary.html#hvg">HVG</a> 驱动的 <a href="10-glossary.html#nmf">NMF</a>。拟合未保留 Unknown 时跳过此图。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="5-比较通路处理组与对照组">5. 比较通路：处理组与对照组</h2></summary>
+<p><a id="tutorial-section-06"></a> <a id="5-compare-pathways-treatment-versus-control"></a> <a id="5-通路比较处理组相对对照组"></a></p>
+<p>下面两段以 <code>participant_id</code> 匹配同一参与者的两次采样。细胞、SuperCell 或 spot 层级只作描述性展示，通路图设 <code>test = "none"</code>，基因分析设 <code>method = "none"</code>。</p>
+<p>比较每条通路在处理组与参照组中的中位 Activity。</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group, paired_by = pair_column,
+  pathways = known_ids, type = &quot;lollipop&quot;,
+  diff_stat = &quot;median&quot;, test = &quot;wilcoxon&quot;, top_n = 20, use_fdr = TRUE)
+print(p)
+save_view(p, &quot;pathway_lollipop_activity&quot;)</code></pre>
+<p>横坐标是比较组减参照组的中位 Activity 差，点大小表示差的绝对值。本例按 BH FDR 着色。</p>
+<p>均值图的标签给出标准化效应 d，小样本用 g。</p>
+<p>表中 <code>plot_delta</code> 对应横坐标。<code>top_n</code> 按差值绝对值选通路。NE 表示无法估计。</p>
+<p>两段代码都以拟合的 Activity 单位比较同一组 Known 通路。配对比较取参与者内差值的中位数，<code>diff_stat = "mean"</code> 改取均值。</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.1 = comparison_group, group.2 = reference_group, paired_by = pair_column,
+  pathways = known_ids, measure = &quot;activity&quot;)</code></pre>
+<p>若要将多个组与同一个对照组进行比较：</p>
+<p>针对最多六条通路，展示每个单元偏离参照组的程度。</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, pathways = known_ids[seq_len(min(6, length(known_ids)))],
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;, ncol = 3, group.1 = &quot;all_others&quot;)
+print(p)
+save_view(p, &quot;pathway_delta_boxplot&quot;)</code></pre>
+<p>箱线图展示的是每个已拟合单元的 Activity 减去参照组均值后的差值，每个分面对应一条通路。由于减去的是均值，对照组单元仍会分布在零的两侧。</p>
+<p><a id="violin-view"></a> <a id="改用小提琴图"></a></p>
+<h3 id="小提琴图视图">小提琴图视图</h3>
+<p>使用小提琴图查看这些以参照组为中心的数值主要集中在何处。</p>
+<pre class="r"><code>p &lt;- ps_pathway_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, pathways = known_ids[seq_len(min(6, length(known_ids)))],
+  type = &quot;delta&quot;, plot_type = &quot;violin&quot;, point_alpha = 0.55, group.1 = &quot;all_others&quot;)
+print(p)
+save_view(p, &quot;pathway_delta_violin&quot;)</code></pre>
+<p>小提琴和箱线图均显示各单元相对于参照组均值的差。每个分面是一条通路，可有独立纵轴。</p>
+<p>如果未指定 <code>pathways</code>，<code>top_n</code> 默认为 12，并按总绝对偏差挑选通路。如果指定了 <code>pathways</code>，则会显示全部指定通路。</p>
+<p><strong>配对：</strong>仅在真正的重复测量设计中使用 <code>paired_by="participant_id"</code>。如果同一参与者在同一组内有多条记录，请先按采样设计在样本层面处理这些重复记录。否则，通路或基因的配对检验会报错。只有在不做检验的描述性展示（如配对 delta 视图或关闭检验的通路图）中，程序才会先对同一配对×分组的重复行取均值。配对检验至少需要三对完整样本。程序会剔除并记录不完整的配对。在配对 delta 视图中，减去每对自身的参照值会使该参照观测值变为零，缺少参照值的配对同样会被记录。如需调整其他协变量，请使用包含这些协变量的模型。对于未配对比较，原生基因和通路检验要求每组至少有两个有限值单元。同一供体的细胞或 metacell 按一名供体计。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="6-在不改动已拟合通路的前提下查看基因">6. 在不改动已拟合通路的前提下查看基因</h2></summary>
+<p><a id="tutorial-section-07"></a> <a id="6-inspect-genes-without-changing-the-fitted-pathway"></a> <a id="6-查看模块内部基因"></a></p>
+<p>默认的基因检验使用 limma。缺少该包时，在 R Console 运行 <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>。</p>
+<p>只需用 <code>ps_find_markers()</code> 计算一次，即可将同一结果复用于棒棒糖图和箱线图，切换图表不会重新运行 DE。limma 会拟合 PathwaySpectra 保留的每一个表达基因（trend+robust）。edgeR 则需要原始计数，并在完整计数背景下建模。默认情况下，BH 校正覆盖 PathwaySpectra 保留的所有可检验基因。若使用 <code>adjustment_scope="selected"</code>，报告时写明 FDR 的范围是所选基因。详见<a href="26-my-data-workflow.html#gene-tests">四种方法</a>。</p>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  paired_by = pair_column, method = &quot;wilcoxon&quot;, pathway = pathway_id, wilcoxon_exact = FALSE)
+view &lt;- ps_gene_plot(gene_markers, pathway = pathway_id, use_fdr = TRUE, type = &quot;lollipop&quot;, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;gene_lollipop&quot;)</code></pre>
+<p><strong>棒棒糖图。</strong>每一行代表一个基因，水平位置为拟合所用表达尺度上的 <strong>mean expression(比较组) − mean expression(参照组)</strong>，零线表示两组均值相等。颜色标示变化方向，阴影深浅区分显著性或该值是否可评估，点的大小表示绝对标准化效应。小样本时标签使用 Hedges’ g，其余情况使用 Cohen’s d。配对效应则基于参与者内部的差值计算。</p>
+<p><a id="gene-boxplots"></a></p>
+<h3 id="基因箱线图">基因箱线图</h3>
+<p>接着沿用同一份标志基因结果，逐一查看每个基因的表达分布。</p>
+<pre class="r"><code>view &lt;- ps_gene_plot(gene_markers, pathway = pathway_id, use_fdr = TRUE, type = &quot;boxplot&quot;, top_n = 8, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;gene_boxplot&quot;)</code></pre>
+<p><strong>箱线图。</strong>横轴展示两个分组，纵轴展示拟合所用尺度的表达量。颜色区分分组，每个圆点代表一个已拟合的分析单元，不同基因的分面可各自采用独立的纵轴范围。如果你将 <code>paired_by</code> 传入了 <code>ps_find_markers()</code>，灰色连线会把同一配对中的样本连接起来。箱线图标签由 <code>label</code> 决定，默认显示效应量。<code>label = "p"</code> 显示 P 值，<code>label = "fdr"</code> 显示 FDR。单个基因的表达变化方向可以与所属程序的系数不同。</p>
+<p>请确认所选基因属于已拟合的通路，且拟合对象的 <code>analysis_expression</code> 中仍有这些基因在拟合尺度上的表达值。然后用 <code>genes=c("GENE1","GENE2")</code> 指定要画的基因。</p>
+<p>随图返回的表格只包含你请求的基因，完整结果保存在 <code>gene_markers$table</code> 中。默认情况下，BH 校正覆盖 PathwaySpectra 保留的全部可检验基因，而 selected 模式仅校正你明确选定的基因。<code>top_n</code> 仅用于限制展示的基因数量（默认 30 个），按绝对标准化效应排序（小样本用 g，其余用 d），若该指标不可用，则改按绝对均值差排序。</p>
+<p><a id="gene-de-export"></a> <a id="export-de-genes"></a> <a id="导出差异基因"></a></p>
+<h3 id="导出-de-基因">导出 DE 基因</h3>
+<pre class="r"><code>write.csv(gene_markers$table, file.path(figure_folder, &quot;gene_DE_all.csv&quot;), row.names = FALSE)
+deg &lt;- subset(gene_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(deg, file.path(figure_folder, &quot;gene_DE_BH005.csv&quot;), row.names = FALSE)
+saveRDS(gene_markers, file.path(figure_folder, &quot;gene_markers.rds&quot;))</code></pre>
+<details>
+<summary>
+结果范围与区间
+</summary>
+<p>用 <code>readRDS()</code> 读回保存的基因检验结果，即可绘制其他通路的成员基因图。指定某条通路时，默认只计算该通路成员基因的效应量区间，但所有基因的点估计、P 值和默认 BH 校正值依然完整保留。其余基因的区间标为 NE（未计算）。结果表将这些区间的状态记录为 <code>ci_status="not_requested"</code>。如需这些区间，请在检验时用 <code>interval_features</code> 指定相应基因。基因层面的检验用独立的 bulk 样本或样本级 pseudobulk。细胞、SuperCell 和 spot 用 <code>method="none"</code> 做描述性展示。</p>
+</details>
+</details>
+<details class="reference-topic">
+<summary><h2 id="7-将程序与表型关联">7. 将程序与表型关联</h2></summary>
+<p><a id="tutorial-section-08"></a> <a id="7-associate-programs-with-phenotypes"></a> <a id="7-模块与表型的关联热图"></a></p>
+<p>换用独立样本时，将 <code>phenotype_column</code> 改为样本表中的实测数值列。配对练习没有年龄列，下面的代码会跳过该例。</p>
+<pre class="r"><code>phenotype_column &lt;- &quot;age&quot;
+if (phenotype_column %in% names(metadata) &amp;&amp; is.numeric(metadata[[phenotype_column]])) {
+  view &lt;- ps_phenotype_plot(psobj, metadata, group.by = phenotype_column,
+    phenotype_type = &quot;continuous&quot;, measure = &quot;activity&quot;,
+    method = &quot;spearman&quot;, output = &quot;both&quot;, use_fdr = TRUE)
+  print(view$plot)
+  save_view(view, &quot;phenotype_continuous&quot;)
+} else {
+  message(&quot;Skip: supply an independent sample table with a measured numeric phenotype.&quot;)
+}</code></pre>
+<p>横轴显示表型列，Activity 视图的纵轴显示 Known 通路和保留的 Unknown 模块；Share 视图只显示 Known 通路。颜色和数字表示相关系数。本例设了 <code>method = "spearman"</code>，所以显示 Spearman 相关，省略该参数时默认用 Pearson。正值说明更高的表型值伴随更高的 Activity（若设为 <code>measure="known_share"</code>，则对应更高的 Share）。中间色代表零相关，灰色 <code>NE</code> 表示无法评估。默认情况下星号依据未校正 P 值标注，而本例设置了 use_fdr=TRUE，因此星号标示的是 BH FDR 阈值 &lt;0.05、&lt;0.01 和 &lt;0.001。点的大小在此没有含义。估计连续表型的相关系数至少需要两个同时具有有限表型值与有限模块值的分析单元，且两个变量均不能为常数。检验其 P 值则至少需要三个这样的完整、独立分析单元。修改 <code>method</code> 只会改变相关系数和检验方式，不会影响拟合结果。</p>
+<p>如果是分类表型，例如处理条件或细胞类型：</p>
+<p>处理分类变量时，每个组都会与其余所有单元进行比较。</p>
+<pre class="r"><code>view &lt;- ps_phenotype_plot(psobj, metadata, group.by = group_column,
+  phenotype_type = &quot;categorical&quot;, measure = &quot;activity&quot;,
+  method = &quot;pearson&quot;, show_nonsignificant = TRUE, output = &quot;both&quot;, use_fdr = TRUE)
+print(view$plot)
+save_view(view, &quot;phenotype_categorical&quot;)</code></pre>
+<p>灰色 NE 表示相关系数无法估计，0 表示估计值为零。</p>
+<p>每一列比较的都是<strong>某一个类别与其余所有类别</strong>（分别编码为 1 和 0）。色块颜色和标注数字给出与这一二元变量的相关系数（使用 Pearson 时即为<a href="10-glossary.html#point-biserial">点二列相关</a>），来源表还会单独保留 Cohen’s d。正相关说明该模块在这一类别中水平更高。要估计相关系数，只需两侧各至少有一个有限观测，且合并所有观测后的模块值不全相同即可。要得到 P 值，则两侧各需至少三个独立且完整的有限单元。这种分析不同于指定方向的 <code>comparison-reference</code> 通路比较。如果细胞全部来自单一供体，这些相关性只描述该供体的情况。</p>
+<p>默认设置为 <code>measure="activity"</code>，改用 <code>"known_share"</code> 则显示 Known 通路的 Share。默认保留所有模块，包括不显著的行和全为 NE 的行。BH 校正覆盖返回表格中每一个可估计的模块×类别相关性。设 <code>show_nonsignificant=FALSE</code> 后，只保留至少一个类别的 P 值或 q 值低于 <code>p_threshold</code>（默认 .05）的模块。类别多于两个时，显示这些模块的全部类别。只有两个类别时，只画第二类相对第一类的一列。可选参数 <code>top_n</code> 按最大绝对相关系数排序并限制显示数量。返回表格保留所有类别的完整结果，星号始终对应 .05/.01/.001。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="8-市场图的象限与-α">8. 市场图的象限与 α</h2></summary>
+<p><a id="tutorial-section-09"></a> <a id="8-allocation-quadrants-and-alpha"></a> <a id="8-分配四象限与-alpha"></a></p>
+<a id="8-分配象限与-α"></a>
+<p>将 Share 的变化与校正后 Activity 的组间关联放在一起比较。</p>
+<pre class="r"><code>view &lt;- ps_market_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  alpha = FALSE, control_total_load = TRUE, output = &quot;both&quot;)
+print(view$plot)
+save_view(view, &quot;alloplot_allocation&quot;)</code></pre>
+<p>实心点代表 Known 通路。未计算 α 时，图中还用空心点表示保留的 Unknown 模块。计算横坐标时，先将每个通路或核心在单个样本中的 Activity 除以该样本全部 Known 通路的 Activity 之和，换算成百分比。横轴显示<strong>两组均值之差</strong>，按比较组减参照组计算，单位为百分点。第 4 节的组成图采用另一个分母，即分配给 Known 通路和保留的 Unknown 模块的表达总量。纵轴为 <code>dStrength = 2×AUC−1</code>，即校正后 Activity 的 <a href="10-glossary.html#cliffs-delta">Cliff’s δ</a>。正值表示比较组的取值倾向于更高。默认设置 <code>control_total_load=TRUE</code> 将两组数据合并，拟合 <code>asinh(Activity) ~ log1p(sum(Known raw Activity))</code>，再用残差计算 δ。该回归只校正总 Known Activity。设为 <code>FALSE</code> 时，纵轴改用原始 Activity 计算，横坐标的计算方式相同。</p>
+<p>横轴是 Share 差，纵轴是 Cliff’s δ。按这个顺序读两个符号，四个象限分别为 Q1（正，正）、Q2（负，正）、Q3（负，负）和 Q4（正，负）。任一坐标与零的距离小于或等于该轴的容差时，该点归入边界带。<code>x_tolerance</code> 和 <code>y_tolerance</code> 分别控制横、纵坐标的容差。默认点大小相同。图中按距原点的远近选标签，每个象限最多标出 3 条 Known 通路，全图最多标出 10 个 Unknown 模块。此图未拟合参照。结果表的 <code>alpha</code> 列为 NA，<code>alpha_status</code> 列为 <code>not_requested</code>。</p>
+<p>加入共同参照后，可以查看每条通路高出或低于其期望关联的幅度。</p>
+<pre class="r"><code>alpha_view &lt;- ps_market_plot(psobj, metadata, group.by = group_column,
+  group.2 = reference_group, group.1 = comparison_group,
+  alpha = TRUE, control_total_load = TRUE, size_by = &quot;abs_alpha&quot;,
+  label_format = &quot;pretty&quot;, output = &quot;both&quot;)
+print(alpha_view$plot)
+save_view(alpha_view, &quot;alloplot_alpha&quot;)</code></pre>
+<p>横轴仍为 ΔShare。纵轴给出校正后 Activity 的观测关联超出期望的量，即 <strong>α = Cliff’s δ − E(ΔShare)</strong>。α 为正时，观测关联高于参照在该 ΔShare 下给出的期望值，为负时则低于期望值。点的颜色区分各个象限和边界带，<code>size_by="abs_alpha"</code> 将点大小与 α 的绝对值对应起来。超额收益 α 是点估计，不带 P 值。</p>
+<p><code>ps_market_plot(alpha = TRUE)</code> 用本次比较中横纵坐标均为有限值、且满足支持条件的全部 Known 通路拟合一条共同参照曲线。评估其中一条通路时，共同参照里也包含这条通路自己的点，彼此高度相关的通路仍保留在参照中。</p>
+<p>在两组比较中，<code>dShare</code> 是比较组减参照组的平均 Share 差，单位为百分点。在每个样本内，市场图用全部 Known 通路 Activity 之和作分母，计算每条 Known 通路和每个 Unknown 模块的百分比。<code>dStrength</code> 是校正后 Activity 的 Cliff’s δ，<code>market_expected</code> 是共同参照在该 ΔShare 下的期望值 E。Cliff’s δ 减去 E 即为 α。参照曲线的拟合度以观测值与拟合值之间的相关系数平方表示。</p>
+<p>四角名称只显示在 α 图中。Q1 为 Double Down，Q2 为 Clean Cut，Q3 为 Cash Drag，Q4 为 Value Trap。见<a href="24-alpha.html#four-quadrants">四个象限</a>。</p>
+<p><a href="24-alpha.html#technical-details">α 支持条件</a>详细说明了哪些 Known 通路会进入参照，以及一条通路满足什么条件才能获得 α 估计值。</p>
+<p>当<a href="10-glossary.html#load">总 Known 负荷</a>保持恒定时，负载校正状态会记为 <code>not_needed_constant_load</code>。</p>
+<p>α 图显示具有有限 α 估计值的 Known 通路。Unknown 模块仍列在表中，α 为缺失值，状态说明它们不属于 α 的计算对象。解读通路时请查看表中的状态列，它区分了位于边界的点与缺少有效估计的点。象限表示通路在本次比较中的位置。</p>
+<p>直接用保存的 α 结果调整标签、点大小或配色。</p>
+<pre class="r"><code>saved_alpha &lt;- readRDS(file.path(figure_folder, &quot;alloplot_alpha.rds&quot;))
+redrawn &lt;- ps_market_plot(saved_alpha, label_format = &quot;pretty&quot;,
+  size_by = &quot;abs_alpha&quot;, top_per_quadrant = 2, output = &quot;both&quot;)
+print(redrawn$plot)
+save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="9-可选函数">9. 可选函数</h2></summary>
+<p><a id="tutorial-section-10"></a> <a id="secondary-functions"></a></p>
+<p><a id="9-optional-functions"></a> <a id="9-其他可选函数"></a></p>
+<p>较少使用的函数（需要时展开）</p>
+<p><strong>Alpha 诊断。</strong>常规 α 分析请直接使用 <code>ps_market_plot(alpha = TRUE)</code>。</p>
+<ul>
+<li><code>ps_alpha_exclude_target()</code> 会在拟合参照时依次剔除每一条选定的 Known 通路，用于检查预先指定的目标通路对自身参照的影响有多大。</li>
+<li><code>ps_alpha_gene_sensitivity()</code> 每次从拟合输入中移除一个基因，并在固定市场下评估 α 的变化，适用于拥有受支持的共同参照的 Known 目标通路。</li>
+<li><code>ps_alpha_from_coordinates()</code> 用于根据已准备好的坐标估计 α，仅在你能够提供同一分析单元上的支持计数时使用。</li>
+</ul>
+<p><a href="../../assets/native_gallery/target_loo.png">已保存的目标剔除图</a> · <a href="../../assets/native_gallery/gene_sensitivity.png">已保存的基因敏感性图</a> · <a href="../../assets/paired/paired_target_loo.png">已保存的配对目标剔除图</a></p>
+<p><strong>投影。</strong></p>
+<ul>
+<li><code>ps_project_sc()</code> 可将在 metacell 上拟合的单细胞字典映射回单个细胞。使用时请配合兼容的细胞计数矩阵和已保存的单细胞拟合结果。</li>
+<li><code>ps_project_spatial()</code> 可将已保存且兼容的单细胞或空间字典应用到另一套空间数据集的 spot 或细胞上，适用于科学比较需要固定字典的场景。</li>
+<li><code>ps_project_bulk()</code> 可将冻结的 bulk 字典应用到留出样本上。常规分析中，请直接拟合新的 bulk 数据集。</li>
+</ul>
+<p><strong>提取结果。</strong></p>
+<ul>
+<li><code>ps_known_coefficient_share()</code> 会计算每个 Known 系数占同一分析单元内全部 Known 系数之和的百分比，可用于导出 Share 矩阵。</li>
+<li><code>ps_aggregate_units()</code> 按声明的样本或患者 ID 对已拟合的分析单元进行分组，适用于科学比较定义在该分组层面的情况。</li>
+</ul>
+<p><strong>绘制已保存的结果。</strong></p>
+<ul>
+<li><code>ps_share_stack_plot()</code> 根据已保存的结果绘制堆叠汇总图。<code>ps_overview_plot(type = "composition")</code> 绘制组成图。解读两种图时均需核对分母。如果返回的 <code>p</code> 是列表，请取出其中一张图（如 <code>p$allpath</code>）再显示或保存。</li>
+<li><code>ps_render_market()</code> 用于直接绘制表格中已有的市场坐标。若要重绘已保存的市场结果，请使用 <code>ps_market_plot(saved_result, ...)</code>。</li>
+<li><code>ps_pathway_corr_plot()</code> 以数值矩阵为输入，绘制通路间的相关性矩阵。若要考察已拟合程序与表型的关联，请使用 <code>ps_phenotype_plot()</code>。</li>
+</ul>
+</details>
+<details class="reference-topic">
+<summary><h2 id="10-gsea基于完整排序的注释">10. GSEA：基于完整排序的注释</h2></summary>
+<p><a id="tutorial-section-11"></a> <a id="10-gsea-annotation-from-a-complete-ranking"></a> <a id="10-gsea对完整基因排序做注释"></a></p>
+<p>此图的横轴是 <strong>NES，而不是 Activity、Share 或 alpha</strong>。请从已完成差异表达分析得到的<strong>所有检验基因的完整表格</strong>出发（包含不显著的基因），再从中选择一个带正负号的排序列：</p>
+<pre class="r"><code>gene_results &lt;- read.csv(file.path(figure_folder, &quot;gene_DE_all.csv&quot;),
+  check.names = FALSE, stringsAsFactors = FALSE)
+gsea &lt;- ps_gsea(gene_results, gene_sets = &quot;go:bp&quot;, species = &quot;human&quot;,
+  gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;,
+  direction = &quot;both&quot;, top_n = 10, min_size = 15, max_size = 500, seed = 1)
+print(gsea$plot)
+gsea$status
+save_view(gsea, &quot;gsea_ranked_genes&quot;)</code></pre>
+<p>这段从第 6 节导出的 <code>gene_DE_all.csv</code> 读入完整排序，<code>gene</code> 是基因符号，<code>delta</code> 是带方向的表达差值。使用其他差异表达表时，按实际列名修改 <code>gene_column</code> 和 <code>rank_column</code>。</p>
+<p>读图时，纵轴对应基因集，横轴对应归一化富集分数（NES）。颜色标示富集位于带符号排序的高端还是低端，阴影深浅和标注的 FDR 反映校正后的 P 值。所有点的大小一致，零线表示任一方向均无富集。解读正负号时必须结合原始表达对比的方向，一旦反转比较方向，正 NES 的含义也会随之改变。使用 <code>direction="up"</code> 或 <code>"down"</code> 可以只展示其中一端。使用 <code>"both"</code> 时，两端会共享<strong>总数</strong> <code>top_n</code>。无论图中如何展示，返回的表格都会完整保留两个方向的结果。</p>
+<p>如果想改为注释保留的 Unknown 模块：</p>
+<p>先运行 <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code> 安装 fgsea。注释 Unknown 模块前，先用 <code>ps_pathways(psobj, "unknown")</code> 查看拟合保留的模块。</p>
+<pre class="r"><code>unknown_ids &lt;- ps_pathways(psobj, &quot;unknown&quot;)
+if (!length(unknown_ids)) stop(&quot;No retained Unknown core: skip its GSEA annotation.&quot;)
+gsea &lt;- ps_gsea(psobj, pathway = unknown_ids[[1]],
+  gene_sets = &quot;go:bp&quot;, species = &quot;human&quot;, direction = &quot;both&quot;, top_n = 10)
+print(gsea$plot)
+save_view(gsea, &quot;gsea_unknown_core&quot;)</code></pre>
+<p>富集分析按该模块在全部发现基因上的 NMF 载荷给基因排序。这一步需要安装 <code>fgsea</code>，并提供与数据同物种的预设基因集、GMT 或命名列表。结果给出每个可评估基因集的 NES 和 FDR。出现 NE 时，在 <code>gsea$status</code>、<code>table$status</code>、<code>$ranks</code> 和 <code>$parameters</code> 里查看是重叠不足还是排序基因过少。</p>
+<p><code>ps_gsea()</code> 是一个富集分析步骤，支持 GO 生物学过程（<code>go:bp</code>，默认）、分子功能（<code>go:mf</code>）和细胞组分（<code>go:cc</code>）。</p>
+<p>富集分析引用：<a href="https://doi.org/10.1101/060012">fgsea (Korotkevich, Sukhov &amp; Sergushichev, bioRxiv preprint)</a>。如果通过 msigdbr 获取预设基因集，还应引用 <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, package citation)</a> 并记录所用 MSigDB 版本。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="11-空间数据把数值画回组织切片">11. 空间数据：把数值画回组织切片</h2></summary>
+<p><a id="占完整输入的分配份额空间图"></a> <a id="tutorial-section-12"></a> <a id="11-spatial-values-on-preserved-tissue-geometry"></a> <a id="11-空间图保留组织几何不猜配准"></a></p>
+<a id="11-空间数据在组织几何结构上保留数值"></a>
+<a id="空间 Share 图"></a>
+<p>要绘制组织图，请从<a href="08-spatial-10x.html">空间流程</a>取得包含组织信息的空间 <code>psobj</code>。bulk 拟合或普通单细胞 RNA 拟合缺少这里要用的组织信息。把<strong>空间 ps_result.rds</strong> 读入 R 时请用一个新名字，这样仍可使用前面的 bulk 对象。</p>
+<p>打开已保存的空间拟合结果，并从中挑选一张组织图像。</p>
+<p>在文件选择器中选中空间流程生成的 <code>ps_result.rds</code>。若想查看其中包含哪些图像，可运行 <code>names(spatial_psobj$seurat@images)</code>。示例会将第一张图像的名称存入 <code>image_id</code>。</p>
+<pre class="r"><code>spatial_psobj &lt;- readRDS(file.choose())
+spatial_pathway &lt;- ps_pathways(spatial_psobj, &quot;known&quot;)[[1]]
+names(spatial_psobj$seurat@images)
+image_id &lt;- names(spatial_psobj$seurat@images)[[1]]
+p &lt;- ps_spatial_plot(spatial_psobj, pathway = spatial_pathway,
+  measure = &quot;activity&quot;, image = image_id, image_scale = &quot;lowres&quot;)
+print(p)
+save_view(p, &quot;spatial_activity&quot;)</code></pre>
+<p>在第一张图中，颜色表示 Activity。下一个代码块会沿用相同的空间布局，改为展示 Share。</p>
+<p><a id="allocation-share-of-total-input-map"></a> <a id="占总输入的分配比例图"></a> <a id="在组织上查看通路的表达分配比例"></a></p>
+<h3 id="空间-share-图">空间 Share 图</h3>
+<p>使用同一张组织图像，对比 Share 与 Activity 的空间分布。</p>
+<pre class="r"><code>p &lt;- ps_spatial_plot(spatial_psobj, pathway = spatial_pathway,
+  measure = &quot;known_share&quot;, image = image_id, image_scale = &quot;lowres&quot;)
+print(p)
+save_view(p, &quot;spatial_known_share&quot;)
+attr(p, &quot;ps_spatial_info&quot;)</code></pre>
+<p>具备受支持的图像和坐标时，你应当能在组织位置上看到 Activity 或 Share。</p>
+<p>颜色表示所选的连续 Activity 或 Share。位置和大小来自存储的 spot、bin 或细胞几何信息。比较不同图之前，请先核对各自的颜色条，因为在默认缩放下，相同的色度可能对应不同的数值。做定量比较时，请直接查阅来源数值表。</p>
+<p>支持的布局包括<strong>栅格图像上的 VisiumV1/VisiumV2 圆形</strong>、<strong>栅格上的官方 Visium HD 方形 bin</strong>、<strong>以点显示的 FOV 质心</strong>以及 <strong>FOV 分割多边形</strong>。坐标换算方面，Visium 的横轴为全分辨率像素列 × 图像缩放因子，纵轴为图像高度 − 像素行 × 缩放因子，FOV 则遵循 Seurat 5.3 的 <code>ImageDimPlot(flip_xy=TRUE)</code>，横轴为源 Y，纵轴为源 X。绘图过程不会施加推断的旋转、平移或拟合配准。FOV 图会标为 <strong>Cell centroids（细胞中心）</strong>或 <strong>Cell outlines（细胞轮廓）</strong>。如果需要在多个 FOV 边界中挑选，请在 <code>boundary="..."</code> 中填写存储的名称。</p>
+<p>请使用保留了 Seurat 几何结构、且对所选图像中每个条形码都有对应评分行的空间 <code>psobj</code>。如果缺少评分行、图像类别不受支持、Visium 架构未知、缩放因子无效，或存在落在图像外部的 spot，函数都会直接中止，而不会只绘制重叠部分。当包含多张图像时，必须明确指定 <code>image</code>。<code>ps_data</code> 保存绘图使用的数值和坐标。<code>ps_spatial_info</code> 记录所选图像及其缩放信息，对于 VisiumV2 图像还记录坐标的解释方式。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="12-可选-umap-适配器外部-seurat-图形">12. 可选 UMAP 适配器：外部 Seurat 图形</h2></summary>
+<p><a id="tutorial-section-13"></a> <a id="12-optional-umap-adapter-external-seurat-graphics"></a> <a id="12-可选-umap明确使用外部-seurat-绘图"></a></p>
+<p>下面的 UMAP 图使用 Seurat 的坐标和绘图函数。如果你已有保留了 Seurat 对象的单细胞拟合结果，<strong>并且已经计算好 UMAP</strong>，下面的代码会调用公开的 Seurat 函数，将单个 Activity 评分与细胞精确对齐，并作为一列添加到对象副本中。绘图沿用已有拟合和 UMAP 坐标。</p>
+<p>先在 R Console 运行 <code>names(psobj$seurat@reductions)</code>。结果里有 <code>"umap"</code> 时继续下方代码。第 07 章的 PBMC3k 拟合未计算 UMAP，可按<a href="22-single-cell-visualization.html">第 22 章的绘图脚本路线</a>使用固定坐标。</p>
+<pre class="r"><code>seurat_view &lt;- psobj$seurat
+
+# 按细胞条形码匹配通路 Activity 与 UMAP 坐标
+cells &lt;- colnames(seurat_view)
+seurat_view$PS_activity_view &lt;- psobj$activity[cells, pathway_id]
+
+# 画通路 Activity 的 UMAP 图
+p &lt;- Seurat::FeaturePlot(seurat_view, features = &quot;PS_activity_view&quot;,
+  reduction = &quot;umap&quot;, combine = FALSE)[[1]]
+print(p)
+saveRDS(p, file.path(figure_folder, &quot;seurat_umap_activity_plot.rds&quot;))
+write.csv(data.frame(cell = cells, activity = psobj$activity[cells, pathway_id],
+  Seurat::Embeddings(seurat_view, &quot;umap&quot;)[cells, , drop = FALSE]),
+  file.path(figure_folder, &quot;seurat_umap_activity_table.csv&quot;), row.names = FALSE)
+ggplot2::ggsave(file.path(figure_folder, &quot;seurat_umap_activity.png&quot;), p,
+  width = 7, height = 6, dpi = 600)</code></pre>
+<p>每个点代表一个细胞。X 和 Y 是嵌入坐标，颜色表示 Activity，点大小由绘图设置决定。如果元数据中已有 <code>cell_type</code> 列，可用 <code>Seurat::DimPlot(..., group.by="cell_type")</code> 显示这些标签。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="13-设置参考成功画出第一张图后再看">13. 设置参考（成功画出第一张图后再看）</h2></summary>
+<p><a id="tutorial-section-14"></a> <a id="13-settings-reference-after-your-first-successful-figure"></a> <a id="13-第一张图成功后再看完整参数"></a></p>
+<p><code>...</code> 中不受支持或拼写错误的参数会被直接拒绝。建议每次只修改一个设置，另存为新文件名，并保留完整的来源表。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>函数</th>
+<th>支持的设置与默认值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>概览组成图</td>
+<td><code>top_n=min(20, number of Known)</code>，必填 <code>group.by</code>，<code>title</code>，离散成分 <code>palette</code></td>
+</tr>
+<tr>
+<td>概览 Unknown 图</td>
+<td>全部保留的 Unknown，必填 <code>group.by</code>，<code>title</code>，离散 <code>palette</code>，<code>top_n</code> 不是 Unknown 显示选择器</td>
+</tr>
+<tr>
+<td>概览表型图</td>
+<td>必填 <code>phenotype_type</code>，<code>measure="activity"/"known_share"</code>，<code>method="pearson"/"spearman"</code>，<code>use_fdr=FALSE</code>、<code>p_threshold=.05</code>、<code>show_nonsignificant=TRUE</code>，可选 <code>top_n</code>、<code>title</code>、发散色板 <code>palette</code></td>
+</tr>
+<tr>
+<td>通路棒棒糖图</td>
+<td><code>measure="activity"</code>，<code>test="wilcoxon"/"welch_t"/"limma"/"none"</code>，<code>diff_stat="median"/"mean"</code>，<code>top_n=20</code>（上限为表格行数），<code>use_fdr=FALSE</code>、<code>p_threshold=.05</code>、<code>alpha_non_sig=.28</code>，<code>title</code>、<code>palette</code>、<code>paired_by</code></td>
+</tr>
+<tr>
+<td>通路 delta 图</td>
+<td><code>measure="activity"</code>，隐式选择通路时用 <code>top_n=12</code>，<code>plot_type="boxplot"/"violin"</code>，<code>point_alpha=.55</code>（设为 0 可隐藏点），<code>ncol=min(3, pathways)</code>，<code>title</code>、<code>palette</code>、<code>paired_by</code>，无检验标签</td>
+</tr>
+<tr>
+<td>基因推断</td>
+<td><code>ps_find_markers()</code>，method=“limma”（默认）/“edger”/“wilcoxon”/“welch_t”/“none”，counts、paired_by，adjustment_scope=“all”（默认）/“selected”</td>
+</tr>
+<tr>
+<td>基因图</td>
+<td><code>ps_gene_plot(markers, pathway=...)</code>，仅渲染已保存结果，top_n=30、use_fdr=TRUE、p_threshold=.05，label=“effect”/“p”/“fdr”/“none”，genes、title、palette、output</td>
+</tr>
+<tr>
+<td>市场图</td>
+<td><code>sparse_min_nonzero=10</code>、<code>sparse_min_fraction=.05</code>，<code>control_total_load=TRUE</code>，<code>market_model="bounded_logit_lm"/"rlm"/"lm"/"theil_sen"</code>、<code>market_weighting="energy"/"uniform"</code>，<code>x_tolerance=.01</code>、<code>y_tolerance=.01</code>（边界带），<code>top_per_quadrant=3</code>、<code>label_unknown_top_n=10</code>、<code>label_size=2.7</code>、<code>point_size=2.2</code>、<code>size_by="none"/"abs_alpha"</code>、<code>point_size_range=c(1.8,6)</code>、<code>show_residual_segments=FALSE</code>、<code>label_format="pretty"/"id"</code>、<code>title</code>、语义 Q1 至 Q4 <code>palette</code>、<code>output</code></td>
+</tr>
+<tr>
+<td>GSEA</td>
+<td>富集预设（<code>go:bp</code> [默认]、<code>go:mf</code>、<code>go:cc</code>、<code>hallmark</code>、<code>kegg</code>、<code>reactome</code>）、GMT 或命名列表，<code>species="human"/"mouse"</code>，用于 Unknown 的 <code>gene_column</code>、<code>rank_column</code>、<code>pathway</code>，<code>top_n=10</code>、<code>direction="both"/"up"/"down"</code>、<code>min_size=15</code>、<code>max_size=500</code>、<code>seed=1</code>、语义 <code>palette</code></td>
+</tr>
+<tr>
+<td>空间图</td>
+<td><code>measure="activity"/"known_share"</code>，<code>image</code>、<code>image_scale="lowres"/"hires"</code>、精确 FOV <code>boundary</code>，<code>spot_alpha=1</code>、<code>border_colour="#F7F7F7"</code>、<code>border_width=.15</code>、<code>na_colour="#B7BCC4"</code>、<code>point_size=.45</code>（FOV 质心），<code>title</code>、<code>legend_title</code>、连续色板 <code>palette</code></td>
+</tr>
+</tbody>
+</table>
+<p>基因图默认显示 BH q 值，通路和表型图默认显示未校正 P 值。设置 <code>use_fdr = TRUE</code> 可显示 BH q 值。</p>
+<p>默认 α 参照先将关联值变换到 logit 尺度拟合线性回归，再将预测值还原到 −1 至 1。</p>
+<p>能量加权通过 <code>sqrt(dShare^2+dStrength^2)</code> 依赖于坐标尺度，而均匀加权则为每个市场点赋予相同的权重。</p>
+<p>其他模型均为受支持的备选项。<code>theil_sen</code> 需要同时设 <code>market_weighting = "uniform"</code>。请记录结果表中的 <code>market_model</code>、<code>market_model_id</code> 和 <code>weight_source</code>，以明确实际采用的拟合模型。若设为 <code>alpha=FALSE</code>，即使传入了模型参数也不会拟合市场。使用 <code>limma</code> 时需要安装对应的软件包，它可拟合指定的两组比较（可选加入配对固定效应），但不接受任意临床设计矩阵。</p>
+<p>对于组成图、Unknown 图、通路图和基因图中的离散类别，可以使用 <code>palette="color1"</code> 到 <code>"color10"</code>，也可以自行提供命名颜色（每个色板目录最多支持 50 个类别）。市场图、GSEA 和敏感性图中的方向与象限<strong>不接受分类色板目录</strong>，请分别为 Q1 至 Q4、up/down/neutral 或 positive/negative/zero 准确指定颜色。表型热图需要使用 <code>low/mid/high</code>，空间图则至少需要两种渐变色。配色时请确认每种颜色都对应正确的量。</p>
+<p>配色用 <code>yting_palette()</code>，绘图主题用 <code>theme_yting()</code>。例如，<code>yting_palette("category")</code> 返回按类别命名的颜色，<code>theme_yting(base_size = 10)</code> 设置字号。</p>
+<p>HALS NMF 使用单线程，<code>num_cores</code> 控制 NNLS 和投影的线程数。</p>
+<p>Reactome 基因集的合并和剔除记录见<a href="03-input-formats.html#tutorial-section-03">拟合预设</a>。</p>
+</details>
+<details class="reference-topic">
+<summary><h2 id="14-保存检查与故障排查">14. 保存、检查与故障排查</h2></summary>
+<p><a id="tutorial-section-15"></a> <a id="14-save-inspect-and-troubleshoot"></a> <a id="14-保存核对和常见问题"></a></p>
+<p><code>save_view</code> 保存图形、结果 RDS 和来源表。<code>output="both"</code> 通常返回 <code>$plot</code> 和 <code>$table</code>；通路图和空间图的来源表在 ggplot 属性中。</p>
+<p>GSEA 的 RDS 保留完整排序、参数和 leading-edge 基因列表。CSV 可用 Excel 查看。</p>
+<p>检查完 PNG 后，还可以导出矢量 PDF：</p>
+<pre class="r"><code>p &lt;- view$plot
+width &lt;- attr(p, &quot;ps_recommended_width_in&quot;, exact = TRUE)
+height &lt;- attr(p, &quot;ps_recommended_height_in&quot;, exact = TRUE)
+if (is.null(width)) width &lt;- 9
+if (is.null(height)) height &lt;- 7
+ggplot2::ggsave(file.path(figure_folder, &quot;figure.pdf&quot;), plot = p,
+  device = grDevices::cairo_pdf, width = width, height = height)</code></pre>
+<p>对于通路图和空间图，直接从返回的 ggplot 对象 <code>p</code> 开始，跳过第一行即可。PNG 是默认的便携格式，导出 PDF 时则可能需要可用的 Cairo 和字体配置。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>提示信息或问题</th>
+<th>首选处理步骤</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>could not find function</code></td>
+<td>运行 <code>library(PathwaySpectra)</code>，检查版本号，并使用本页列出的导出函数名</td>
+</tr>
+<tr>
+<td>缺少分组列</td>
+<td>运行 <code>names(metadata)</code>，并将 <code>group_column</code> 设为精确的列名</td>
+</tr>
+<tr>
+<td>缺少参照组或比较组</td>
+<td>运行 <code>table(metadata[[group_column]],useNA="ifany")</code>，并复制精确的分组标签</td>
+</tr>
+<tr>
+<td>元数据未覆盖所有待绘单元</td>
+<td>打开同一次运行的对齐元数据，切勿仅凭行顺序进行匹配</td>
+</tr>
+<tr>
+<td>分析单元内标签不唯一</td>
+<td>基于正确标签构建 pseudobulk 后重新拟合，不要把细胞标签硬套到混合单元上</td>
+</tr>
+<tr>
+<td>没有 Unknown 模块</td>
+<td>直接跳过 Unknown 图，这属于正常的拟合结果</td>
+</tr>
+<tr>
+<td>缺少分析尺度表达数据，或基线不匹配</td>
+<td>重新打开原始且兼容的已保存拟合结果，不要替换其中的矩阵</td>
+</tr>
+<tr>
+<td>出现 NE、颜色变淡的行，或点数极少乃至无点</td>
+<td>查看完整 CSV 中的状态，检查重复数、常数项、有限值和模型支持条件</td>
+</tr>
+<tr>
+<td>不支持连续色板或方向色板</td>
+<td>改用 <code>low/mid/high</code> 或渐变色，不要将 <code>color1</code> 用于连续或方向尺度</td>
+</tr>
+<tr>
+<td>空间条形码、架构或范围报错中止</td>
+<td>使用完整且受支持的空间数据以及文档记录的适配器，不要丢弃 ID 或调整坐标来强行拟合</td>
+</tr>
+<tr>
+<td>GSEA 诊断面板</td>
+<td>查看 <code>$status</code> 和 <code>$parameters</code>，检查是否具备完整的带符号排序、足够的基因重叠、正确的物种以及所需依赖包</td>
+</tr>
+<tr>
+<td>图形过于拥挤</td>
+<td>用 <code>top_n</code> 减少显示条目或减少标签，以更大尺寸导出，并保留完整的来源表，不要过滤掉反方向的结果</td>
+</tr>
+</tbody>
+</table>
+<p>向 AI 提问时附完整报错和样本表列名。</p>
+<p>请先通过 <a href="04-ai-assisted.html">AI 帮助与环境检查</a>获取你实际环境的报告，再将其粘贴到下方栏位中，不要照抄本教程中的版本号。</p>
+<pre class="text"><code>我的实际 R 和包环境为[粘贴环境检查完整输出，包括真实 PathwaySpectra 版本]，并打开同一次运行的 ps_result.rds 和 aligned_metadata.csv。我是湿实验新手，实验问题是[问题]，group 列是[列名]，reference 是[对照标签]，comparison 是[处理标签]，拟合 pathway ID 是[ID]。使用[函数/模式]时报错/状态为[完整文本]。请给出第一步可复制的修复，只用已安装包的导出函数和 R。保护原拟合，解释显示单位、分母及坐标颜色大小，保留 NE/unsupported；不要编造 metadata、Unknown、UMAP，也不能把 alpha 写成因果或显著性。把完整源表、结果 RDS 和图保存到新文件夹。</code></pre>
+</details>
+<details class="reference-topic">
+<summary><h2 id="效应量区间与基因检验">15. 效应量、区间与基因检验</h2></summary>
+<p><a id="effects-and-tests"></a> <a id="effects-intervals-and-gene-tests"></a> <a id="效应区间与基因检验"></a></p>
+<p>通路棒棒糖图默认使用 Wilcoxon 检验进行组间比较，表型图默认使用 Pearson 相关评估关联，两者默认都显示未经多重检验校正的 P 值。分析基因时，请先运行 <code>ps_find_markers()</code>（默认方法需要 limma，可运行 <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>），基因图则默认以 BH q 值展示已保存的结果。若只需不含 P 值或 q 值的描述性基因结果，请使用 <code>method="none"</code>。</p>
+<p>小样本情况下，图形标签使用 Hedges’ g，表格仍同时保留 d，配对效应则基于参与者内部的差值计算。反演非中心 t 分布可得到总体标准化效应量的 95% 置信区间。该区间对 d 和 g 相同且不作多重检验校正，前提是独立分组服从正态分布且方差齐性，或配对差值服从正态分布。在通路图上，点的大小仍以原始单位表示 <code>abs(plot_delta)</code>。详见<a href="26-my-data-workflow.html#gene-tests">定义与计数 DE 路线</a>。关于 Activity、Share 和 α，见<a href="20-model-and-estimands.html">模型与估计目标</a>。</p>
+</details>
+<hr />
+<p><a href="18-plotting.html">返回引导式绘图</a> · <a href="17-run-ps.html">拟合已准备的数据</a> · <a href="../../articles/home-zh.html">首页</a></p>
+</main>
+<script>
+(() => {
+  const bar = document.querySelector(".reference-buttons");
+  bar.hidden = false;
+  bar.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button) document.querySelectorAll("main details").forEach(section => {
+      section.open = button.dataset.mode === "open";
+    });
+  });
+  function revealTopic() {
+    if (!location.hash) return;
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const target = document.getElementById(id);
+    if (!target) return;
+    let parent = target.closest("details");
+    if (!parent) return;
+    while (parent) {
+      parent.open = true;
+      parent = parent.parentElement.closest("details");
+    }
+    (target.matches("a:empty") ? target.closest("details") : target).scrollIntoView();
+  }
+  window.addEventListener("hashchange", revealTopic);
+  revealTopic();
+})();
+</script>
+</body></html>

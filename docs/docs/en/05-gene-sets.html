@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Choosing gene sets</title><link rel="stylesheet" href="../../tutorial.css"><style>
+.cancer-links{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem .6rem;margin:.8rem 0}
+.cancer-links a{display:block;padding:.2rem 0;font-weight:500;text-align:center}
+.cancer-links a:hover,.cancer-links a:focus{background:var(--tint);border-radius:.3rem}
+@media(max-width:43rem){.cancer-links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:21rem){.cancer-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body><nav><a href="../../articles/home-en.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/05-gene-sets.html">中文</a></nav><main>
+<h1 id="gene-sets">Choosing gene sets</h1>
+<h2 id="built-in">Built-in options</h2>
+<p>PathwaySpectra loads these collections through <code>msigdbr</code>. You don’t need to download a GMT file.</p>
+<ul>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/26771021/">Hallmark</a> covers 50 common biological processes. Start here for an overview. <code>gene_sets = "hallmark"</code> (default)</li>
+<li><a href="https://academic.oup.com/nar/article/28/1/27/2384332">KEGG Legacy</a> covers classic metabolic and signaling pathways. <code>gene_sets = "kegg"</code></li>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> breaks broad processes into more specific steps. <code>gene_sets = "reactome"</code></li>
+</ul>
+<h2 id="downloads">Gene sets for human samples</h2>
+<p>Run <code>getwd()</code> in R. Save the GMT file in that folder without changing its name. These gene sets use human gene symbols.</p>
+<h3 id="nichenet"><a href="https://www.nature.com/articles/s41592-019-0667-5">NicheNet</a> · Cytokines and other ligands</h3>
+<p>Explore the downstream response to ligands such as IFN-γ and IL-15.</p>
+<p><a href="../../data/gene_sets/nichenet.gmt" download>Download nichenet.gmt</a>, then set <code>gene_sets = "nichenet.gmt"</code> in <code>ps_fit_bulk()</code>.</p>
+<p><small>We selected the top 50 predicted target genes for each of 49 ligands using <a href="https://doi.org/10.5281/zenodo.7074291">NicheNet v2 networks (Robin Browaeys, 2022)</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small></p>
+<h3 id="consensustme"><a href="https://pubmed.ncbi.nlm.nih.gov/31641033/">ConsensusTME</a> · Tumor microenvironment</h3>
+<p>Compare immune and stromal cell signals across tumor samples using markers for your cancer type. The scores do not measure cell proportions.</p>
+<p>Click a cancer abbreviation to download its GMT file.</p>
+<div class="cancer-links">
+<a href="../../data/gene_sets/ConsensusTME_ACC.gmt" download>ACC</a>
+<a href="../../data/gene_sets/ConsensusTME_BLCA.gmt" download>BLCA</a>
+<a href="../../data/gene_sets/ConsensusTME_BRCA.gmt" download>BRCA</a>
+<a href="../../data/gene_sets/ConsensusTME_CESC.gmt" download>CESC</a>
+<a href="../../data/gene_sets/ConsensusTME_CHOL.gmt" download>CHOL</a>
+<a href="../../data/gene_sets/ConsensusTME_COAD.gmt" download>COAD</a>
+<a href="../../data/gene_sets/ConsensusTME_DLBC.gmt" download>DLBC</a>
+<a href="../../data/gene_sets/ConsensusTME_ESCA.gmt" download>ESCA</a>
+<a href="../../data/gene_sets/ConsensusTME_GBM.gmt" download>GBM</a>
+<a href="../../data/gene_sets/ConsensusTME_HNSC.gmt" download>HNSC</a>
+<a href="../../data/gene_sets/ConsensusTME_KICH.gmt" download>KICH</a>
+<a href="../../data/gene_sets/ConsensusTME_KIRC.gmt" download>KIRC</a>
+<a href="../../data/gene_sets/ConsensusTME_KIRP.gmt" download>KIRP</a>
+<a href="../../data/gene_sets/ConsensusTME_LGG.gmt" download>LGG</a>
+<a href="../../data/gene_sets/ConsensusTME_LIHC.gmt" download>LIHC</a>
+<a href="../../data/gene_sets/ConsensusTME_LUAD.gmt" download>LUAD</a>
+<a href="../../data/gene_sets/ConsensusTME_LUSC.gmt" download>LUSC</a>
+<a href="../../data/gene_sets/ConsensusTME_MESO.gmt" download>MESO</a>
+<a href="../../data/gene_sets/ConsensusTME_OV.gmt" download>OV</a>
+<a href="../../data/gene_sets/ConsensusTME_PAAD.gmt" download>PAAD</a>
+<a href="../../data/gene_sets/ConsensusTME_PCPG.gmt" download>PCPG</a>
+<a href="../../data/gene_sets/ConsensusTME_PRAD.gmt" download>PRAD</a>
+<a href="../../data/gene_sets/ConsensusTME_READ.gmt" download>READ</a>
+<a href="../../data/gene_sets/ConsensusTME_SARC.gmt" download>SARC</a>
+<a href="../../data/gene_sets/ConsensusTME_SKCM.gmt" download>SKCM</a>
+<a href="../../data/gene_sets/ConsensusTME_STAD.gmt" download>STAD</a>
+<a href="../../data/gene_sets/ConsensusTME_TGCT.gmt" download>TGCT</a>
+<a href="../../data/gene_sets/ConsensusTME_THCA.gmt" download>THCA</a>
+<a href="../../data/gene_sets/ConsensusTME_THYM.gmt" download>THYM</a>
+<a href="../../data/gene_sets/ConsensusTME_UCEC.gmt" download>UCEC</a>
+<a href="../../data/gene_sets/ConsensusTME_UCS.gmt" download>UCS</a>
+<a href="../../data/gene_sets/ConsensusTME_UVM.gmt" download>UVM</a>
+</div>
+<p>For cutaneous melanoma (SKCM), use <code>gene_sets = "ConsensusTME_SKCM.gmt"</code>.</p>
+<p><small>Each file includes the nonempty marker sets for that cancer type from the <a href="https://github.com/cansysbio/ConsensusTME/tree/6e14ba3d09e39d48b5b9a6b5fa9cd10296cce06a">original ConsensusTME table</a> (<a href="../../LICENSE">GPL-3</a>) except <code>Immune_Score</code>. Most files contain 18 marker sets. DLBC has 17, THYM has 16 and UVM has 3.</small></p>
+</main></body></html>

@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Glossary: what these terms mean</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/10-glossary.html">中文</a></nav><main>
+<p><a id="glossary-what-these-words-mean"></a></p>
+<h1 id="glossary-what-these-terms-mean">Glossary: what these terms mean</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/10-glossary.html">中文</a> · <a href="00-start-here.html">Start here</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">Experiments and sequencing files</a></li>
+<li><a href="#tutorial-section-02">Tables and identifiers</a></li>
+<li><a href="#tutorial-section-03">Interface, code, and saved files</a></li>
+<li><a href="#tutorial-section-04">PathwaySpectra results</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>For an introduction, see <a href="12-understand-ps.html">genes, pathways, and PathwaySpectra</a>. To request files from a provider, see <a href="11-from-sequencing-to-ps.html">data preparation</a>.</p>
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="experiments-and-sequencing-files">Experiments and sequencing files</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Common source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gene</td>
+<td>Basic unit of genetic information, listed individually in expression analysis</td>
+<td>Reference annotation supplies gene names, and the experiment measures their expression</td>
+</tr>
+<tr>
+<td>RNA-seq</td>
+<td>Sequencing technology used to estimate RNA abundance in a sample</td>
+<td>Laboratory or sequencing company</td>
+</tr>
+<tr>
+<td>Bulk RNA-seq</td>
+<td>Measures pooled RNA from many cells together</td>
+<td>Delivered by the sequencing provider, with each column of the resulting bulk matrix typically corresponding to one sample</td>
+</tr>
+<tr>
+<td>Single cell</td>
+<td>Measures RNA from individual cells</td>
+<td>Delivered by the sequencing provider, with each column of the resulting matrix typically corresponding to one cell</td>
+</tr>
+<tr>
+<td>Spatial sequencing</td>
+<td>Measures RNA across locations in a tissue while retaining spatial coordinates</td>
+<td>Delivered by the sequencing provider, and matching position and image files should also be requested from them</td>
+</tr>
+<tr>
+<td>Read</td>
+<td>Short sequence output by a sequencer, with paired-end sequencing reading both ends of a fragment</td>
+<td>Sequencer</td>
+</tr>
+<tr>
+<td>FASTQ, <code>.fastq</code>, <code>.fq</code></td>
+<td>Stores read sequences along with base-by-base sequencing quality</td>
+<td>Upstream output from the sequencing company, requiring preprocessing before PathwaySpectra</td>
+</tr>
+<tr>
+<td><code>.gz</code></td>
+<td>A file compressed with gzip</td>
+<td>Common for FASTQ and matrix files. Many tools read it directly</td>
+</tr>
+<tr>
+<td>BAM</td>
+<td>Records how reads align to a reference sequence along with related metadata</td>
+<td>Upstream analysis, usually an intermediate file</td>
+</tr>
+<tr>
+<td>Reference genome</td>
+<td>Reference sequence used to map reads</td>
+<td>Sequencing company or analyst should specify the exact version used</td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td>Describes gene coordinates, names, and transcripts</td>
+<td>Sequencing company or public database, commonly a GTF/GFF file</td>
+</tr>
+<tr>
+<td>Transcript</td>
+<td>One RNA isoform transcribed from a gene</td>
+<td>Some quantification tools report expression for each transcript</td>
+</tr>
+<tr>
+<td>Counts</td>
+<td>Number of reads, fragments, or molecules tallied per gene in each sample, depending on the assay</td>
+<td>Sequencing company should specify the exact counting method</td>
+</tr>
+<tr>
+<td>Raw counts</td>
+<td>Counts without any adjustment for sequencing depth or similar factors</td>
+<td>Quantification pipeline, handled by the bulk starter script for preprocessing</td>
+</tr>
+<tr>
+<td>UMI</td>
+<td>Tag marking duplicate reads derived from the same original molecule</td>
+<td>Common in single-cell sequencing, where UMI counts estimate deduplicated captured molecules rather than all RNA and differ from read counts</td>
+</tr>
+<tr>
+<td>TPM</td>
+<td>Expression unit adjusted for both gene length and total abundance</td>
+<td>Sequencing company, requiring verification of whether values are linear or already transformed</td>
+</tr>
+<tr>
+<td>FPKM/RPKM</td>
+<td>Two other expression units adjusted for gene length and sequencing depth</td>
+<td>Supplied by the sequencing company, so check how values were processed before converting them for PathwaySpectra</td>
+</tr>
+<tr>
+<td>CPM</td>
+<td>Counts scaled to a per-million basis</td>
+<td>Sequencing company or R, potentially including extra normalization steps</td>
+</tr>
+<tr>
+<td>Normalization</td>
+<td>Adjusting numerical values according to an explicit rule to make them comparable, with multiple methods available</td>
+<td>Sequencing company or analyst should specify the method applied</td>
+</tr>
+<tr>
+<td>TMM</td>
+<td>A method for adjusting count scaling across samples</td>
+<td>edgeR, already included in the accompanying bulk counts workflow</td>
+</tr>
+<tr>
+<td>Log</td>
+<td>A transformation that compresses wide numerical ranges, with <code>log2(x+1)</code> being one specific form</td>
+<td>Sequencing company or code, never apply log again on top of an unknown prior transformation</td>
+</tr>
+<tr>
+<td>Sequencing library</td>
+<td>Prepared biological material ready to be loaded onto a sequencer</td>
+<td>Laboratory or sequencing company, distinct from R’s <code>library()</code></td>
+</tr>
+<tr>
+<td>Library size</td>
+<td>In expression analysis, typically the total count of a single sample</td>
+<td>Quantification output or code, not file size</td>
+</tr>
+<tr>
+<td>Batch</td>
+<td>Samples processed together at the same time, in the same experimental run, or on the same platform</td>
+<td>Experimental records or the sample sheet</td>
+</tr>
+<tr>
+<td>Technical replicate</td>
+<td>Repeated measurement of the same biological material, such as sequencing the same RNA a second time</td>
+<td>Experimental records, not independent individuals</td>
+</tr>
+<tr>
+<td>Biological replicate</td>
+<td>An independent biological unit, such as a separate donor</td>
+<td>Experimental design, as many cells from a single donor do not represent multiple independent donors</td>
+</tr>
+<tr>
+<td>Spot</td>
+<td>A single measurement location in spatial data, where a standard Visium spot may cover multiple cells</td>
+<td>Spatial sequencing platform</td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-02"></a></p>
+<h2 id="tables-and-identifiers">Tables and identifiers</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Common source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matrix</td>
+<td>Numerical values arranged in rows and columns</td>
+<td>Sequencing provider, or created by importing a file into R</td>
+</tr>
+<tr>
+<td>Expression</td>
+<td>A numerical value representing the signal of a given gene in a given sample</td>
+<td>Quantification output, whose exact interpretation depends on the units</td>
+</tr>
+<tr>
+<td><code>exp</code>, <code>expression.csv</code></td>
+<td>Names used in this tutorial for the expression matrix and its CSV file</td>
+<td>Tutorial examples. In R, <code>exp()</code> is the exponential function</td>
+</tr>
+<tr>
+<td>Row</td>
+<td>A horizontal series of entries in a table</td>
+<td>Input expression tables typically have one gene per row</td>
+</tr>
+<tr>
+<td>Column</td>
+<td>A vertical series of entries</td>
+<td>Input expression tables typically have one sample per column, whereas output tables may be transposed</td>
+</tr>
+<tr>
+<td>Sample</td>
+<td>The biological material measured. A donor can contribute many cells or spots.</td>
+<td>Identifiers from experimental records or the sequencing provider</td>
+</tr>
+<tr>
+<td>Metadata</td>
+<td>A table documenting samples, group assignments, and related attributes</td>
+<td>Compiled from your study records, with the sequencing provider occasionally supplying part of it</td>
+</tr>
+<tr>
+<td><code>sample_id</code></td>
+<td>Sample identifier. In bulk data, each row has a unique ID that matches an expression matrix column. In cell or spot tables, the same sample ID can appear in multiple rows.</td>
+<td>The bulk tutorial scripts expect <code>sample_id</code>. For functions that accept a column name, specify the one in your sample table.</td>
+</tr>
+<tr>
+<td><code>gene_id</code></td>
+<td>A placeholder for the name of the ID column. The header alone does not specify the ID type.</td>
+<td>The import code reads the first column by position, so the header can vary. It matches the gene symbols, Ensembl IDs or Entrez IDs in that column to the dictionary.</td>
+</tr>
+<tr>
+<td>Gene Symbol</td>
+<td>A human-readable gene name, such as human <code>TP53</code></td>
+<td>Annotation files or the sequencing provider, checking both species and version</td>
+</tr>
+<tr>
+<td>Ensembl ID</td>
+<td>A database identifier such as human <code>ENSG00000141510</code>, spelled Ensembl</td>
+<td>Annotation files or the sequencing provider, where <code>ENST...</code> denotes transcripts and a dot suffix may indicate a version number</td>
+</tr>
+<tr>
+<td>Gene set</td>
+<td>A collection of genes interpreted together as a group</td>
+<td>Public database or study-specific definition</td>
+</tr>
+<tr>
+<td>Pathway</td>
+<td>A biological process or interaction network, usually represented here by a gene set</td>
+<td>Public database or study-specific definition</td>
+</tr>
+<tr>
+<td>Dictionary</td>
+<td>The collection of named gene sets defining each program for PathwaySpectra</td>
+<td>Preset database or local GMT file, where species and identifiers must match</td>
+</tr>
+<tr>
+<td><code>.gmt</code></td>
+<td>A plain-text file storing one gene set per line</td>
+<td>Public database or data analyst</td>
+</tr>
+<tr>
+<td><code>.csv</code></td>
+<td>A comma-separated text table that can be exported from Excel</td>
+<td>Obtain a CSV from the sequencing provider or export one from your spreadsheet. Renaming an <code>.xlsx</code> file does not convert it.</td>
+</tr>
+<tr>
+<td><code>.tsv</code></td>
+<td>A tab-separated text table</td>
+<td>Sequencing provider or public database</td>
+</tr>
+<tr>
+<td><code>.mtx</code></td>
+<td>A file storing matrix values, usually requiring companion feature and barcode files</td>
+<td>10x Genomics or an upstream processing pipeline</td>
+</tr>
+<tr>
+<td>Barcode</td>
+<td>Identifier for an individual cell or spatial measurement unit</td>
+<td>Provided by the sequencing platform, allowing you to match the matrix, metadata, and spatial positions with this barcode</td>
+</tr>
+<tr>
+<td><code>.h5</code>, HDF5</td>
+<td>A container format capable of storing a large matrix together with its identifiers</td>
+<td>10x Genomics and other platforms, as internal structures may vary across different H5 files</td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-03"></a></p>
+<h2 id="interface-code-and-saved-files">Interface, code, and saved files</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>The software environment and programming language performing the computations</td>
+</tr>
+<tr>
+<td>Rscript</td>
+<td>A utility that executes R code directly from a file</td>
+</tr>
+<tr>
+<td>RStudio</td>
+<td>An interface for opening, editing, and executing R code</td>
+</tr>
+<tr>
+<td>Console</td>
+<td>The pane in RStudio labeled <strong>Console</strong>, where R commands, outputs, and error messages are displayed</td>
+</tr>
+<tr>
+<td>Terminal</td>
+<td>An area for entering operating-system commands, typically separate from the R Console</td>
+</tr>
+<tr>
+<td>Editor / Source pane</td>
+<td>The area for editing code text, where typing or pasting code does not automatically execute it</td>
+</tr>
+<tr>
+<td>Script</td>
+<td>A plain-text file containing code instructions for a given task</td>
+</tr>
+<tr>
+<td><code>.R</code></td>
+<td>File extension for R code files, such as <code>quick_start.R</code></td>
+</tr>
+<tr>
+<td>Source</td>
+<td>The button in RStudio used to execute the entire active script</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>Runs the selected code, or typically runs the current line when nothing is selected</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>A collection of tools that extends R functionality, such as PathwaySpectra or Seurat</td>
+</tr>
+<tr>
+<td><code>library()</code></td>
+<td>Loads an installed package into the current R session</td>
+</tr>
+<tr>
+<td>Dependency</td>
+<td>Additional packages required for a tool to run</td>
+</tr>
+<tr>
+<td>Object</td>
+<td>Data or results stored under a name in R memory</td>
+</tr>
+<tr>
+<td><code>psobj</code></td>
+<td>The variable name used in this tutorial for the PathwaySpectra result object</td>
+</tr>
+<tr>
+<td>Seurat</td>
+<td>An R package for single-cell and spatial analysis that stores matrices and annotations in an object</td>
+</tr>
+<tr>
+<td>Assay</td>
+<td>A container inside an object that holds a specific type of measurement data (such as RNA)</td>
+</tr>
+<tr>
+<td>Layer</td>
+<td>A specific data version stored inside an assay, such as counts or processed data</td>
+</tr>
+<tr>
+<td><code>seuratobj</code></td>
+<td>A common variable name for a Seurat object that stores matrices and cell information</td>
+</tr>
+<tr>
+<td><code>.rds</code>, RDS</td>
+<td>A file that saves a single R object so it can be read back later</td>
+</tr>
+<tr>
+<td><code>ps_result.rds</code></td>
+<td>The saved PathwaySpectra fitting result from this tutorial</td>
+</tr>
+<tr>
+<td>Folder / directory</td>
+<td>A location that stores files and subfolders</td>
+</tr>
+<tr>
+<td>Path</td>
+<td>The address of a file or folder, such as <code>C:/PS_learning/demo_01</code></td>
+</tr>
+<tr>
+<td>Project directory</td>
+<td>The main folder for this analysis</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Materials you provide before the analysis</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Figures, tables, and saved objects generated by the analysis</td>
+</tr>
+<tr>
+<td>PDF</td>
+<td>A fixed-layout document or figure that opens in a PDF viewer</td>
+</tr>
+<tr>
+<td>Log file</td>
+<td>A text file that records run details, progress, and error messages, not a logarithmic transformation</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>A command failed to complete and requires troubleshooting</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td>Flags a potential issue. R may keep running. Read the warning to see what needs attention.</td>
+</tr>
+<tr>
+<td>UTF-8</td>
+<td>A text encoding that supports Chinese and other characters</td>
+</tr>
+<tr>
+<td>File extension</td>
+<td>The suffix at the end of a file name that identifies the file type, such as <code>.R</code> or <code>.csv</code></td>
+</tr>
+<tr>
+<td>Prompt</td>
+<td>The complete request sent to an AI</td>
+</tr>
+<tr>
+<td>Local AI</td>
+<td>An AI tool permitted to open files and run commands</td>
+</tr>
+<tr>
+<td>WEB</td>
+<td>The standard browser chat workflow in this tutorial</td>
+</tr>
+<tr>
+<td>AGENT</td>
+<td>Prompt label for execution by local AI</td>
+</tr>
+<tr>
+<td><code>&gt;</code></td>
+<td>Default R prompt indicating readiness to accept the next command</td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td>Default R prompt shown while waiting for an incomplete command</td>
+</tr>
+<tr>
+<td><code>[1]</code></td>
+<td>Label used by R to mark the position of the first element on the current line</td>
+</tr>
+<tr>
+<td>Scientific notation</td>
+<td><code>1e-05</code> represents <code>0.00001</code></td>
+</tr>
+</tbody>
+</table>
+<p><a id="tutorial-section-04"></a></p>
+<h2 id="pathwayspectra-results">PathwaySpectra results</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Common source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Program</td>
+<td>An expression pattern represented in the fit by a set of genes</td>
+<td>Supplied dictionary or a module learned from the data</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td>The fitted coefficient for a pathway or module in one analysis unit. The joint fit accounts for genes shared by pathways.</td>
+<td>Use a fixed dictionary and input scale to compare <a href="25-choosing-plots-and-share.html#share-guide">the same pathway’s Activity</a> across samples.</td>
+</tr>
+<tr>
+<td>Share</td>
+<td>The percentage of total Known Activity that this Known pathway accounts for. ΔShare is measured in percentage points.</td>
+<td>Use <code>ps_known_coefficient_share()</code>. Read Share with Activity to distinguish changes in the fitted coefficient from changes in <a href="25-choosing-plots-and-share.html#share-denominators">its fraction of the total</a>.</td>
+</tr>
+<tr>
+<td>Known</td>
+<td>Programs defined and named using gene sets from the dictionary</td>
+<td>The dictionary and fitting results</td>
+</tr>
+<tr>
+<td>Unknown</td>
+<td>A module learned from the data and retained in the fit. The selected member genes make up its core.</td>
+<td>PathwaySpectra output</td>
+</tr>
+<tr>
+<td>Background</td>
+<td>The fitted genes covered by neither a Known pathway nor a retained Unknown module.</td>
+<td>The output calls this component <code>Background_noncore</code>.</td>
+</tr>
+<tr>
+<td>Unallocated</td>
+<td>The portion of input that remains after allocation to the fitted components</td>
+<td>PathwaySpectra output</td>
+</tr>
+<tr>
+<td>Market</td>
+<td>The reference relationship fitted across eligible Known pathways in the current comparison</td>
+<td>The common reference includes the target when it is eligible.</td>
+</tr>
+<tr>
+<td>α (excess return)</td>
+<td>The observed group association minus the reference expectation at this pathway’s ΔShare. α = Cliff’s δ − E(ΔShare). By default, δ uses adjusted Activity.</td>
+<td>Read <a href="24-alpha.html#using-alpha">α</a> alongside ΔShare in the <a href="24-alpha.html#four-quadrants">four quadrants</a> for A minus B. “Value” is an analogy for how the return compares with expectations at that difference in Share.</td>
+</tr>
+<tr>
+<td>Q1 Double Down</td>
+<td>ΔShare &gt; 0, α &gt; 0.</td>
+<td>Upper right. Higher value for A.</td>
+</tr>
+<tr>
+<td>Q2 Clean Cut</td>
+<td>ΔShare &lt; 0, α &gt; 0.</td>
+<td>Upper left. Lower value for B. Reversing the groups gives Q4.</td>
+</tr>
+<tr>
+<td>Q3 Cash Drag</td>
+<td>ΔShare &lt; 0, α &lt; 0.</td>
+<td>Lower left. Higher value for B. Reversing the groups gives Q1.</td>
+</tr>
+<tr>
+<td>Q4 Value Trap</td>
+<td>ΔShare &gt; 0, α &lt; 0.</td>
+<td>Lower right. Lower value for A.</td>
+</tr>
+<tr>
+<td>Boundary band</td>
+<td>|ΔShare| ≤ 0.01 percentage points or |α| ≤ 0.01.</td>
+<td>Points in the band receive no quadrant label.</td>
+</tr>
+<tr>
+<td>Condition cost (CC, κ)</td>
+<td>The increase in the minimum residual sum of squares after refitting with equal mean Activity for the pathway in both groups.</td>
+<td>Use <code>ps_condition_cost()</code>. Follow up pathways with larger costs and check <a href="29-condition-cost.html#using-condition-cost">which genes contribute most to the increase</a>.</td>
+</tr>
+<tr>
+<td>Percentage point</td>
+<td>The direct difference between two percentages, such as a rise from 20% to 25% representing an increase of 5 percentage points</td>
+<td>Used when comparing Share between groups</td>
+</tr>
+<tr>
+<td>Composition plot</td>
+<td>The percentages of fitted expression assigned to the displayed programs, scaled to sum to 100% across those programs</td>
+<td><code>composition.png</code></td>
+</tr>
+<tr>
+<td>Group comparison</td>
+<td>Comparing results across sample groups while respecting replicate structure and experimental design</td>
+<td>The sample table and analysis workflow, with the example data illustrating the concrete steps</td>
+</tr>
+<tr>
+<td><a id="analysis-unit"></a>Analysis unit</td>
+<td>One observation in an Activity or Share comparison, such as a bulk sample, pseudobulk, cell, metacell or tissue spot</td>
+<td>The fitted metadata identify the source sample for each unit</td>
+</tr>
+<tr>
+<td><a id="load"></a>Load / total Known load</td>
+<td>The sum of all Known Activity coefficients within a single analysis unit</td>
+<td>By default, two-group Activity adjustment regresses <code>asinh(Activity)</code> on <code>log1p(total Known Activity)</code></td>
+</tr>
+<tr>
+<td>BH adjustment, q value</td>
+<td>The Benjamini–Hochberg adjustment accounts for testing many pathways or genes together.</td>
+<td>The tables report the adjusted P values as q values or FDR.</td>
+</tr>
+<tr>
+<td><a id="cliffs-delta"></a>Cliff’s δ / AUC</td>
+<td>A signed two-group effect size given by <code>2 × AUC − 1</code>. AUC compares the ordering of values in the two groups and gives half weight to ties</td>
+<td>The market plot uses adjusted Activity by default.</td>
+</tr>
+<tr>
+<td><a id="nnls"></a>NNLS</td>
+<td>Nonnegative least squares, which solves for nonnegative coefficients under a fixed dictionary to minimize squared reconstruction error</td>
+<td>The final joint expression fit, with details in the <a href="20-model-and-estimands.html">Model and estimands</a></td>
+</tr>
+<tr>
+<td><a id="nmf"></a>NMF</td>
+<td>Nonnegative matrix factorization, used here to discover candidate Unknown modules</td>
+<td>Runs on the training expression values before the final joint NNLS fit</td>
+</tr>
+<tr>
+<td><a id="hvg"></a>HVG</td>
+<td>Highly variable genes filtered from expression data for Unknown discovery</td>
+<td>The discovery step uses both HVGs and Known members while honoring recorded exclusions</td>
+</tr>
+<tr>
+<td><a id="point-biserial"></a>Point-biserial correlation</td>
+<td>The Pearson correlation coefficient between a continuous numerical value and a 0/1 category indicator</td>
+<td>Categorical phenotype heatmaps compare each category against all remaining categories</td>
+</tr>
+<tr>
+<td><a id="metacell"></a>Metacell</td>
+<td>An aggregate of similar cells serving as a training unit</td>
+<td>The optional aggregation workflow groups cells within actual samples and then projects the results back onto individual cells</td>
+</tr>
+<tr>
+<td><a id="supercell"></a>SuperCell</td>
+<td>The aggregation tool employed in the SuperCell workflow</td>
+<td>An optional dependency package whose use cases are explained in the single-cell tutorial</td>
+</tr>
+<tr>
+<td><a id="mcrigor"></a>mcRigor</td>
+<td>A tool for evaluating dubious metacells when the corresponding option is enabled</td>
+<td>The evaluation step and the decision to remove flagged metacells are configured separately</td>
+</tr>
+<tr>
+<td><a id="bor"></a>BOR</td>
+<td>Best overall response, as provided by the study authors</td>
+<td>In the Riaz example, CR/PR are grouped as R, SD/PD as N, and NE is excluded from the baseline response comparison</td>
+</tr>
+<tr>
+<td><a id="cyt"></a>CYT</td>
+<td>The GZMA/PRF1 geometric-mean cytolytic expression score as defined in the original study</td>
+<td>The baseline example reads the RNA-derived values supplied by GEO</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="12-understand-ps.html">PathwaySpectra introduction</a> explains how the fitted quantities are calculated, and the <a href="21-visualization-gallery.html">full plotting guide</a> shows how to read them on a plot. For a two-group comparison, the <a href="24-alpha.html#technical-details">technical section of Chapter 24</a> gives the definition of α and the conditions needed to estimate it.</p>
+</main></body></html>

@@ -1,0 +1,30 @@
+用已安装的 PathwaySpectra，按下表准备 ps_quick_bulk() 调用，明确写出样本列和分组列。方式：[网页或本地]。
+
+PROJECT_DIR：[已存在项目的绝对路径]
+INPUT_FILES：input/expression.csv；input/metadata.csv
+SAMPLE_COLUMN：样本编号列名
+INPUT_SCALE：[counts / CPM / TPM / FPKM / log2_CPM_plus1 / log2_TPM_plus1]
+UNIT_PROVENANCE：[定量软件/输出及全部过滤、标准化、log 记录]
+SPECIES：[human 或 mouse]
+GENE_IDS_AND_ANNOTATION：[ID 类型、注释版本、明确的映射处理规则]
+GROUP_COLUMN：[metadata 的精确列名]
+REFERENCE：[精确标签]
+COMPARISON：[精确标签]
+DICTIONARY：[基因 ID 匹配的 GMT 绝对路径，或支持的预设]
+DICTIONARY_ID_MATCH：[相同物种/ID 类型及确认依据]
+BIOLOGICAL_UNIT：[每个样本列代表什么]
+GROUP_SAMPLE_COUNTS：[参照组 n、比较组 n]
+DESIGN：[独立生物学重复、非配对、恰好两组]
+TECHNICAL_REPLICATES_PAIRING_BATCH_COVARIATES：[无，或需要怎样处理]
+LOW_COUNT_FILTERING：[默认分组感知 filterByExpr，或有记录的其他策略]
+FPKM_COMPLETE_COMPARABLE_GENE_UNIVERSE：[有来源支持的 TRUE，或不适用]
+R_AND_PS_SETUP：[R、PS 和依赖已正常安装]
+
+会影响处理或解释的事实缺失时，具体问我。若存在配对、重复测量、
+未解决的技术重复或需要协变量校正，使此简单脚本不适用，应停止并
+说明需要怎样的研究专属处理，不能从数值或样本行数猜单位与独立性。
+
+counts 用 input_type = "counts"，线性 CPM 或 TPM 用 "cpm_tpm"，log2(CPM+1) 或 log2(TPM+1) 用 "log2"。若输入是 FPKM，先确认覆盖完整且可比的基因集合，换算成 TPM 后再调用 ps_quick_bulk()。
+网页：给出我可在本机运行的 R 调用。本地：在 PROJECT_DIR 中运行该调用，报告输出目录和生成的图表。另存脚本时可用 Rscript 运行自己保存的脚本。
+
+文件要求：expression.csv有一行表头，第一列按位置读取为文本基因标识符，首列标题任意，gene_id只是可能的标题；其余列标题为真实样本编号。实际ID类型由GENE_IDS_AND_ANNOTATION填写，不从标题判断。样本编号列用 SAMPLE_COLUMN 指定。GROUP_COLUMN使用真实分组列名，REFERENCE/COMPARISON使用该列真实标签。这些字段名不是可随意忽略的表达首列表头。

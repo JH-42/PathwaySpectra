@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Visualization Gallery: Examples and Code</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/21-visualization-gallery.html">中文</a></nav><main>
+<a id="load-the-gallery-example"></a>
+<a id="optional-visualization-exercises"></a>
+<h1 id="visualization-gallery-examples-and-code">Visualization Gallery: Examples and Code</h1>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a> · <a href="../zh/21-visualization-gallery.html">中文</a></p>
+<p>The Riaz study collected pretreatment biopsies from 49 patients. Ten responded to immunotherapy and 39 did not. GSE196793 includes paired PBMC samples from 28 participants. The spatial plots use one 10x breast tissue section. See the <a href="../../assets/native_gallery/README_EN.html">gallery notes</a> for details.</p>
+<p>Pathway and gene plots show unadjusted P values. Enrichment plots report the FDR.</p>
+<p><a id="riaz-paper"></a></p>
+<h2 id="riaz-pretreatment-response-from-fig-5c">Tutorial plots for the Riaz cohort in Fig. 5c</h2>
+<p>Panels 03–04 use response to immunotherapy as a binary phenotype. R denotes responders (10 patients, CR/PR) and N denotes nonresponders (39 patients, SD/PD). Panels 05–07 use the RNA-based cytolytic score (CYT) as a continuous phenotype.</p>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a></p>
+<p><a id="counts-practice"></a></p>
+<h2 id="other-examples-and-gallery-contents">Other examples and gallery contents</h2>
+<p>Panels 21–23 compare Day3 with Pre in GSE196793. Panels 24–25 show Visium breast tissue.</p>
+<a id="tutorial-page-toc"></a>
+<details open>
+<summary>
+Gallery Contents
+</summary>
+<ul>
+<li><a href="#composition">01 · Expression assigned to known pathways and unknown modules</a></li>
+<li><a href="#unknown">02 · Share of total expression assigned to each unknown module</a></li>
+<li><a href="#phenotype_categorical_activity">03 · Correlation between pathway Activity and response to immunotherapy</a></li>
+<li><a href="#phenotype_categorical_share">04 · Correlation between pathway Share and response to immunotherapy</a></li>
+<li><a href="#phenotype_continuous_pearson">05 · Pearson correlation between pathway Activity and the cytolytic score</a></li>
+<li><a href="#phenotype_continuous_spearman">06 · Spearman correlation between pathway Activity and the cytolytic score</a></li>
+<li><a href="#phenotype_continuous_share">07 · Spearman correlation between pathway Share and the cytolytic score</a></li>
+<li><a href="#pathway_closed">08 · Differences in pathway Activity between responders and nonresponders</a></li>
+<li><a href="#pathway_delta_box">09 · IFN-γ response Activity by group (boxplot)</a></li>
+<li><a href="#pathway_delta_violin">10 · Distribution of IFN-γ response Activity by group (violin plot)</a></li>
+<li><a href="#gene_lollipop">11 · Expression differences for genes in the IFN-γ response pathway</a></li>
+<li><a href="#gene_boxplot">12 · CXCL9, CXCL10 and STAT1 expression by response group</a></li>
+<li><a href="#alloplot_load_on">13 · Differences in pathway Share and Activity by response group</a></li>
+<li><a href="#alloplot_load_off">14 · Observed and expected associations with immunotherapy response</a></li>
+<li><a href="#alloplot_alpha">15 · Pathway associations with immunotherapy response across four quadrants</a></li>
+<li><a href="#alloplot_redraw">16 · Highlight pathways furthest from expectation</a></li>
+<li><a href="#gsea_both">17 · Pathway enrichment in responders and nonresponders (GSEA)</a></li>
+<li><a href="#gsea_up">18 · Pathways enriched among genes with higher expression in responders</a></li>
+<li><a href="#gsea_down">19 · Pathways enriched among genes with higher expression in nonresponders</a></li>
+<li><a href="#gsea_unknown">20 · Pathway enrichment in unknown module 1</a></li>
+<li><a href="#paired_pathway">21 · Changes in pathway Activity after flu vaccination</a></li>
+<li><a href="#paired_delta">22 · Individual changes in IFN-γ response Activity after vaccination</a></li>
+<li><a href="#paired_gene">23 · IRF1, CXCL10 and STAT1 expression before and after vaccination</a></li>
+<li><a href="#spatial_activity">24 · EMT pathway Activity across a breast tissue section</a></li>
+<li><a href="#spatial_share">25 · EMT pathway Share across a breast tissue section</a></li>
+<li><a href="29-condition-cost.html#example-tnf">Pathway ranking and gene contributions after TNF-α stimulation</a></li>
+<li><a href="29-condition-cost.html#example-ly">Opposing gene contributions after LY294002 treatment</a></li>
+</ul>
+</details>
+<p><a id="prepare"></a> <a id="prepare-variables-and-inputs"></a> <a id="preparing-variables-and-inputs"></a></p>
+<h2 id="load-the-paper-fit">Load the saved Riaz fit</h2>
+<p>After Chapter 13, download the plotting script to the same working directory. Install any missing packages with the first block, then run the plotting block once.</p>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis in Chapter 13</a> · <a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz plotting script</a></p>
+<pre class="r"><code>if (!requireNamespace(&quot;ragg&quot;, quietly = TRUE)) install.packages(&quot;ragg&quot;)
+if (!requireNamespace(&quot;fgsea&quot;, quietly = TRUE))
+  BiocManager::install(&quot;fgsea&quot;, ask = FALSE, update = FALSE)</code></pre>
+
+<pre class="r"><code>source(&quot;plot_riaz_paper_walkthrough.R&quot;)
+psobj &lt;- fit
+pathway_id &lt;- target</code></pre>
+<p>The script defines <code>matched_rows()</code> and the objects used for panels 04 (<code>share</code> and <code>response_small</code>) and 07 (<code>cyt_share</code> and <code>cyt_small</code>).</p>
+<details>
+<summary>
+Fit the paired samples from counts
+</summary>
+<p>Save the GSE196793 <a href="../../data/matrix_demo_symbol/expression.csv" download>raw counts</a>, <a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata</a> and <a href="../../scripts/pinned_hallmark_symbol.rds" download>Hallmark sets</a> in <code>paired_symbol_inputs</code>. Normalize all 56 samples together using TMM. Fit the linear CPM matrix once with the default seed.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+paired_output &lt;- &quot;gallery_paired&quot;
+if (file.exists(paired_output)) stop(&quot;Choose a new output folder.&quot;)
+pathway_id &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+
+# Read the paired PBMC counts and sample table
+paired_input &lt;- &quot;paired_symbol_inputs&quot;
+paired_counts &lt;- as.matrix(read.csv(file.path(paired_input, &quot;expression.csv&quot;),
+  row.names = 1, check.names = FALSE))
+paired_metadata &lt;- read.csv(file.path(paired_input, &quot;metadata.csv&quot;),
+  check.names = FALSE, colClasses = &quot;character&quot;)
+
+# Put the sample information in the same order as the expression matrix columns.
+stopifnot(!anyDuplicated(paired_metadata$sample_id),
+          setequal(colnames(paired_counts), paired_metadata$sample_id),
+          all(table(paired_metadata$participant_id, paired_metadata$visit) == 1L))
+paired_metadata &lt;- paired_metadata[match(colnames(paired_counts), paired_metadata$sample_id), , drop = FALSE]
+rownames(paired_metadata) &lt;- paired_metadata$sample_id
+
+# Normalize the counts and fit pathway activity
+paired_expression &lt;- edgeR::cpm(edgeR::calcNormFactors(edgeR::DGEList(paired_counts)))
+paired_psobj &lt;- ps_fit_bulk(paired_expression,
+  gene_sets = readRDS(file.path(paired_input, &quot;pinned_hallmark_symbol.rds&quot;)),
+  species = &quot;human&quot;, log = TRUE)
+
+# Calculate paired gene differences
+paired_markers &lt;- ps_find_markers(paired_psobj, paired_metadata, group.by = &quot;visit&quot;,
+  group.2 = &quot;Pre&quot;, group.1 = &quot;Day3&quot;, paired_by = &quot;participant_id&quot;, method = &quot;wilcoxon&quot;,
+  pathway = pathway_id, wilcoxon_exact = FALSE)
+
+# Save the results
+dir.create(paired_output)
+saveRDS(paired_psobj, file.path(paired_output, &quot;ps_result.rds&quot;))
+write.csv(paired_metadata, file.path(paired_output, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
+saveRDS(paired_markers, file.path(paired_output, &quot;paired_gene_markers.rds&quot;))</code></pre>
+</details>
+<details>
+<summary>
+Load the paired fit for panels 21–23
+</summary>
+<p>For panels 21–23, load the saved GSE196793 fit, metadata and paired gene results from <code>gallery_paired</code>.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+paired_output &lt;- &quot;gallery_paired&quot;
+pathway_id &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;
+
+paired_psobj &lt;- readRDS(file.path(paired_output, &quot;ps_result.rds&quot;))
+paired_metadata &lt;- read.csv(file.path(paired_output, &quot;aligned_metadata.csv&quot;),
+  colClasses = &quot;character&quot;, check.names = FALSE)
+paired_markers &lt;- readRDS(file.path(paired_output, &quot;paired_gene_markers.rds&quot;))
+
+# Match the sample table to the fitted sample order
+paired_metadata &lt;- paired_metadata[
+  match(rownames(paired_psobj$activity), paired_metadata$sample_id), , drop = FALSE]
+rownames(paired_metadata) &lt;- paired_metadata$sample_id</code></pre>
+</details>
+<details>
+<summary>
+Load the spatial fit for panels 24–25
+</summary>
+<p>Run the <a href="08-spatial-10x.html">10x spatial workflow</a>, then select its saved <code>ps_result.rds</code>.</p>
+<pre class="r"><code>spatial_psobj &lt;- readRDS(file.choose())</code></pre>
+</details>
+<a id="composition"></a>
+<details>
+<summary>
+01 · Expression assigned to known pathways and unknown modules
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to known pathways and unknown modules" width="432"></p>
+<p>Compare matching colors in responders and nonresponders. Known pathways and unknown modules together account for 100% of each bar.</p>
+<pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;composition&quot;, top_n = 8)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">Full source data table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="unknown"></a>
+<details>
+<summary>
+02 · Share of total expression assigned to each unknown module
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each unknown module" width="432"></p>
+<p>Match the same color across groups. A taller segment means that the module accounts for a larger fraction of total input expression.</p>
+<pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;unknown&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">Full source data table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="phenotype_categorical_activity"></a>
+<details>
+<summary>
+03 · Correlation between pathway Activity and response to immunotherapy
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity.png" alt="Correlation between pathway Activity and response to immunotherapy" width="581"></p>
+<p>With responders coded as 1 and nonresponders as 0, a positive r indicates higher mean pretreatment Activity in responders, as for the IFN-γ response pathway (r = 0.165).</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;response&quot;,
+  phenotype_type = &quot;categorical&quot;, measure = &quot;activity&quot;, top_n = 12,
+  use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_activity_table.csv">Full source data table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="phenotype_categorical_share"></a>
+<details>
+<summary>
+04 · Correlation between pathway Share and response to immunotherapy
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_categorical_share.png" alt="Correlation between pathway Share and response to immunotherapy" width="581"></p>
+<p>Compare the same pathway in panel 03. Before treatment, responders had both higher mean Activity and a larger mean Share for the IFN-γ response pathway (r = 0.155 for Share).</p>
+<pre class="r"><code>matched_rows(share, response_small)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_categorical_share_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="phenotype_continuous_pearson"></a>
+<details>
+<summary>
+05 · Pearson correlation between pathway Activity and the cytolytic score
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_pearson.png" alt="Pearson correlation between pathway Activity and the cytolytic score" width="581"></p>
+<p>Use Pearson’s r to check for a linear relationship with the cytolytic score (CYT). For the IFN-γ response pathway, r = 0.724.</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;cytolytic_score&quot;, phenotype_type = &quot;continuous&quot;,
+  measure = &quot;activity&quot;, method = &quot;pearson&quot;, top_n = 12)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_pearson_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="phenotype_continuous_spearman"></a>
+<details>
+<summary>
+06 · Spearman correlation between pathway Activity and the cytolytic score
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman.png" alt="Spearman correlation between pathway Activity and the cytolytic score" width="581"></p>
+<p>Compare patient ranks. Patients with higher cytolytic scores tended to have higher IFN-γ response Activity (ρ = 0.790).</p>
+<pre class="r"><code>ps_phenotype_plot(psobj, metadata, group.by = &quot;cytolytic_score&quot;,
+  phenotype_type = &quot;continuous&quot;, measure = &quot;activity&quot;, method = &quot;spearman&quot;,
+  top_n = 12, use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="phenotype_continuous_share"></a>
+<details>
+<summary>
+07 · Spearman correlation between pathway Share and the cytolytic score
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_share.png" alt="Spearman correlation between pathway Share and the cytolytic score" width="581"></p>
+<p>Compare the same pathway in panel 06. At higher cytolytic scores, the IFN-γ response pathway typically accounted for a larger share of total known pathway Activity (ρ = 0.898).</p>
+<pre class="r"><code>matched_rows(cyt_share, cyt_small)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_share_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="pathway_within_known"></a> <a id="pathway_closed"></a>
+<details>
+<summary>
+08 · Differences in pathway Activity between responders and nonresponders
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_closed.png" alt="Differences in pathway Activity between responders and nonresponders" width="581"></p>
+<p>Mean Activity is higher in responders to the right of zero and in nonresponders to the left. The farther a point is from zero, the larger the difference.</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;R&quot;,
+  diff_stat = &quot;mean&quot;, top_n = 12)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_closed_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="pathway_delta_box"></a>
+<details>
+<summary>
+09 · IFN-γ response Activity by group (boxplot)
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="IFN-γ response Activity by group (boxplot)" width="581"></p>
+<p>Each point represents one patient. Points above zero indicate IFN-γ response Activity above the nonresponder mean.</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;all_others&quot;,
+  pathways = pathway_id, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="pathway_delta_violin"></a>
+<details>
+<summary>
+10 · Distribution of IFN-γ response Activity by group (violin plot)
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_violin.png" alt="Distribution of IFN-γ response Activity by group (violin plot)" width="581"></p>
+<p>Zero marks the nonresponder mean, as in panel 09. Wider sections show where patient values cluster.</p>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;response&quot;, group.2 = &quot;N&quot;, group.1 = &quot;all_others&quot;,
+  pathways = pathway_id, type = &quot;delta&quot;, plot_type = &quot;violin&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="gene_lollipop"></a>
+<details>
+<summary>
+11 · Expression differences for genes in the IFN-γ response pathway
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_lollipop.png" alt="Expression differences for genes in the IFN-γ response pathway" width="581"></p>
+<p>Look for the largest differences in mean expression. Positive values indicate higher expression in responders and negative values indicate higher expression in nonresponders.</p>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;response&quot;,
+  group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, method = &quot;wilcoxon&quot;,
+  pathway = pathway_id, wilcoxon_exact = FALSE)
+ps_gene_plot(gene_markers, pathway = pathway_id, top_n = 12, use_fdr = FALSE)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="gene_boxplot"></a>
+<details>
+<summary>
+12 · CXCL9, CXCL10 and STAT1 expression by response group
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="CXCL9, CXCL10 and STAT1 expression by response group" width="673"></p>
+<p>Compare the median and spread of expression between groups for each gene. Labels show unadjusted Wilcoxon rank-sum P values.</p>
+<pre class="r"><code>ps_gene_plot(gene_markers, pathway = pathway_id, genes = c(&quot;CXCL9&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;),
+  type = &quot;boxplot&quot;, use_fdr = FALSE, label = &quot;p&quot;)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="alloplot_load_on"></a>
+<details>
+<summary>
+13 · Differences in pathway Share and Activity by response group
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/alloplot_load_on.png" alt="Differences in pathway Share and Activity by response group" width="581"></p>
+<p>In the upper right, responders have a larger mean Share and tend to have higher Activity after adjustment for total known pathway Activity. Filled points mark known pathways and open points mark unknown modules.</p>
+<pre class="r"><code>patients &lt;- ps_aggregate_units(psobj, metadata, unit = &quot;patient_id&quot;)
+response &lt;- metadata[, c(&quot;patient_id&quot;, &quot;response&quot;)]
+rownames(response) &lt;- response$patient_id
+ps_market_plot(patients, response, group.by = &quot;response&quot;,
+  group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, alpha = FALSE, control_total_load = TRUE,
+  top_per_quadrant = 0, label_unknown_top_n = 0, label_pathways = pathway_id)</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/alloplot_load_on_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="alloplot_load_off"></a></p>
+<details>
+<summary>
+14 · Observed and expected associations with immunotherapy response
+</summary>
+<p><img src="../../assets/riaz_paper/fig5c_reference.png" alt="Observed and expected associations with immunotherapy response" width="497"></p>
+<p>Filled points show the association of adjusted Activity with response (Cliff’s δ). Open points show the expected value at the same difference in Share, based on all 50 pathways in this cohort.</p>
+<pre class="r"><code>market$table[market$table$role == &quot;known&quot;,
+  c(&quot;Pathway&quot;, &quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;)]</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="alpha-guide"></a> <a id="common-loo"></a> <a id="pathway-economics"></a> <a id="alloplot_alpha"></a></p>
+<details>
+<summary>
+15 · Pathway associations with immunotherapy response across four quadrants
+</summary>
+<p><img src="../../assets/riaz_paper/riaz_market_alpha.png" alt="Pathway associations with immunotherapy response across four quadrants" width="497"></p>
+<p>Look in the upper right for pathways with a larger Share in responders and an association above expectation. IFN-γ response sits in the lower right. Its Share is larger, but its association falls below expectation (α = 0.1487 − 0.2333 = −0.0846).</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+market$plot</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="alloplot_redraw"></a></p>
+<details>
+<summary>
+16 · Highlight pathways furthest from expectation
+</summary>
+<p>Replot panel 15 using the results from Chapter 13. Larger points show larger gaps from expectation. Points above zero exceed expectations (α &gt; 0) and those below fall short (α &lt; 0).</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+PathwaySpectra::ps_market_plot(market, size_by = &quot;abs_alpha&quot;)</code></pre>
+<p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="target_loo"></a> <a id="gene_sensitivity"></a></p>
+<p>For optional diagnostics and helper functions, see <a href="14-technical-reference.html#secondary-functions">Less commonly used functions</a>.</p>
+<a id="gsea_both"></a>
+<details>
+<summary>
+17 · Pathway enrichment in responders and nonresponders (GSEA)
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_both.png" alt="Pathway enrichment in responders and nonresponders (GSEA)" width="663"></p>
+<p>A positive NES indicates enrichment in responders and a negative NES indicates enrichment in nonresponders. Check the FDR for each pathway.</p>
+<pre class="r"><code>X &lt;- log2(readRDS(&quot;exp_TPM.rds&quot;)[, rownames(metadata)] + 1)
+gene_results &lt;- data.frame(gene = rownames(X), delta =
+  rowMeans(X[, metadata$response == &quot;R&quot;, drop = FALSE]) -
+  rowMeans(X[, metadata$response == &quot;N&quot;, drop = FALSE]))
+ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="gsea_up"></a>
+<details>
+<summary>
+18 · Pathways enriched among genes with higher expression in responders
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_up.png" alt="Pathways enriched among genes with higher expression in responders" width="663"></p>
+<p>These are the pathways with positive NES in panel 17. Their genes cluster toward the responder end of the ranking.</p>
+<pre class="r"><code>ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;, direction = &quot;up&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="gsea_down"></a>
+<details>
+<summary>
+19 · Pathways enriched among genes with higher expression in nonresponders
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_down.png" alt="Pathways enriched among genes with higher expression in nonresponders" width="663"></p>
+<p>These are the pathways with negative NES in panel 17. Their genes cluster toward the nonresponder end of the ranking.</p>
+<pre class="r"><code>ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &quot;delta&quot;, direction = &quot;down&quot;)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_both_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="gsea_unknown"></a>
+<details>
+<summary>
+20 · Pathway enrichment in unknown module 1
+</summary>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in unknown module 1" width="663"></p>
+<p>Use genes with high weights to explore the module’s possible functions. MYC Targets V1 ranks first here (NES = 1.692).</p>
+<p>Tied scores for 23.93% of genes can affect the enrichment ranking.</p>
+<pre class="r"><code>unknown_id &lt;- sort(ps_pathways(psobj, &quot;unknown&quot;), method = &quot;radix&quot;)[[1L]]
+ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
+<p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="paired_pathway"></a>
+<details>
+<summary>
+21 · Changes in pathway Activity after flu vaccination
+</summary>
+<p><img src="../../assets/native_gallery/paired_pathway.png" alt="Changes in pathway Activity after flu vaccination" width="647"></p>
+<p>Subtract each person’s baseline Activity from their day 3 value. Each point shows the mean change for one pathway across 28 people. Positive values indicate an increase.</p>
+<pre class="r"><code>ps_pathway_plot(paired_psobj, paired_metadata, group.by = &quot;visit&quot;, group.2 = &quot;Pre&quot;,
+  group.1 = &quot;Day3&quot;, paired_by = &quot;participant_id&quot;, diff_stat = &quot;mean&quot;, top_n = 12,
+  type = &quot;lollipop&quot;, use_fdr = FALSE, title = &quot;Paired Activity differences&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_pathway_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="paired_delta"></a>
+<details>
+<summary>
+22 · Individual changes in IFN-γ response Activity after vaccination
+</summary>
+<p><img src="../../assets/native_gallery/paired_delta.png" alt="Individual changes in IFN-γ response Activity after vaccination" width="647"></p>
+<p>On day 3, 19 of 28 participants had higher IFN-γ response Activity than before vaccination.</p>
+<pre class="r"><code>ps_pathway_plot(paired_psobj, paired_metadata, group.by = &quot;visit&quot;, group.2 = &quot;Pre&quot;,
+  group.1 = &quot;Day3&quot;, pathways = pathway_id, paired_by = &quot;participant_id&quot;, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;, title = &quot;Paired IFN-γ response&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_delta_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="paired_gene"></a>
+<details>
+<summary>
+23 · IRF1, CXCL10 and STAT1 expression before and after vaccination
+</summary>
+<p><img src="../../assets/native_gallery/paired_gene.png" alt="IRF1, CXCL10 and STAT1 expression before and after vaccination" width="802"></p>
+<p>Each line connects one person’s samples before vaccination and on day 3. An upward slope indicates higher expression after vaccination.</p>
+<pre class="r"><code>ps_gene_plot(paired_markers, pathway = pathway_id, genes = c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;),
+  type = &quot;boxplot&quot;, use_fdr = FALSE, label = &quot;p&quot;, title = &quot;Paired member-gene expression&quot;)</code></pre>
+<p><a href="../../assets/native_gallery/paired_gene_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="spatial_activity"></a>
+<details>
+<summary>
+24 · EMT pathway Activity across a breast tissue section
+</summary>
+<p><img src="../../assets/native_gallery/spatial_activity.png" alt="EMT pathway Activity across a breast tissue section" width="647"></p>
+<p>Use the color scale to locate regions with high epithelial–mesenchymal transition (EMT) Activity. Compare these regions with panel 25.</p>
+<pre class="r"><code>ps_spatial_plot(spatial_psobj, &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;activity&quot;, spot_alpha = 1)</code></pre>
+<p><a href="../../assets/native_gallery/spatial_activity_table.csv.gz">Full source table (CSV.gz)</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<a id="spatial_share"></a>
+<details>
+<summary>
+25 · EMT pathway Share across a breast tissue section
+</summary>
+<p><img src="../../assets/native_gallery/spatial_share.png" alt="EMT pathway Share across a breast tissue section" width="647"></p>
+<p>Find regions with high EMT Activity in panel 24. At the same spots, check whether EMT also accounts for a large share of total known pathway Activity.</p>
+<pre class="r"><code>ps_spatial_plot(spatial_psobj, &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;known_share&quot;, spot_alpha = 1)</code></pre>
+<p><a href="../../assets/native_gallery/spatial_share_table.csv.gz">Full source table (CSV.gz)</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
+</details>
+<p><a id="condition-cost-saved"></a></p>
+<h2 id="condition-cost">Pathway rankings and gene contributions after treatment</h2>
+<p><a href="29-condition-cost.html">See the TNF-α and LY294002 examples</a>. Check the pathway ranking on the left and the genes that contribute most on the right.</p>
+<p><a id="coverage"></a> <a id="export"></a></p>
+<h2 id="batch-reproduction-and-source-data">Batch reproduction and source data</h2>
+<p>Run the Riaz plotting script from the folder used in Chapter 13. Use the separate gallery script for paired and spatial figures, supplying the saved fits for the examples you want.</p>
+<p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz plotting script</a> · <a href="../../scripts/render_native_gallery.R">Paired and spatial gallery script</a></p>
+<p>To render panels 21–23 alone, run the following command from the folder containing the downloaded <code>render_native_gallery.R</code> script and the saved <code>gallery_paired</code> folder.</p>
+<pre><code>Rscript --vanilla render_native_gallery.R - gallery_figures gallery_paired</code></pre>
+<p>The paired and spatial gallery script uses digest, Matrix, ggplot2, ragg and openssl. Install any missing packages before you run it, for example <code>install.packages(c("ragg", "openssl"))</code>. Keep the first argument <code>"-"</code>. Replace <code>NEW_OUTPUT_DIR</code> with a new folder, <code>PAIRED_DIR</code> with <code>gallery_paired</code> from above, and <code>SPATIAL_PSOBJ_RDS</code> with the path to the spatial <code>ps_result.rds</code>.</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(
+  &quot;plot_riaz_paper_walkthrough.R&quot;, &quot;riaz_paper_output/riaz_fit.rds&quot;, &quot;.&quot;,
+  &quot;riaz_paper_output/walkthrough&quot;)))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(
+  &quot;render_native_gallery.R&quot;, &quot;-&quot;, &quot;NEW_OUTPUT_DIR&quot;, &quot;PAIRED_DIR&quot;, &quot;SPATIAL_PSOBJ_RDS&quot;)))</code></pre>
+<p><a id="choosing-the-plotted-measure"></a></p>
+<h2 id="choosing-the-plotting-measure">Choosing the plotting measure</h2>
+<p>Phenotype, pathway and spatial plots calculate Share using the sum of all Known pathway Activities. <a href="25-choosing-plots-and-share.html#share-denominators">function guide</a></p>
+</main></body></html>

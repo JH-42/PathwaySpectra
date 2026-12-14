@@ -1,0 +1,17 @@
+这是仅生成R代码的任务：无需读取或执行我的本地文件，由我在本机运行代码。下列路径只是供代码使用的字符串。我第一次使用PathwaySpectra；请使用当前 R 环境并核查所需包。
+只读输入文件夹：__INPUT_DIR__
+已存在的输出文件夹：__OUTPUT_DIR__
+
+输入：filtered_feature_bc_matrix目录含matrix.mtx.gz、features.tsv.gz、barcodes.tsv.gz，为已完成细胞QC的PBMC3k原始整数counts，32738基因×2638细胞。features仅两列：人Ensembl编号、gene symbol；symbol存在重名。metadata.csv为UTF-8逗号分隔、有表头，cell_id对应barcode，另含orig.ident、nCount_RNA、nFeature_RNA、sample_id、percent.mt；真实sample_id为PBMC3k。
+
+目标：构建RNA assay的Seurat对象，保留全部给定基因行、细胞及原metadata字段，按barcode匹配并重排metadata；cell_id可作行名，sample_id不改写。不再QC、外部归一化或取log。用人类Hallmark逐细胞拟合，使用并记录固定的随机种子，保存ps_sc_result.rds到输出文件夹，输入不改写。
+
+接口文档（不是执行流程）：
+- Seurat的Read10X：data.dir是上述矩阵子目录；gene.column=2选择symbol，unique.features=TRUE使重名唯一，返回稀疏counts。允许Seurat标准基因名处理，不合并或删除基因行。原features文件留作编号映射参考即可，不必另读取或写入Seurat的gene metadata。
+- CreateSeuratObject：counts接收计数矩阵，assay指定RNA，meta.data接收以barcode为行名的metadata，在构建时提供一次即可。
+- read.csv的check.names=FALSE保留原列名。metadata原顺序可以不同，先核对完整barcode集合及重复/缺失，再按counts列顺序重排；必要检查合并为一次stopifnot，不取交集。检查字段值和顺序时，不把向量names属性差异当作样本不匹配。
+- PathwaySpectra的ps_fit_sc：首参名seuobj；gene_sets可直接用字符串hallmark，无需自行构造基因集；species为human，supercell=FALSE，sample_column为sample_id；seed、num_cores是附加参数。接口读取RNA原始counts，返回PS结果；不接受object参数或bulk的log参数。
+
+完整代码含所需包加载或命名空间。代码简洁。若定义路径变量，只用project_dir和output_dir，读取时直接file.path拼接文件名；避免额外文件路径变量、重复加载与重复检查。正常分行，按步骤组织代码。
+
+请仅依次给出：一句“在本机R Console或RStudio运行”；一个完整R代码块；一句说明运行成功后的输出位置及结果可用于后续取数或作图。现在不作图，不编造其他PS函数，不声称已经执行或保存文件。

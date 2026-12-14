@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reproducing the GSE196793 paired example from raw counts</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/16-full-reproduction.html">中文</a></nav><main><p><a id="reproduce-the-gse196793-paired-example-from-raw-counts"></a></p>
+<h1 id="reproducing-the-gse196793-paired-example-from-raw-counts">Reproducing the GSE196793 paired example from raw counts</h1>
+<p>Start with raw counts to reproduce the <a href="15-paired-treatment-workflow.html">paired analysis in Chapter 15</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/16-full-reproduction.html">中文</a> · <a href="01-installation.html">Installation</a> · <a href="13-real-data-workflow.html">Riaz pretreatment comparison</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On This Page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">Outputs</a></li>
+<li><a href="#tutorial-section-02">Downloads</a></li>
+<li><a href="#tutorial-section-04">0. Prepare packages</a></li>
+<li><a href="#tutorial-section-03">Run the workflow</a></li>
+<li><a href="#tutorial-section-05">1. Download counts and identify complete pairs</a></li>
+<li><a href="#tutorial-section-06">2. Load the matrix normalized across both visits</a></li>
+<li><a href="#tutorial-section-07">3. Open the saved fit</a></li>
+<li><a href="#tutorial-section-08">4. Pathway Activity on day 3 versus baseline</a></li>
+<li><a href="#tutorial-section-09">5. IRF1, CXCL10 and STAT1 before and after vaccination</a></li>
+<li><a href="#tutorial-section-10">6. Pathway Share and Activity before and after vaccination</a></li>
+<li><a href="#tutorial-section-11">Files to open</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="outputs">Outputs</h2>
+<p>This example uses paired peripheral blood mononuclear cell (PBMC) samples from 28 participants in <a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">an influenza vaccination study</a> (<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>). Each participant provided one sample before vaccination (Pre) and one at the day 3 visit (Day3).</p><p>This workflow saves the count matrix, sample table, fitted model, plots and source tables. For a shorter exercise, start with the <a href="15-paired-treatment-workflow.html">prepared inputs</a>.</p>
+<p><a id="tutorial-section-02"></a></p>
+<h2 id="downloads">Downloads</h2>
+<p>Save all four files in the same directory.</p><p><a href="../../scripts/run_gse196793_paired.R" download>run_gse196793_paired.R</a> · <a href="../../scripts/prepare_gse196793_paired.R" download>prepare_gse196793_paired.R</a> · <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a> · <a href="../../data/matrix_demo_symbol/geo_ensembl_symbol_map.csv" download>geo_ensembl_symbol_map.csv</a></p>
+<p><a id="tutorial-section-04"></a></p>
+<h2 id="0-prepare-packages">0. Prepare packages</h2>
+<p>Follow the <a href="01-installation.html">installation guide</a> to install PathwaySpectra and edgeR. The plot script also uses ragg. Install <code>export</code> for editable PowerPoint files.</p><pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
+install.packages(&quot;ragg&quot;)</code></pre>
+<p><a id="tutorial-section-03"></a></p>
+<h2 id="run-the-workflow">Run the workflow</h2>
+<p>Run the following code in the download directory. The script downloads the HTSeq count table and sample records from GEO. Choose a new output directory for each run.</p><pre class="r"><code>out &lt;- &quot;gse196793_output&quot;
+files &lt;- c(&quot;run_gse196793_paired.R&quot;, out, &quot;geo_ensembl_symbol_map.csv&quot;)
+Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+status &lt;- system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), shQuote(files))
+if (status != 0L) stop(&quot;The workflow did not complete.&quot;)
+cat(&quot;Results saved in:&quot;, normalizePath(out), &quot;\n&quot;)
+</code></pre>
+<p><a id="tutorial-section-05"></a></p>
+<h2 id="1-download-counts-and-identify-complete-pairs">1. Download counts and identify complete pairs</h2>
+<p>The sample records contain 28 participants at three visits. We use the 28 complete Pre and Day3 pairs. The Day7 samples are excluded from this comparison.</p><p>Of 58,306 Ensembl gene IDs, 35,190 mapped to one gene symbol in the supplied map from <code>org.Hs.eg.db</code> 3.17.0. Summing counts for repeated symbols gave 35,156 rows. <a href="../../data/matrix_demo_symbol/README_EN.html">Data sources</a></p>
+<p><a id="tutorial-section-06"></a></p>
+<h2 id="2-load-the-matrix-normalized-across-both-visits">2. Load the matrix normalized across both visits</h2>
+<p>Normalize the 56 samples together with TMM. The script saves linear CPM and uses <code>log = TRUE</code> to apply the log transformation once during the fit.</p><pre class="r"><code># Read the expression matrix and sample sheet.
+counts &lt;- as.matrix(read.csv(file.path(out, &quot;inputs&quot;, &quot;expression.csv&quot;),
+  row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(file.path(out, &quot;inputs&quot;, &quot;metadata.csv&quot;),
+  colClasses = &quot;character&quot;, check.names = FALSE)
+
+# Put the sample information in the same order as the expression matrix columns.
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+# Read the linear TMM-CPM matrix saved by the workflow.
+exp &lt;- readRDS(file.path(out, &quot;paired_linear_TMM_CPM.rds&quot;))
+stopifnot(identical(colnames(exp), metadata$sample_id))</code></pre>
+<p><a id="tutorial-section-07"></a></p>
+<h2 id="3-fit-and-save-results">3. Open the saved fit</h2>
+<pre class="r"><code>library(PathwaySpectra)
+psobj &lt;- readRDS(file.path(out, &quot;ps_result.rds&quot;))
+target &lt;- &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;</code></pre><p>The joint fit retained 14,785 genes, 50 Hallmark pathways and 8 Unknown modules.</p>
+<p><a id="tutorial-section-08"></a></p>
+<h2 id="4-plot-pathway-changes">4. Pathway Activity on day 3 versus baseline</h2>
+<pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, type = &quot;lollipop&quot;, diff_stat = &quot;mean&quot;, top_n = 16,
+  use_fdr = FALSE)</code></pre><h3>Mean change in Activity by pathway</h3>
+<p><img src="../../assets/paired/paired_pathways.png" alt="Mean paired change in pathway Activity across 28 participants, day 3 minus baseline" width="712"></p><p>Each point gives the mean of 28 within-participant differences. The legend shows unadjusted P values.</p><a id="homepage-plot"></a><pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = target, type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)</code></pre><h3>IFN-γ response by participant</h3>
+<p><img src="../../assets/paired/paired_ifng_delta.png" alt="Day 3 minus baseline IFN-γ response Activity for each of 28 participants" width="647"></p><p>Each point shows one participant’s Day3 minus Pre Activity for the IFN-γ response pathway. The difference was positive for 19 of 28 participants. The median difference was +0.0511. The mean was +0.0353.</p>
+<p><a id="tutorial-section-09"></a></p>
+<h2 id="5-plot-three-member-genes">5. IRF1, CXCL10 and STAT1 before and after vaccination</h2>
+<pre class="r"><code>genes &lt;- c(&quot;IRF1&quot;, &quot;CXCL10&quot;, &quot;STAT1&quot;)
+markers &lt;- readRDS(file.path(out, &quot;paired_gene_markers.rds&quot;))
+ps_gene_plot(markers, pathway = target, genes = genes, type = &quot;boxplot&quot;,
+  use_fdr = FALSE, label = &quot;p&quot;)</code></pre><p><img src="../../assets/paired/paired_gene_box.png" alt="Paired IRF1, CXCL10 and STAT1 expression before vaccination and on day 3" width="854"></p><p>Each line connects the two samples from one participant. Labels show unadjusted P values from paired Wilcoxon signed-rank tests.</p>
+<p><a id="tutorial-section-10"></a></p>
+<h2 id="6-read-the-market-and-α-plots">6. Pathway Share and Activity before and after vaccination</h2>
+<p>Both plots compare day 3 with baseline at the group level, without pairing samples.</p><pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = FALSE, top_per_quadrant = 1, label_unknown_top_n = 0,
+  label_pathways = target)</code></pre><h3>Changes in pathway Share and Activity</h3>
+<p><img src="../../assets/paired/paired_alloplot.png" alt="Change in pathway Share and load-adjusted Cliff’s δ comparing day 3 with baseline" width="699"></p>
+<p>Pathways in the upper right have a larger mean Share and tend to have higher adjusted Activity on day 3 than at baseline.</p><pre class="r"><code>ps_market_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = TRUE, top_per_quadrant = 1, label_unknown_top_n = 0,
+  label_pathways = target)</code></pre><h3>How do the observed changes compare with expectations?</h3>
+<p><img src="../../assets/paired/paired_common_alpha.png" alt="Change in pathway Share and excess return (α) for day 3 versus baseline, highlighting the IFN-γ response" width="699"></p>
+<p>The horizontal axis shows the difference in Share between day 3 and baseline. The vertical axis shows the observed association with time point minus the value expected at that difference in Share (α).</p><p>For the IFN-γ response pathway, ΔShare was +0.0211 percentage points. The observed δ was +0.1148 and the expected value was +0.1795, giving α = −0.0647.</p>
+<p><a id="tutorial-section-11"></a></p>
+<h2 id="files-to-open">Files to open</h2>
+<p>Open <code>ps_result.rds</code> and <code>aligned_metadata.csv</code> to reuse this fit. Figures are in <code>figures/</code>. Download the source tables below or find them in <code>tables/</code>. The download <code>known_share_percent.csv.gz</code> is compressed. The script writes <code>known_share_percent.csv</code> locally.</p><ul><li><a href="../../assets/paired/known_share_percent.csv.gz" download>known_share_percent.csv.gz</a></li>
+<li><a href="../../assets/paired/participant_known_share_delta.csv" download>participant_known_share_delta.csv</a></li>
+<li><a href="../../assets/paired/participant_Activity_delta.csv" download>participant_Activity_delta.csv</a></li>
+<li><a href="../../assets/paired/paired_pathways.csv" download>paired_pathways.csv</a></li>
+<li><a href="../../assets/paired/paired_gene_box.csv" download>paired_gene_box.csv</a></li>
+<li><a href="../../assets/paired/paired_common_alpha.csv" download>paired_common_alpha.csv</a></li></ul>
+</main></body></html>

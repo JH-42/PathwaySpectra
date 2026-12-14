@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Model and estimands</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/20-model-and-estimands.html">中文</a></nav><main>
+<a id="known-coefficient-share-and-allocation-share-of-total-input"></a>
+<h1 id="model-and-estimands">Model and estimands</h1>
+<p>This chapter defines Activity, Share and α and identifies their analysis units.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/20-model-and-estimands.html">中文</a> · <a href="17-run-ps.html">Fit</a> · <a href="18-plotting.html">Plot</a> · <a href="14-technical-reference.html">Plotting API</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">From expression to a fixed dictionary</a></li>
+<li><a href="#tutorial-section-02">Activity: joint nonnegative least squares</a></li>
+<li><a href="#tutorial-section-03">Share and the expression allocation ledger</a></li>
+<li><a href="#tutorial-section-04">Which Share does α use?</a></li>
+<li><a href="#tutorial-section-05">Analysis units for single-cell and spatial data</a></li>
+<li><a href="#minimum-n">Minimum analysis units required by function</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="from-expression-to-a-fixed-dictionary">From expression to a fixed dictionary</h2>
+<p>Normalize raw counts to linear CPM or TPM, with genes in rows and samples in columns. By default, <code>ps_fit_bulk()</code> applies <code>log2(x+1)</code> (<code>log=TRUE</code>). Set <code>log=FALSE</code> for values already transformed in exactly this way. The nonnegative matrix after detection filtering is <span class="math inline"><em>X</em> ∈ ℝ<sub>+</sub><sup><em>G</em> × <em>N</em></sup></span>. Expression totals below refer to its genes and scale.</p>
+<p>NMF uses the original training expression of Known members and highly variable genes (up to 2,000 HVGs by default) after exclusions. Each core covers 8% of a loading column, with at least five genes. Screening filters cores by overlap or enrichment with Known sets and by duplication. Retained gene lists enter the joint fit as Unknowns.</p>
+<p>A new fit needs at least three NMF genes and three units, ten solver genes, and <code>max(5, min_core_genes)</code> discovery genes. Background must be nonempty and the dictionary must have full column rank.</p>
+<p>Record the NMF backend, either RcppPlanc or the base-R multiplicative-update fallback. The final strict NNLS fit requires RcppPlanc.</p>
+<p>To score new samples, cells or spots using an existing dictionary, use fixed-dictionary projection.</p>
+<p>Solver genes outside all Known gene sets and retained Unknown cores form Background_noncore. Combining this background with the Known sets and retained cores gives the membership matrix <span class="math inline"><em>B</em></span>. For each gene, <span class="math inline"><em>m</em><sub><em>g</em></sub> = ∑<sub><em>k</em></sub><strong>1</strong>(<em>B</em><sub><em>g</em><em>k</em></sub> &gt; 0)</span> counts its memberships and determines its dictionary weight as follows.</p>
+<p><span class="math display"><em>D</em><sub><em>g</em><em>k</em></sub> = <em>B</em><sub><em>g</em><em>k</em></sub> max (<em>m</em><sub><em>g</em></sub>, 1)<sup>−<em>β</em></sup>,   <em>β</em> = 0.5 by default.</span></p>
+<p>Weights apply to the dictionary. At the default exponent, each unique gene has weight 1 and a gene shared by <span class="math inline"><em>m</em></span> programs has weight <span class="math inline"><em>m</em><sup>−0.5</sup></span> in each. The dictionary stays fixed during the joint fit.</p>
+<p><a id="tutorial-section-02"></a></p>
+<h2 id="activity-joint-nonnegative-least-squares">Activity: joint nonnegative least squares</h2>
+<p><span class="math display"><em>Ĥ</em> = arg min<sub><em>H</em> ≥ 0</sub>∥<em>X</em> − <em>D</em><em>H</em>∥<sub><em>F</em></sub><sup>2</sup>.</span></p>
+<p>Rows of <span class="math inline"><em>D</em></span> are genes and columns are Known, Unknown and Background components. Joint NNLS estimates <span class="math inline"><em>H</em></span> with fixed <span class="math inline"><em>D</em></span> and no ridge penalty. <code>psobj$activity</code> stores the transposed coefficients, one row per sample.</p>
+<p>Compare Activity across samples fitted with the same dictionary, genes and expression scale.</p>
+<p>The reference for the NMF backend (if selected) and the strict NNLS solver is <a href="https://CRAN.R-project.org/package=RcppPlanc">RcppPlanc (Robbins &amp; Wang, package citation)</a>.</p>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="known-coefficient-share-and-allocation-share-of-total-input-accounting"></a></p>
+<h2 id="share-and-the-expression-allocation-ledger">Share and the expression allocation ledger</h2>
+<p>Share is <span class="math inline"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub></span>. It compares Known pathway coefficients within each fitted analysis unit. Unknown modules and Background do not enter the denominator. Use <code>ps_known_coefficient_share(psobj)</code> to obtain the percentages, with one row per fitted analysis unit and one column per Known pathway.</p>
+<p>The fitted contribution of component <span class="math inline"><em>k</em></span> to gene <span class="math inline"><em>g</em></span> in sample <span class="math inline"><em>s</em></span> is <span class="math inline"><em>r</em><sub><em>g</em><em>k</em><em>s</em></sub> = <em>D</em><sub><em>g</em><em>k</em></sub><em>Ĥ</em><sub><em>k</em><em>s</em></sub></span>. If the contributions sum to more than the observed expression, scale them down proportionally before totaling each component.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>c</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left" style="text-align: left"><mrow><mi mathvariant="normal">min</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>,</mo><msub><mi>X</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><mi>/</mi><msub><mover><mi>X</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><msub><mover><mi>X</mi><mo accent="true">̂</mo></mover><mrow><mi>g</mi><mi>s</mi></mrow></msub><mo>&gt;</mo><mn>0</mn><mo>,</mo></mtd></mtr><mtr><mtd columnalign="left" style="text-align: left"><mn>0</mn><mo>,</mo></mtd><mtd columnalign="left" style="text-align: left"><mtext mathvariant="normal">otherwise</mtext><mo>,</mo></mtd></mtr></mtable></mrow></mrow></math>
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msub><mi>M</mi><mrow><mi>s</mi><mi>k</mi></mrow></msub><mo>=</mo><munder><mo>∑</mo><mi>g</mi></munder><msub><mi>c</mi><mrow><mi>g</mi><mi>s</mi></mrow></msub><msub><mi>r</mi><mrow><mi>g</mi><mi>k</mi><mi>s</mi></mrow></msub><mi>.</mi></mrow></math></p>
+<p>Let <span class="math inline"><em>L</em><sub><em>s</em></sub> = ∑<sub><em>g</em></sub><em>X</em><sub><em>g</em><em>s</em></sub></span> denote the sum of the expression values supplied to the fit for that sample. The unallocated amount and the percentages are then</p>
+<p><span class="math display"><em>U</em><sub><em>s</em></sub> = <em>L</em><sub><em>s</em></sub> − ∑<sub><em>k</em></sub><em>M</em><sub><em>s</em><em>k</em></sub>,   <em>S</em><sub><em>s</em><em>k</em></sub> = 100<em>M</em><sub><em>s</em><em>k</em></sub>/<em>L</em><sub><em>s</em></sub>,   <em>S</em><sub><em>s</em>, <em>U</em></sub> = 100<em>U</em><sub><em>s</em></sub>/<em>L</em><sub><em>s</em></sub>.</span></p>
+<p>When <span class="math inline"><em>L</em><sub><em>s</em></sub> &gt; 0</span>, the allocated percentages and the unallocated percentage sum to 100% within numerical tolerance. A zero input total gives a row of zeros. The composition and Unknown overview plots use these expression allocations.</p>
+<p>The ledger uses the summed expression of detected genes on the fitting scale. Unallocated is the remaining expression.</p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="alpha-a-separate-market-reference-question"></a></p>
+<h2 id="which-share-does-α-use">Which Share does α use?</h2>
+<p>Share uses the sum of Known pathway Activity within each unit. See the <a href="24-alpha.html#technical-details">α section</a> for the exact definitions and support requirements.</p>
+<p><code>ps_market_plot(..., alpha=TRUE)</code> uses Share, with the sum of all Known coefficients in the sample as its denominator. To obtain <span class="math inline"><em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em></span> in percentage points, subtract the mean <span class="math inline"><em>Q</em></span> in <code>group.2</code> from the mean in <code>group.1</code>. The observed Activity contrast, <span class="math inline"><em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em> = 2AUC − 1</span>, is Cliff’s δ comparing <code>group.1</code> with <code>group.2</code> in the same direction. By default it is calculated from Activity residuals after adjustment for total Known Activity. Setting <code>control_total_load = FALSE</code> uses raw Activity.</p>
+<p><span class="math display"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub>,   <em>α</em><sub><em>k</em></sub> = <em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em><sub><em>k</em></sub> − <em>f</em><sub><em>M</em></sub>(<em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em><sub><em>k</em></sub>).</span></p>
+<p>The reference uses the Known pathways in this comparison with estimable ΔShare and dStrength and sufficient positive-coefficient support. Eligible targets contribute to the reference. See the <a href="24-alpha.html#market-first">α chapter</a> for details.</p>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="units-for-single-cell-and-spatial-data"></a></p>
+<h2 id="analysis-units-for-single-cell-and-spatial-data">Analysis units for single-cell and spatial data</h2>
+<p>The fitted units can differ from the units displayed in plots. The default single-cell workflow builds SuperCells within each sample, sums their cells’ raw counts and transforms the sums to log2(CPM+1) before fitting. It then projects individual cells onto the fixed dictionary without learning new Unknown programs. In single-cell, pseudobulk and spatial plots, use <code>ps_known_coefficient_share(psobj, unit = "display")</code> for the Share of displayed units. Group comparisons use the fitted units recorded in <code>analysis_*</code> with their matching metadata.</p>
+<p>For a donor-level market plot, <code>ps_aggregate_units()</code> can average Activity across units from the same donor to produce a coefficient view. For gene or pathway tests across biological samples, <code>ps_fit_pseudobulk()</code> sums the original counts by sample before fitting. In a paired study, retain separate sample IDs for the visits and use the donor ID to pair them.</p>
+<p><a id="minimum-n"></a></p>
+<p><a id="how-many-analysis-units-do-the-functions-need"></a></p>
+<h2 id="how-many-analysis-units-does-each-function-require">How many analysis units does each function require?</h2>
+<p>The table lists the minimum units for each calculation. For biological replication, count independent donors after excluding missing values and incomplete pairs.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Function or step</th>
+<th>Minimum number required for calculation or reporting</th>
+<th>Additional requirements and tutorial recommendations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New <code>ps_fit_bulk()</code> fit with Unknown discovery</td>
+<td>At least 3 analysis units to pass the NMF dimension check</td>
+<td>Also requires at least 10 solver genes and at least <code>max(5, min_core_genes)</code> discovery genes, as well as passing the remaining dictionary and rank checks.</td>
+</tr>
+<tr>
+<td><code>ps_find_markers()</code>, unpaired inference (<code>method != "none"</code>)</td>
+<td>At least 2 independent units per selected group</td>
+<td>For gene comparisons with <code>ps_find_markers()</code>, the selected model must be estimable. With 3 to 5 samples per group, the tutorial uses limma and shows the results for individual samples.</td>
+</tr>
+<tr>
+<td><code>ps_find_markers()</code> and the pathway lollipop test when <code>paired_by</code> is specified</td>
+<td>At least 3 complete pairs</td>
+<td>The pair IDs and recorded sample/patient identities must match the experimental design. For descriptive paired comparisons only (setting <code>method = "none"</code> for marker analysis and <code>test = "none"</code> for pathway plots), fewer pairs may be used, but each pair must still be complete.</td>
+</tr>
+<tr>
+<td><code>ps_pathway_plot(type = "lollipop")</code>, unpaired</td>
+<td>At least 2 finite values per group to form an evaluable comparison, and the combined values cannot all be constant</td>
+<td>Statistical tests on pathway lollipop plots require independent analysis units. With only 3 to 5 samples per group, start with <code>test = "none"</code> to examine effect sizes and sample distributions.</td>
+</tr>
+<tr>
+<td>Continuous phenotype heatmap</td>
+<td>Computing the coefficient requires at least 2 finite paired values with variation in both variables. Computing the P value requires at least 3 pairs.</td>
+<td></td>
+</tr>
+<tr>
+<td>Categorical phenotype heatmap</td>
+<td>Computing the coefficient requires at least 1 finite unit in the target category and at least 1 in the remaining categories, with variation in the module values. Computing the P value requires at least 3 in each.</td>
+<td>At least 2 categories are required.</td>
+</tr>
+<tr>
+<td>Two-group allocation coordinates</td>
+<td>At least 2 usable units per group</td>
+<td>The required coordinates must be finite and non-constant. This check is independent of the α support check.</td>
+</tr>
+<tr>
+<td>Market expectation E and excess return α</td>
+<td>For each program, at least <code>max(10, 0.05 × n)</code> strictly positive raw coefficients are required in the selected comparison</td>
+<td>Here, <code>n</code> denotes the total number of included units rather than a per-group requirement. Other coordinate and market checks still apply, as described in <a href="24-alpha.html#technical-details">technical details</a>. When the total number of units satisfies <code>n &lt; 10</code>, the default E/α is unavailable.</td>
+</tr>
+</tbody>
+</table>
+<p>After installation, use <code>?ps_fit_bulk</code> and <code>?ps_market_plot</code> for function help. To check the implementation, use the <a href="../../PUBLICATION_STATUS.html">source archive</a> and its <a href="../../dist/SHA256.txt">SHA256 record</a>. The allocation calculation is in <code>R/resolution.R</code>, and the sparse support checks are in <code>R/sparse_support.R</code>.</p>
+</main></body></html>

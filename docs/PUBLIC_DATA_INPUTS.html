@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example data downloads / 示例数据下载</title><link rel="stylesheet" href="tutorial.css"></head><body>
+<nav><a href="docs/en/index.html">Tutorial contents</a><a href="docs/zh/index.html" lang="zh-CN">教程目录</a></nav>
+<main><h1 id="tutorial-datasets--教程数据">Example data downloads / <span lang="zh-CN">示例数据下载</span></h1>
+<p>Choose the dataset named in your tutorial. Keep the files for each exercise together in its own folder.</p>
+<p lang="zh-CN">按教程里的数据名称下载。每个练习的文件放在各自的文件夹里。</p>
+<table><thead><tr><th scope="col">Dataset / 数据</th><th scope="col">Download / 下载</th><th scope="col">Tutorial / 教程</th></tr></thead><tbody>
+<tr id="paired"><th scope="row">GSE196793 paired PBMC samples, 28 participants and 56 samples<br><span lang="zh-CN">GSE196793 配对 PBMC 练习，28 名参与者、56 份样本</span><br><code>GSE196793_paired</code></th><td><a href="data/matrix_demo_symbol/expression.csv" download>expression.csv</a><br>
+<a href="data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a><br><a href="scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a><br><a href="data/matrix_demo_symbol/hallmark_symbol.gmt" download>hallmark_symbol.gmt</a><br><small>Optional GMT for custom gene-set input. <span lang="zh-CN">可选的自定义基因集 GMT。</span></small></td><td><a href="docs/en/15-paired-treatment-workflow.html">English</a> · <a href="docs/zh/15-paired-treatment-workflow.html" lang="zh-CN">中文</a></td></tr>
+<tr id="riaz-paper"><th scope="row"><span id="pretreatment"></span><span id="gallery-example"></span>Riaz pretreatment samples and results from Fig. 5c<br><span lang="zh-CN">Riaz 治疗前应答，论文 Fig. 5c 的 Riaz 队列数值</span><br><code>riaz_paper</code></th><td><a href="data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a> · linear TPM <span lang="zh-CN">线性 TPM</span><br>
+<a href="data/riaz_paper/metadata.csv" download>metadata.csv</a> · sample table <span lang="zh-CN">样本表</span> · <a href="data/riaz_paper/README.html">Data sources / <span lang="zh-CN">数据来源</span></a><br>
+<a href="data/riaz_paper/hallmark.rds" download>hallmark.rds</a> · fixed Hallmark dictionary <span lang="zh-CN">固定 Hallmark 字典</span><br>
+<a href="data/riaz_paper/fig5c_riaz_hallmark50.csv" download>fig5c_riaz_hallmark50.csv</a> · paper results <span lang="zh-CN">论文结果</span></td><td><a href="docs/en/13-real-data-workflow.html#riaz-paper">English</a> · <a href="docs/zh/13-real-data-workflow.html#riaz-paper" lang="zh-CN">中文</a></td></tr>
+<tr id="lps-paper"><th scope="row">GSE224127 mouse bone marrow LPS time course (Fig. 2b)<br><span lang="zh-CN">GSE224127 小鼠骨髓时程，论文图 2b</span><br><code>lps_paper</code></th><td><a href="data/lps_paper/expression_counts.csv.gz" download>expression_counts.csv.gz</a> · raw counts for 27 bone marrow libraries <span lang="zh-CN">27 个骨髓文库的原始计数</span><br>
+<a href="data/lps_paper/metadata.csv" download>metadata.csv</a> · sample table <span lang="zh-CN">样本表</span><br>
+<a href="data/lps_paper/BM_paper_input.rds" download>BM_paper_input.rds</a> · processed paper input and fixed dictionary <span lang="zh-CN">论文的已处理输入和固定字典</span><br>
+<a href="data/lps_paper/observed_activity.csv" download>observed_activity.csv</a> · observed paper points <span lang="zh-CN">论文观察点</span><br>
+<small><a href="data/lps_paper/observed_activity.png">English plot</a> · <a href="data/lps_paper/observed_activity_zh.png" lang="zh-CN">中文版观察点图</a></small></td><td><a href="docs/en/26-my-data-workflow.html#paper-bone-marrow-lps">English</a> · <a href="docs/zh/26-my-data-workflow.html#paper-bone-marrow-lps" lang="zh-CN">中文</a></td></tr>
+<tr id="mouse-lps"><th scope="row">Optional GSE224127 two-group counts exercise, four mice per group<br><span lang="zh-CN">GSE224127 可选两组计数练习，每组 4 只小鼠</span><br><code>GSE224127_LPS</code></th><td><a href="data/mouse_lps/expression.csv" download>expression.csv</a><br>
+<a href="data/mouse_lps/metadata.csv" download>metadata.csv</a></td><td><a href="docs/en/26-my-data-workflow.html#optional-two-group">English</a> · <a href="docs/zh/26-my-data-workflow.html#optional-two-group" lang="zh-CN">中文</a></td></tr>
+<tr id="pbmc3k"><th scope="row">10x PBMC3k</th><td><a href="examples/pbmc3k_metadata.csv" download>pbmc3k_metadata.csv</a></td><td><a href="docs/en/07-single-cell-10x.html">English</a> · <a href="docs/zh/07-single-cell-10x.html" lang="zh-CN">中文</a></td></tr>
+<tr id="visium"><th scope="row">10x Visium Breast A1<br><span lang="zh-CN">10x Visium 乳腺切片 A1</span></th><td><a href="examples/breast_A1_metadata.csv" download>breast_A1_metadata.csv</a></td><td><a href="docs/en/08-spatial-10x.html">English</a> · <a href="docs/zh/08-spatial-10x.html" lang="zh-CN">中文</a></td></tr>
+</tbody></table>
+<p>The 10x tutorials obtain the original count files from 10x Genomics.</p>
+<p lang="zh-CN">10x 的原始计数文件由教程从 10x Genomics 获取。</p>
+<p>Data licenses and gene-set terms are given with the corresponding materials.</p>
+<p lang="zh-CN">数据与基因集的使用条款见相应材料。</p>
+</main></body></html>

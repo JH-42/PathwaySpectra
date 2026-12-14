@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>What do the numbers in your results mean?</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/25-choosing-plots-and-share.html">中文</a></nav><main>
+<h1 id="what-do-the-numbers-in-a-result-mean">What do the numbers in your results mean?</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="18-plotting.html">Plotting</a> · <a href="../zh/25-choosing-plots-and-share.html">中文</a></p>
+<p><a id="tutorial-page-toc"></a> <a href="#share-guide">Read Activity and Share</a> · <a href="#share-denominators">Share denominator</a> · <a href="#choose-plot">Choose a plot</a> <!-- tutorial-navigation:end --></p>
+<p>In the <a href="../../articles/home-en.html#usage">Riaz example on the homepage</a>, each point represents one patient in the IFN-γ response Activity plot and one pathway in the quadrant plot. See <a href="13-real-data-workflow.html#riaz-paper">Chapter 13</a> for the full analysis.</p>
+<p><a id="share-guide"></a></p>
+<h2 id="read-activity-and-share">Read Activity and Share</h2>
+<p>Each row represents a sample, cell, spot or aggregate. Each column represents a pathway or module. Activity is a fitted coefficient that depends on the dictionary and input scale.</p>
+<pre class="r"><code>activity &lt;- psobj$analysis_activity</code></pre>
+<a id="share-denominators"></a>
+<h2 id="total-input-share">
+Which denominator does Share use?
+</h2>
+<p>Share = <code>100 × the Known pathway's Activity / the sum of all Known Activities</code></p>
+<p>Use <code>ps_known_coefficient_share(psobj)</code> to get the percentages.</p>
+<p><a id="how-the-denominator-changes-the-percentage"></a> <a id="effect-reading"></a> Say a pathway’s Activity is 2 and 3 in two samples, with total Known Activity of 10 and 12. Its Share is 20% and 25%, a difference of 5 percentage points. Report the direction of the contrast.</p>
+<p>Share is NA if any Known coefficient is invalid or their sum is zero or negative.</p>
+<p>In phenotype and spatial plots, <code>measure = "known_share"</code> uses total Known Activity for each unit. For cell-level plots, <code>ps_known_coefficient_share(psobj, unit = "display")</code> returns one row per cell.</p>
+<p><a id="other-known"></a> The composition plot scales the expression assigned to Known and retained Unknown programs to 100%. The Unknown plot uses all expression entering the fit for that unit as its denominator.</p>
+<p>Use <code>psobj$activity</code> for cell-level displays. For aggregate fits see <a href="22-single-cell-visualization.html">single-cell visualization</a>.</p>
+<p>See <a href="14-technical-reference.html#secondary-functions">less commonly used functions</a> for optional diagnostics and helpers.</p>
+<p><a id="choose-plot"></a></p>
+<h2 id="which-plot-next">Which plot next?</h2>
+<ul>
+<li>To compare Known and retained Unknown contributions, use the <a href="21-visualization-gallery.html#composition">composition plot</a>. Each bar in this example is the mean composition of one response group.</li>
+<li>For independent groups, use the <a href="21-visualization-gallery.html#pathway_closed">lollipop plot</a> to compare mean Activity across pathways. The <a href="21-visualization-gallery.html#pathway_delta_box">IFN-γ boxplot</a> shows each patient’s Activity relative to the nonresponder mean.</li>
+<li>For within-participant changes from baseline to follow-up, use a <a href="21-visualization-gallery.html#paired_delta">paired plot</a>. Start with <a href="15-paired-treatment-workflow.html">GSE196793 in Chapter 15</a>, then follow <a href="18-plotting.html">Chapter 18</a>.</li>
+<li>For location in tissue or a single-cell embedding, see the <a href="21-visualization-gallery.html#spatial_activity">spatial map</a> or <a href="22-single-cell-visualization.html#choose-plot">single-cell plots</a>.</li>
+<li>To <a href="28-explicit-groups-and-cost.html">choose pathways and genes</a>, compare Share and return on the <a href="24-alpha.html#real-example">quadrant plot</a> and check <a href="29-condition-cost.html#native-api">gene contributions to CC</a>.</li>
+</ul>
+<p>For the model definitions and input scales, see <a href="20-model-and-estimands.html">Model and estimands</a>.</p>
+</main></body></html>

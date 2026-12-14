@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Other features</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/23-other-capabilities.html">中文</a></nav><main><h1 id="other-features">Other features</h1>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial index</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="18-plotting.html">Plotting guide</a> · <a href="../zh/23-other-capabilities.html">中文</a></p>
+<p>Use your own gene sets to estimate cell-marker signals in each sample.</p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+<h2 id="on-this-page">
+On this page
+</h2>
+</summary>
+<ul>
+<li><a href="#cell-types">How to interpret marker signals for each cell type</a></li>
+<li><a href="#template">Fit marker gene sets to your expression matrix using a GMT file</a></li>
+<li><a href="#read-result">Read and plot the results</a></li>
+<li><a href="#export-all-tables">Exporting full tables</a></li>
+<li><a href="#other-functions">Other available functions</a></li>
+</ul>
+</details>
+<a id="cell-types"></a>
+<details>
+<summary>
+<h2 id="cell-type-marker-signal-decomposition-what-the-output-means">
+How to interpret marker signals for each cell type
+</h2>
+</summary>
+<p>Fit the marker sets together, one set per cell type. If you change the dictionary, refit the model.</p>
+<p>Activity reflects the strength of each cell type’s marker signal. Share divides it by the sum of Activity for all Known marker sets in the sample. See <a href="25-choosing-plots-and-share.html#share-denominators">Chapter 25</a> for the denominator.</p>
+<p>Use one GMT entry per cell type and match the species and gene IDs to the expression matrix.</p>
+<p><a href="#tutorial-page-toc">Back to contents</a> · <a href="index.html">Tutorial index</a></p>
+</details>
+<a id="template"></a>
+<details>
+<summary>
+<h2 id="continue-from-exp-marker-gmt-template">
+Fit marker gene sets to your expression matrix using a GMT file
+</h2>
+</summary>
+<p>Use <code>exp</code> from the <a href="15-paired-treatment-workflow.html">paired-data exercise</a> or follow <a href="27-quickstart.html#bulk-csv">Chapter 27</a> to read your own linear CPM or TPM matrix. If you have raw counts, <a href="03-input-formats.html#conversion-code">convert them to CPM</a> first.</p>
+<p>Select the marker GMT. For mouse data use <code>species = "mouse"</code>.</p>
+<pre class="r"><code>library(PathwaySpectra)
+species &lt;- &quot;human&quot;
+marker_gmt &lt;- file.choose()  # Select the marker GMT
+
+psobj &lt;- ps_fit_bulk(exp, gene_sets = marker_gmt,
+                     species = species, log = TRUE)
+
+known_ids &lt;- ps_pathways(psobj, &quot;known&quot;)
+cell_activity &lt;- psobj$activity[, known_ids, drop = FALSE]
+known_share_percent &lt;- ps_known_coefficient_share(psobj)[, known_ids, drop = FALSE]
+
+out_dir &lt;- &quot;cell_type_signal_result&quot;
+dir.create(out_dir, showWarnings = FALSE)
+saveRDS(psobj, file.path(out_dir, &quot;ps_result.rds&quot;))
+write.csv(data.frame(sample_id = rownames(cell_activity), cell_activity,
+                     check.names = FALSE),
+          file.path(out_dir, &quot;cell_activity.csv&quot;), row.names = FALSE)
+write.csv(data.frame(sample_id = rownames(known_share_percent),
+                     known_share_percent, check.names = FALSE),
+          file.path(out_dir, &quot;known_share_percent.csv&quot;), row.names = FALSE)</code></pre>
+<p>Use <code>log = TRUE</code> with linear CPM or TPM. If the input is already on the <code>log2(x + 1)</code> scale, use <code>log = FALSE</code>. See <code>?ps_fit_bulk</code>.</p>
+<p><a href="#tutorial-page-toc">Back to contents</a> · <a href="index.html">Tutorial index</a></p>
+</details>
+<a id="read-result"></a>
+<details>
+<summary>
+<h2 id="read-the-output-and-connect-to-plotting">
+Read and plot the results
+</h2>
+</summary>
+<p>Each row describes one sample. The Known marker Shares in <code>known_share_percent.csv</code> add to 100% when total Known marker Activity is positive.</p>
+<p>Specify the groups in your sample table. <a href="18-plotting.html#own-bulk-result">Chapter 18</a> shows how to plot your results. <a href="25-choosing-plots-and-share.html#choose-plot">Chapter 25</a> helps you choose a plot.</p>
+<p><a href="#tutorial-page-toc">Back to contents</a> · <a href="index.html">Tutorial index</a></p>
+</details>
+<a id="export-all-tables"></a>
+<details>
+<summary>
+<h2 id="exporting-complete-score-and-condition-cost-tables">
+Exporting full score tables and condition cost tables
+</h2>
+</summary>
+<p>In a new R session, reload the fit with <code>psobj &lt;- readRDS("cell_type_signal_result/ps_result.rds")</code>.</p>
+<p>Both matrices have samples in rows. The Activity matrix has every component, including Unknown and Background. The Share matrix has Known pathways only.</p>
+<pre class="r"><code>write_matrix &lt;- function(x, path, id_name = &quot;unit_id&quot;) {
+  out &lt;- data.frame(id = rownames(x), x, check.names = FALSE)
+  names(out)[1] &lt;- id_name
+  write.csv(out, path, row.names = FALSE, na = &quot;&quot;, fileEncoding = &quot;UTF-8&quot;)
+}
+
+write_matrix(psobj$activity, &quot;activity_all_components.csv&quot;)
+write_matrix(ps_known_coefficient_share(psobj), &quot;known_share_percent.csv&quot;)</code></pre>
+<p>Run this example in the paired exercise results folder, where the matching <code>ps_result.rds</code> and <code>aligned_metadata.csv</code> are saved. For other data, use the appropriate group column and labels from the matching sample table.</p>
+<pre class="r"><code>allocation_fit &lt;- readRDS(&quot;ps_result.rds&quot;)
+metadata &lt;- read.csv(&quot;aligned_metadata.csv&quot;, colClasses = &quot;character&quot;, check.names = FALSE)
+
+# Align this table to the same fit by sample ID.
+ids &lt;- rownames(allocation_fit$activity)
+stopifnot(!anyDuplicated(metadata$sample_id), all(ids %in% metadata$sample_id))
+metadata &lt;- metadata[match(ids, metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+allocation_table &lt;- ps_market_plot(
+  allocation_fit, metadata = metadata, group.by = &quot;visit&quot;,
+  group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  alpha = FALSE, output = &quot;table&quot;
+)
+write.csv(allocation_table, &quot;alloplot_table.csv&quot;, row.names = FALSE)</code></pre>
+<p>With <code>alpha = FALSE</code>, <code>market_expected</code> and <code>alpha</code> are missing. To export α, use the market result saved by the Chapter 13 paper workflow.</p>
+<pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
+saved_table &lt;- ps_market_plot(market, output = &quot;table&quot;)
+write.csv(saved_table, &quot;saved_alloplot_table.csv&quot;, row.names = FALSE)</code></pre>
+<p>Load <code>condition_cost.rds</code> from <a href="29-condition-cost.html#native-api">Chapter 29</a> to export gene and sample contributions.</p>
+<pre class="r"><code>condition_cost &lt;- readRDS(&quot;condition_cost.rds&quot;)
+gene_cost &lt;- ps_condition_gene(condition_cost, detail = &quot;gene&quot;)
+sample_cost &lt;- ps_condition_gene(condition_cost, detail = &quot;sample&quot;)
+write.csv(gene_cost$signed_rank, &quot;condition_cost_gene.csv&quot;, row.names = FALSE)
+write.csv(data.frame(profile_id = names(sample_cost$delta_sample),
+                     delta_sample = unname(sample_cost$delta_sample)),
+          &quot;condition_cost_sample.csv&quot;, row.names = FALSE)</code></pre>
+<p>The summary records the target, solver status and κ (<code>delta_point</code>). The bounds <code>delta_lower</code> and <code>delta_upper</code> show the precision of the result.</p>
+<pre class="r"><code>cost_summary &lt;- data.frame(
+  target = condition_cost$target,
+  status = condition_cost$status,
+  delta_point = condition_cost$delta_point,
+  delta_lower = unname(condition_cost$delta_interval[&quot;lower&quot;]),
+  delta_upper = unname(condition_cost$delta_interval[&quot;upper&quot;])
+)
+write.csv(cost_summary, &quot;condition_cost_summary.csv&quot;, row.names = FALSE)
+
+backup_change &lt;- drop((condition_cost$constrained$H - condition_cost$baseline$H) %*%
+                 condition_cost$contrast_weights)
+backup_table &lt;- data.frame(
+  component = rownames(condition_cost$constrained$H),
+  weighted_coefficient_change = as.numeric(backup_change),
+  check.names = FALSE
+)
+write.csv(backup_table, &quot;backup_weighted_coefficient_change.csv&quot;, row.names = FALSE)</code></pre>
+<p>The backup table shows how each component’s coefficient contrast changes under the constraint. Read the target and Background separately. The gene table ranks increases in fitting error.</p>
+</details>
+<a id="other-functions"></a>
+<details>
+<summary>
+<h2 id="other-public-capabilities">
+Other available functions
+</h2>
+</summary>
+<p>α uses Share. See the <a href="24-alpha.html">α section</a>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Wet-lab question</th>
+<th>Function and required input</th>
+<th>Where to go next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Can I use my own markers or experimental signatures?</td>
+<td><code>ps_fit_bulk()</code>, <code>ps_fit_sc()</code>, and <code>ps_fit_spatial()</code> all accept a gene-ID-matched list, a GMT file, or a preset name. Whenever you switch to a new dictionary, you need to rerun the fit.</td>
+<td><a href="#template">Template above</a> · <a href="17-run-ps.html">Running PathwaySpectra</a></td>
+</tr>
+<tr>
+<td>What unnamed patterns remain in the data, and what might they do?</td>
+<td>You can keep the Unknown programs and annotate their discovery loadings with <code>ps_gsea()</code>. This approach differs from standard GSEA ranked by differential expression.</td>
+<td><a href="21-visualization-gallery.html#unknown">Unknown plot</a> · <a href="21-visualization-gallery.html#gsea_unknown">Annotation plot</a></td>
+</tr>
+<tr>
+<td>How do I group cells by biological sample before comparing samples?</td>
+<td>In <code>ps_fit_pseudobulk()</code>, set <code>sample_column</code> to the biological sample ID column. Give each visit a distinct sample ID, even for repeated visits by one person. The <code>label_column</code> argument subdivides cells within each sample and keeps samples separate.</td>
+<td><code>?ps_fit_pseudobulk</code> · <a href="18-plotting.html#single-cell-spatial-result">Analysis units and plotting</a></td>
+</tr>
+<tr>
+<td>I have already computed alpha. Can I change only the labels or point size?</td>
+<td>Use <code>ps_market_plot(saved_result, ...)</code> to redraw the plot with the saved coordinates and reference group.</td>
+<td><a href="21-visualization-gallery.html#alloplot_redraw">Replot saved alpha</a></td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="14-technical-reference.html#secondary-functions">Less common functions</a> for optional diagnostic and helper tools.</p>
+<p><a href="#tutorial-page-toc">Back to contents</a> · <a href="index.html">Tutorial index</a> · <a href="21-visualization-gallery.html">Back to plotting</a></p>
+</details>
+
+
+
+</main></body></html>

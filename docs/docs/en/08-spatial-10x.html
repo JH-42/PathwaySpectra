@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spatial analysis of a 10x breast tissue section</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/08-spatial-10x.html">中文</a></nav><main><p><a id="first-spatial-analysis-a-10x-breast-tissue-section"></a></p>
+<h1 id="first-spatial-analysis-10x-breast-tissue-section">Spatial analysis of a 10x breast tissue section</h1>
+<p>Find the files for this chapter under “Example data downloads” in the tutorial contents.</p>
+<p>This Visium breast tissue section contains 3,798 tissue spots. The Seurat object must include raw Spatial counts, a section ID and tissue coordinates.</p>
+<p>The first time <code>msigdbr</code> loads the human Hallmark sets, it may need internet access.</p>
+<p>If you already have a Seurat object named <code>spatial</code>, run the code below. Otherwise, start with “Prepare the input files and run the full analysis” further down the page.</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# Fit pathway activity
+psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  assay = &quot;Spatial&quot;, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)
+
+# Plot the pathway across the tissue
+ps_spatial_plot(psobj, pathway = ps_pathways(psobj, &quot;known&quot;)[[1]], measure = &quot;known_share&quot;)</code></pre>
+<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="Pathway Share in the breast A1 section" width="647"></p>
+<p><a href="../../assets/tenx/breast_A1_plotted_known_share.csv.gz">Plot data (CSV.gz)</a></p>
+<p>Each point represents a spot. Its color shows Share, the percentage of total Known pathway Activity in that spot contributed by the selected pathway.</p>
+<details>
+<summary>
+Prepare the input files and run the full analysis
+</summary>
+<p>
+<strong>10x breast tissue section</strong>
+</p>
+<p>To compare Activity across sections, fit their raw spots together with a common dictionary.</p>
+<p>Reuse the R environment from the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/08-spatial-10x.html">中文</a> · <a href="01-installation.html">Installation</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">1. Preparing the matrix, metadata, and images</a></li>
+<li><a href="#tutorial-section-02">Set the working directory in R</a></li>
+<li><a href="#tutorial-section-03">2. Reading, fitting, and saving</a></li>
+<li><a href="#tutorial-section-04">3. Mapping results onto tissue</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>Use the counts, tissue image and spot coordinates from <a href="https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-1-1-standard-1-1-0">10x breast A1</a>.</p>
+<a id="tutorial-section-01"></a>
+<h2 id="prepare-the-matrix-metadata-and-images">1. Preparing the matrix, metadata, and images</h2>
+<p>Complete <a href="01-installation.html">installation</a> and create a folder for this example.</p>
+<pre class="r"><code>packages &lt;- c(&quot;Seurat&quot;, &quot;hdf5r&quot;, &quot;png&quot;)
+missing &lt;- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing)) install.packages(missing)</code></pre>
+<p>On the 10x page, open <strong>Output and supplemental files</strong> and save both files listed below in the project’s <code>data/breast_A1</code> folder. Use the pair from the same section.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Download label</th>
+<th>Filename</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feature / barcode matrix HDF5 (filtered)</td>
+<td><code>V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5</code></td>
+</tr>
+<tr>
+<td>Spatial imaging data</td>
+<td><code>V1_Breast_Cancer_Block_A_Section_1_spatial.tar.gz</code></td>
+</tr>
+</tbody>
+</table>
+<p>Keep the H5 file and the extracted <code>spatial</code> folder from the same run together.</p>
+<p>Download <a href="../../examples/breast_A1_metadata.csv"><code>breast_A1_metadata.csv</code></a> from <a href="../../PUBLIC_DATA_INPUTS.html">Example data downloads</a> and save it in the project folder. It has one row per tissue spot, identified by <code>spot_id</code>.</p>
+<pre class="text"><code>your_learning_project/
+  breast_A1_metadata.csv
+  data/breast_A1/
+    V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5
+    spatial/
+      tissue_positions_list.csv
+      scalefactors_json.json
+      tissue_lowres_image.png
+      tissue_hires_image.png</code></pre>
+<a id="tutorial-section-02"></a>
+<h2 id="point-r-to-the-learning-folder">
+Set the working directory in R
+</h2>
+<p>Select <code>breast_A1_metadata.csv</code> in the example folder.</p>
+<pre class="r"><code>setwd(dirname(file.choose()))</code></pre>
+<p>After setting your working directory to the project folder, you can extract the downloaded spatial archive in R.</p>
+<pre class="r"><code>untar(file.path(&quot;data/breast_A1&quot;,
+  &quot;V1_Breast_Cancer_Block_A_Section_1_spatial.tar.gz&quot;), exdir = &quot;data/breast_A1&quot;)</code></pre>
+<a id="tutorial-section-03"></a>
+<h2 id="read-fit-and-save">2. Reading, fitting, and saving</h2>
+<p>In the same R session, load the counts and coordinates and align the metadata by spot ID.</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)
+
+# Read the spatial counts, tissue image and spot metadata
+data_dir &lt;- &quot;data/breast_A1&quot;
+spatial &lt;- Load10X_Spatial(data.dir = data_dir, filename = &quot;V1_Breast_Cancer_Block_A_Section_1_filtered_feature_bc_matrix.h5&quot;, assay = &quot;Spatial&quot;, slice = &quot;breast_A1&quot;, filter.matrix = TRUE)
+metadata &lt;- read.csv(&quot;breast_A1_metadata.csv&quot;, row.names = 1, check.names = FALSE)
+
+# Align metadata by spot barcode
+spatial &lt;- AddMetaData(spatial, metadata = metadata[colnames(spatial), , drop = FALSE])
+
+# Fit pathway activity
+psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, assay = &quot;Spatial&quot;, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)
+saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>The object should contain 36,601 features and 3,798 tissue spots. The <code>Spatial</code> assay holds raw counts, and <code>sample_id</code> identifies the section.</p>
+<p><code>ps_fit_spatial()</code> fits each spot and keeps the tissue image.</p>
+<p>The spatial input is a <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a> object. The Hallmark preset uses <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, package citation)</a>. Record the msigdbr version and the corresponding MSigDB release when available.</p>
+<a id="tutorial-section-04"></a>
+<h2 id="map-the-result-onto-tissue">3. Mapping results onto tissue</h2>
+<pre class="r"><code>pathway &lt;- ps_pathways(psobj, &quot;known&quot;)[[1]]
+p &lt;- ps_spatial_plot(psobj, pathway = pathway, measure = &quot;known_share&quot;,
+                     image = names(psobj$seurat@images)[[1]])
+print(p)</code></pre>
+<p>Choose a pathway from <code>ps_pathways(psobj, "known")</code>. For Activity, set <code>measure = "activity"</code>.</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;spatial_share.png&quot;, p, width = 5, height = 4.6, dpi = 600, bg = &quot;white&quot;)</code></pre>
+<p>Colors show each spot’s pathway Share, calculated using the sum of its Known pathway Activities.</p>
+<p>Use the same fit for <a href="14-technical-reference.html#tutorial-section-05">shared composition, pathway, and gene plots</a>. See <a href="12-understand-ps.html">results guide</a> for the measures. For cell, SuperCell or spot fits, use <code>test = &quot;none&quot;</code> for pathway plots and <code>method = &quot;none&quot;</code> for gene comparisons.</p>
+<details>
+<summary>
+Verify the downloads, check data quality and export figures and tables
+</summary>
+<p>Run the <a href="../../scripts/run_10x_spatial.R">complete R script</a> to check the downloads and spot quality, fit the model and export the Activity and Share maps with their source data.</p>
+<p>Save the script to your current working directory. In the R console, replace <code>NEW_LEARNING_DIR</code> with your working folder and run the command below. The script writes its results to <code>output</code> in that folder.</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+  args = shQuote(c(&quot;run_10x_spatial.R&quot;, &quot;NEW_LEARNING_DIR&quot;)))</code></pre>
+<p>The MD5 hashes are <code>646ccf04a0f809b6f371debe2205f849</code> for the H5 file and <code>980c707b0379aab42f394457c538e618</code> for the spatial archive. The 10x data were processed with Space Ranger 1.1.0 and released under a CC BY 4.0 license. Use the original H5 file, images and coordinates for the same tissue section. The accompanying <code>tissue_positions_list.csv</code> has no header.</p>
+<p>Use <a href="https://satijalab.org/seurat/reference/load10x_spatial">Seurat’s Load10X_Spatial</a> to import the matching files. Depending on the Seurat version, the returned object can be VisiumV1 or VisiumV2 even though the original sequencing chemistry is the same. For your own sections, use the tissue architecture and study design to choose the quality filters and decide which spots to exclude.</p>
+<p>Check spot positions against the tissue image.</p>
+</details>
+<p>If you follow the <a href="04-ai-assisted.html">AI guide</a>, give the assistant the matrix format, the spot metadata fields and the folder containing the images. If you already have a Seurat object with several samples, continue to the <a href="17-run-ps.html#multiple-samples">guide to fitting your data</a>.</p>
+</details>
+
+</main></body></html>

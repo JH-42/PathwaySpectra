@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyze bulk RNA-seq data step by step · PathwaySpectra</title>
+<link rel="stylesheet" href="../tutorial.css">
+<style>
+nav{align-items:baseline}nav small{margin-left:auto}main h2{font-size:1.32rem;margin:1.55rem 0 .65rem}
+main h1{font-size:clamp(1.55rem,5vw,2rem);margin:0 0 .65rem}
+p,ol,pre{margin:.65rem 0}ol{padding-left:1.55rem}li+li{margin-top:.5rem}
+pre{padding:.8rem 1rem}pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.downloads{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+.downloads a[download]{border:1px solid var(--ink);background:var(--tint);border-radius:.3rem;padding:.46rem .85rem;text-decoration:none;font-weight:600}
+.downloads a[download]:hover,.downloads a[download]:focus-visible{background:var(--ink);color:var(--bg)}
+summary{color:var(--ink)}details{margin:.75rem 0}aside{margin-top:1rem;padding:.55rem .9rem;border-left-color:var(--ink);font-size:1rem}
+.shots{display:flex;gap:1rem;flex-wrap:wrap;align-items:start;margin-top:.9rem}
+.shots figure{margin:0;min-width:0;flex:1 1 12rem}.shots figure:first-child{flex-grow:1.65}
+.shots img{display:block;border:1px solid var(--line)}figcaption{font-size:.9rem;margin-top:.35rem}
+#reuse-fit{border-top:1px solid var(--line);padding-top:1.2rem}
+</style>
+</head>
+<body>
+<nav><a href="home-en.html">Tutorial home</a><a href="../docs/en/index.html">Contents</a><a href="../docs/en/01-installation.html">Installation</a><a href="#reuse-fit"><strong>Change groups or plots</strong></a><small><a href="quick-bulk-zh.html">中文</a></small></nav>
+<main>
+<h1 id="run-your-first-bulk-analysis-with-menus">Analyze bulk RNA-seq data step by step</h1>
+<p>Run these lines in R or RStudio.</p>
+<pre class="r"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "en")</code></pre>
+<p>If no dialog opens, follow the console prompts.</p>
+<h2 id="choose-your-files-and-groups">For your first run, choose New analysis</h2>
+<p>To try the example, download the two tables below. They contain bone marrow data from four untreated mice and four mice sampled 12 hours after LPS treatment. <a href="../data/mouse_lps/README_EN.html">About the data</a></p>
+<p class="downloads"><a href="../data/mouse_lps/expression.csv" download="expression.csv">Expression matrix <code>expression.csv</code></a><a href="../data/mouse_lps/metadata.csv" download="metadata.csv">Sample table <code>metadata.csv</code></a></p>
+<ol>
+<li><strong>Select the files.</strong> Open the expression matrix first, then the sample table. The sample IDs in the table must match the column names in the matrix. Choose <code>sample_id</code> for this example.</li>
+<li><strong>Select samples to fit together.</strong> Choose <code>group</code> as the grouping column and leave all eight mice checked. In the console, press Enter to keep all samples. Enter sample numbers to exclude them. With three or more groups, fit them together and choose two for each plot.</li>
+<li><strong>Check units, species and gene IDs.</strong> Choose <strong>Raw counts</strong>, <strong>Mouse</strong>, <strong>Gene symbols</strong> and <strong>Hallmark</strong>.
+<details>
+<summary>How do I prepare my own tables and choose units?</summary>
+<p>The first column of the matrix holds gene IDs. Each remaining column represents one sample. Use one row per sample in the sample table. Both files can be CSV, TSV or TXT.</p>
+<p>Depending on how your data were processed, choose <strong>Raw counts</strong>, <strong>Linear CPM or TPM</strong> or <strong>Already log2-transformed</strong>. Choose <strong>Human</strong> or <strong>Mouse</strong>, then <strong>Gene symbols</strong> or <strong>Ensembl IDs</strong>. <a href="../docs/en/19-excel-to-input.html">Prepare tables in Excel</a></p>
+
+<p>For raw counts, edgeR filters genes, applies TMM normalization and converts counts to CPM. Check the units if R warns about noninteger counts. You can also choose KEGG instead of Hallmark.</p>
+<p><a href="../docs/en/26-my-data-workflow.html#optional-two-group">Two-group example</a> · <a href="../docs/en/20-model-and-estimands.html#minimum-n">Sample requirements</a></p>
+</details></li>
+<li><strong>Choose what to do next.</strong> Select <a href="replot-en.html#dialogs">Preview and save one plot at a time</a>, <strong>Export several plots together</strong> or <strong>Finish without plotting</strong>.</li>
+<li><strong>Choose two groups and pairing.</strong> For these mice select reference <code>d0</code>, comparison <code>d0.5</code> and <strong>No</strong> for pairing. Differences are comparison minus reference. For the same patients before and after treatment, choose <strong>Yes</strong> and select the pair ID column. Only complete pairs enter this comparison. The full fit stays intact.</li>
+<li><strong>Choose a plot.</strong> Try <strong>Activity mean difference</strong> with the default number of pathways and palette. Keep the same comparison to try another plot or style. Choose <strong>Change comparison</strong> to switch groups and <strong>Exit</strong> when finished. For batch export, start with the suggested plots.</li>
+</ol>
+<details>
+<summary>See the dialogs</summary>
+<div class="shots">
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/01-expression.png"><img src="../assets/quick-bulk/en/01-expression.png" alt="Selecting the expression matrix in the Expression file dialog" width="510" height="387" loading="lazy"></a><figcaption>Select the expression matrix</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/03-sample-column.png"><img src="../assets/quick-bulk/en/03-sample-column.png" alt="Selecting sample_id in the English sample ID column dialog" width="271" height="258" loading="lazy"></a><figcaption>Select sample_id for sample IDs</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/05-reference.png"><img src="../assets/quick-bulk/en/05-reference.png" alt="Selecting d0 in the English reference group dialog" width="271" height="168" loading="lazy"></a><figcaption>Select d0 as the reference</figcaption></figure>
+</div>
+</details>
+<aside id="open-the-results-folder">Before plotting, PathwaySpectra saves <code>ps_result.rds</code>, <code>aligned_metadata.csv</code>, <code>Activity.csv</code> and <code>known_share_percent.csv</code> for all checked samples in <code>PS_results_*</code> beside the expression file. For example, open <code>PS_plot_activity_difference_20261214_153012/plot.png</code> for a single plot or <code>PS_plots_*/pathway_effects.png</code> for the first recommended batch plot.</aside>
+<details id="quadrant-options">
+<summary>Batch export, suggested plots, source data and PowerPoint</summary>
+<p>Sample plots in the basic and Share sets default to no test. The <a href="replot-en.html#sample-tests">test options are the same as for single plots</a>. In scripts, add <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> to show BH q values. Statistics tables end in <code>_statistics.csv</code>.</p>
+<p>Both quadrant plots stay in the single-plot menu for paired data. Selecting one prompts you to switch to batch export or choose an unpaired design. Batch quadrants use only complete pairs and compare the groups without adjusting for pairing.</p>
+<p>The first plot compares mean Activity between groups for each pathway. The other two show Activity in individual samples and the expression of member genes for one pathway. By default, PathwaySpectra selects the Known pathway with the largest absolute difference in mean Activity. Close the selection window to keep that choice.</p>
+<p>The dialog counts the samples in the groups you select. For paired data, it counts only samples in complete pairs. With fewer than 10 samples, the dialog suggests <strong>Share and Activity quadrants (δ)</strong>. For these eight mice, δ shows which group tends to have higher adjusted Activity. With 10 or more samples, the dialog suggests <strong>Share and excess return quadrants (α)</strong>. This plot shows how far each pathway falls above or below the reference curve. Some pathways may have too few nonzero values to estimate α. Check <code>alpha_status</code> in <code>market_alpha.csv</code>. <a href="../docs/en/24-alpha.html#four-quadrants">Read the α quadrants</a></p>
+<p>PathwaySpectra saves each plot as a PNG and a PDF, along with the data in a CSV file. For editable slides, install <code>export</code> and select PowerPoint. Check <code>output_summary.txt</code> for skipped plots.</p>
+</details>
+<h2 id="reuse-fit">Change groups or plots with a saved fit</h2>
+<aside><a href="replot-en.html"><strong>Choose groups, colors and dimensions for each plot</strong></a> · <a href="replot-en.html#all-samples">Two comparisons from a multigroup fit</a></aside>
+<ol>
+<li>Run the same command again. Choose <strong>Open a saved fit to regroup and plot</strong> and select <code>ps_result.rds</code> in your previous results folder. You do not need to load the expression matrix again.</li>
+<li>To switch plots or group by another column, select <strong>Use the previous sample table</strong>. For new group labels, edit a copy of <code>aligned_metadata.csv</code> and select <strong>Choose a new sample table</strong>.</li>
+<li>Choose single-plot or batch mode, then the grouping column, reference, comparison and pairing. New plot folders appear beside the original RDS.</li>
+</ol>
+<p>You can compare any two groups available in the fit. Choose <strong>New analysis</strong> to include samples missing from the fit.</p>
+<details>
+<summary>Result files and rerunning the analysis</summary>
+<table>
+
+<colgroup>
+
+<col style="width: 50%" />
+
+<col style="width: 50%" />
+
+</colgroup>
+
+<thead>
+
+<tr>
+
+<th>File</th>
+
+<th>What you can see</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+<tr>
+
+<td><code>pathway_effects</code>, <code>pathway_samples</code> and <code>pathway_genes</code> in the <code>PS_plots_*</code> subfolder</td>
+
+<td>The basic plots show the difference in mean Activity across pathways, the distribution across samples or pairs for one pathway and the expression of its member genes.</td>
+
+</tr>
+
+<tr>
+
+<td><code>Activity.csv</code> and <code>known_share_percent.csv</code></td>
+
+<td>Activity and Share for each sample. Share comes from <code>ps_known_coefficient_share()</code>.</td>
+
+</tr>
+
+<tr>
+
+<td><code>ps_result.rds</code>, <code>aligned_metadata.csv</code>, <code>gene_filter.csv</code>, <code>gene_sets_used.rds</code> and <code>sessionInfo.txt</code></td>
+
+<td>The saved fit, aligned sample table, gene filtering results, gene sets and R session details. For raw counts, PathwaySpectra also saves <code>TMM_factors.csv</code>.</td>
+
+</tr>
+
+<tr>
+
+<td><code>PS_results_*/run_record.R</code></td>
+
+<td>Fit the selected samples again from the original input files without plotting.</td>
+</tr>
+<tr>
+<td><code>PS_plots_*/run_record.R</code></td>
+<td>Use the original RDS and this subfolder’s <code>aligned_metadata.csv</code> to repeat the two-group comparison and export its plots.</td>
+
+</tr>
+
+</tbody>
+
+</table>
+<p>Keep the original RDS. A single plot’s <code>replot.R</code> uses its <code>metadata.csv</code>. The table for all fitted samples remains beside the original RDS.</p>
+</details>
+<details>
+<summary>File names for additional plots</summary>
+<table>
+<thead><tr><th>What to look for</th><th>File name prefix</th></tr></thead>
+<tbody>
+<tr><td>Share and excess return quadrants (α), Share and Activity quadrants (δ)</td><td><code>market_alpha</code>, <code>market_observed</code></td></tr>
+<tr><td>Known Share differences and distributions across samples or pairs</td><td><code>known_share_difference</code>, <code>known_share_samples</code></td></tr>
+<tr><td>Expression differences for genes in the selected pathway</td><td><code>gene_difference</code></td></tr>
+<tr><td>CC for one pathway by gene, sample and compensating component</td><td><code>cc_genes</code>, <code>cc_samples</code>, <code>cc_components</code></td></tr>
+<tr><td>CC for up to eight pathways selected by absolute difference in mean Activity</td><td><code>cc_rank</code></td></tr>
+<tr><td>Overall composition and Unknown module proportions by group</td><td><code>composition</code>, <code>unknown</code></td></tr>
+<tr><td>Known Share as stacked bars, grouped bars and a dumbbell plot</td><td><code>share_stack</code>, <code>share_ledger</code>, <code>share_dumbbell</code></td></tr>
+<tr><td>Association between Activity and group membership</td><td><code>phenotype</code></td></tr>
+<tr><td>Activity correlations across both groups and the cumulative distribution of their absolute values</td><td><code>correlation</code>, <code>ecdf</code></td></tr>
+<tr><td>GSEA for the Unknown module with the highest mean Activity across all included samples. The analysis ranks genes by their loadings in this module and uses <code>fgsea</code> to test for enrichment without comparing groups.</td><td><code>unknown_gsea</code>, <code>unknown_gsea_ranks</code></td></tr>
+</tbody>
+</table>
+</details>
+<details id="four-concepts">
+<summary>Which plots show Share and CC?</summary>
+<p>Select Known Share differences to see whether a pathway gained Share as its Activity rose. The CC option for one pathway shows which genes contributed most to its condition cost. To compare pathways first, choose Compare CC (<code>cc_rank</code>). This compares up to eight pathways with the largest absolute differences in mean Activity. The extra fitting step takes time.</p>
+<p><a href="../docs/en/28-explicit-groups-and-cost.html">Activity, Share, CC and α</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-guide">Known Share</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-denominators">Share denominators</a> · <a href="../docs/en/29-condition-cost.html#using-condition-cost">Condition cost</a> · <a href="../docs/en/24-alpha.html#using-alpha">How to use α</a> · <a href="../docs/en/18-plotting.html">Plotting in R</a></p>
+</details>
+<details>
+<summary>Dialog language and R commands</summary>
+<pre class="r"><code>library(PathwaySpectra)
+
+ps_quick_bulk()</code></pre>
+<p>In scripts, use <code>group.by</code> for the group column. Effects are <code>group.1 − group.2</code>. <a href="../man/ps_quick_bulk.html">Function help</a></p>
+
+<p>Dialogs and console messages appear in Chinese when R is set to Chinese and in English otherwise. Use <code>ps_quick_bulk(language = "en")</code> to select English directly or <code>ps_quick_bulk(language = "zh")</code> for Chinese. The file picker buttons use your system language. Your gene IDs, sample names, table headers and group labels stay the same.</p>
+</details>
+</main>
+</body>
+</html>

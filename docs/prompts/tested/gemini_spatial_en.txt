@@ -1,0 +1,20 @@
+This is my first time using PathwaySpectra. Generate runnable R code from the real spatial matrix and original images described below. Use your installed R environment and check that the required packages are available.
+Read-only input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+
+Inputs:
+- filtered_feature_bc_matrix contains matrix.mtx.gz, features.tsv.gz and barcodes.tsv.gz: raw integer counts from 10x human breast cancer Block A Section 1, with 36601 genes × 3798 in-tissue spots. features has only two columns: human Ensembl ID and gene symbol. Symbols include duplicates. There is no H5 file.
+- metadata.csv is a UTF-8, comma-delimited file with a header. spot_id corresponds to the barcode; other fields are orig.ident, nCount_Spatial, nFeature_Spatial, sample_id and percent.mt. The real sample_id is Breast_A1.
+- The spatial subdirectory under the input folder contains tissue_lowres_image.png, tissue_hires_image.png, scalefactors_json.json and tissue_positions_list.csv. The coordinate file has no header; its columns, in order, are barcode, in_tissue, array_row, array_col, pxl_row_in_fullres and pxl_col_in_fullres. It includes out-of-tissue spots.
+
+Goal: construct a Seurat object with a Spatial assay, retaining every supplied gene row, all 3798 spots and their original metadata, with one-to-one barcode correspondence. spot_id may be used as the metadata row names. Retain the original low-resolution image, the original coordinates matching these spots and the scale factors, naming the image breast_A1. Keep the high-resolution image file in the input directory; it need not be added separately to the object. Do not perform additional QC, external normalization or log transformation. Fit human Hallmark gene sets at the original spot level with a fixed seed that you record. Save ps_spatial_result.rds without overwriting inputs.
+
+Public interface notes (not an execution workflow):
+- Seurat Read10X: data.dir is the matrix subdirectory; gene.column=2 selects symbols, and unique.features=TRUE handles duplicate names. It returns sparse counts without merging or deleting gene rows.
+- CreateSeuratObject: counts is the count matrix, assay is Spatial, and meta.data is metadata with barcodes as row names. Add metadata once during construction.
+- Seurat Read10X_Image: image.dir must be the spatial subdirectory described above; image.name is tissue_lowres_image.png, assay is Spatial, slice is breast_A1, filter.matrix=TRUE and image.type is VisiumV2. This reader imports the original image, coordinates and scale factors together. It returns an image object that can be subset by barcode and stored as a named image through Seurat's public double-bracket interface. Do not construct S4 image slots manually.
+- The first argument of ps_fit_spatial is named spatial_seuobj; gene_sets is hallmark, species is human, assay is Spatial, and sample_column is sample_id. seed and num_cores are additional arguments. The interface returns a PS result and does not accept object, supercell or the bulk log argument.
+
+When checking field values and order, do not treat differences in a vector's names attribute as a sample mismatch.
+Include the required package loading or fully qualified namespaces. Preserve barcodes and metadata field names exactly. Expression and metadata must match completely one-to-one; stop for missing, duplicate or mismatched identifiers rather than taking intersections or retaining NA values introduced by alignment. Keep the code concise. Use normal line breaks. Omit repeated package loading and unnecessary intermediate steps.
+The response must contain, in order, only: one sentence explaining that the code runs in local R Console or RStudio; one complete R code block; and one sentence giving the output location after successful execution and explaining that the result can be used to extract values or make plots later. Do not plot now, invent other PS functions or claim to have executed code or saved files on my computer.

@@ -1,0 +1,20 @@
+我第一次使用PathwaySpectra，请从下面的真实空间矩阵与原始图像生成可运行的R代码。请使用当前 R 环境并核查所需包。
+只读输入文件夹：__INPUT_DIR__
+已存在的输出文件夹：__OUTPUT_DIR__
+
+输入：
+- filtered_feature_bc_matrix目录含matrix.mtx.gz、features.tsv.gz、barcodes.tsv.gz：10x乳腺癌Block A Section 1原始整数counts，36601基因×3798个组织内spot；features仅两列，为人Ensembl编号、gene symbol，symbol有重名；无H5文件。
+- metadata.csv为UTF-8逗号分隔、有表头；spot_id对应barcode，另含orig.ident、nCount_Spatial、nFeature_Spatial、sample_id、percent.mt；真实sample_id为Breast_A1。
+- 输入下的spatial子目录含tissue_lowres_image.png、tissue_hires_image.png、scalefactors_json.json及tissue_positions_list.csv。坐标文件无表头，列依次为barcode、in_tissue、array_row、array_col、pxl_row_in_fullres、pxl_col_in_fullres，含组织外spot。
+
+目标：构建Spatial assay的Seurat对象，保留全部给定基因行、3798个spot及其原metadata，barcode一一对应，spot_id可作metadata行名。保留原lowres图像、与这些spot匹配的原坐标和缩放信息，图像名为breast_A1；hires文件保留在输入目录，不需另加到对象。不要额外QC、外部归一化或取log。人类Hallmark按原spot拟合，使用并记录固定的随机种子，保存ps_spatial_result.rds，不覆盖输入。
+
+已安装版本的接口文档（不是执行流程）：
+- Seurat Read10X：data.dir为矩阵子目录；gene.column=2取symbol，unique.features=TRUE处理重名，返回稀疏counts；不合并或删除基因行。
+- CreateSeuratObject：counts为计数矩阵，assay为Spatial，meta.data为以barcode作行名的metadata；构建时添加一次即可。
+- Seurat Read10X_Image：image.dir须为上述spatial子目录，image.name为tissue_lowres_image.png，assay为Spatial，slice为breast_A1，filter.matrix=TRUE，image.type为VisiumV2。此读取器同时读取原图、坐标和缩放文件；返回图像对象，可按barcode取子集，并通过Seurat公开的双中括号接口保存为命名图像。不要手工拼造S4图像槽位。
+- ps_fit_spatial的首参名为spatial_seuobj；gene_sets为hallmark，species为human，assay为Spatial，sample_column为sample_id，seed和num_cores为附加参数。接口返回PS结果，不接受object、supercell或bulk的log参数。
+
+检查字段值与顺序时，不把向量names属性差异当作样本不匹配。
+代码须包含所需包加载或完整命名空间；barcode和metadata字段名原样保留。表达与metadata必须全部一一匹配，缺失、重复或不匹配则停止，不取交集或留下对齐产生的NA。代码简洁，正常分行，省去重复加载和无必要的中间步骤。
+回答仅依次包含：一句说明在本机R Console或RStudio运行；一个完整R代码块；一句说明运行成功后输出位置及结果可用于后续取数或作图。现在不作图，不编造其他PS函数，不声称已在我的电脑执行或保存文件。

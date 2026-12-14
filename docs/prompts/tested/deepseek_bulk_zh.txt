@@ -1,0 +1,19 @@
+随附 Symbol 数据的 bulk 示例提示词。
+
+这是仅生成R代码的任务，无需读取或执行我的本地文件，由我在本机运行。请在生成的 R 代码中检查所需包是否可用。
+
+输入要求：
+只读目录为__INPUT_DIR__，输出目录__OUTPUT_DIR__已存在。
+使用 GSE196793 的 PBMC 计数。UTF-8 文件 expression.csv 首列为 symbol，含 35,156 个不同的人类基因符号，其余 56 列为样本的整数计数。按文本读取 metadata.csv，保留 sample_id、participant_id、visit 和 gsm。28 名参与者各有一份 Pre 和一份 Day3 样本。用 check.names=FALSE 保留 0029-0 和 0029-3 等原始列名。按 sample_id 对齐，核实每个 participant_id 在每个时间点恰好有一份样本。
+
+用 readRDS() 读取 pinned_hallmark_symbol.rds，将所得的 50 个人类 Hallmark 基因集列表作为 gene_sets。对 56 份样本一起做 edgeR TMM 归一化，按有效文库大小计算线性 CPM，调用 ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE) 拟合一次。沿用并记录默认种子。保留全部输入行，由包执行表达过滤。拟合前不另取对数。不要将样本表传给 ps_fit_bulk。 在输出目录保存 ps_result.rds 和 metadata_aligned.csv。样本表保留全部原始字段，按表达矩阵列顺序排列。不要改写输入文件。
+
+输出：
+保存ps_result.rds和metadata_aligned.csv到输出目录。metadata按sample_id匹配并重排至表达列顺序，保留全部样本和字段，sample_id保留为有标题普通列。将原ID的重复、缺失和样本集合核对合并为一次必要检查，异常则停止，不取交集；输入不改写。
+
+接口文档（不是完整代码）：
+- read.csv的check.names=FALSE保留含横线的原始样本列名，必须使用；ID列按character读取。row.names可将首列 symbol用作表达行名。
+- edgeR的DGEList接受随附的计数矩阵；calcNormFactors对DGEList用method="TMM"计算归一化因子；cpm对该已标准化的DGEList用log=FALSE返回线性CPM。
+
+代码包含必要包加载或命名空间。代码简洁。路径变量只用project_dir和output_dir，文件读取处直接file.path拼接文件名；省去额外文件路径变量和重复检查。正常分行。
+回答依次为：一句说明在本机R Console或RStudio运行；一个完整R代码块；一句说明成功后的输出位置和PS结果用途。不作图，不编造其他PS函数，不声称已在本机执行或保存。

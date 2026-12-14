@@ -1,0 +1,1431 @@
+# Bulk analysis and saved fits
+
+#' Fit bulk samples together and choose groups for each plot
+#'
+#' Call without arguments to fit samples or open a saved bulk fit. Each
+#' expression column represents one biological sample. Export Excel sheets
+#' as CSV before running the analysis.
+#'
+#' @param expression Path to a CSV or tab-delimited TSV/TXT expression file.
+#'   The first column contains gene IDs and all remaining columns are samples.
+#'   Omit this argument when using `fit_rds`.
+#' @param metadata Path to a CSV or tab-delimited TSV/TXT sample table. With
+#'   `fit_rds`, supply new groups here or use `aligned_metadata.csv` beside the fit.
+#' @param sample_column Column of unique sample IDs matching the expression headers
+#'   or fitted samples. A saved fit can identify the single best matching column.
+#' @param group.by Column of group labels in the sample table.
+#' @param group.2 Reference group label.
+#' @param group.1 Comparison group label. Effects are `group.1 - group.2`.
+#' @param paired_by Sample-table column identifying pairs. Use NULL for independent
+#'   groups. Only complete pairs with one sample per group are analyzed.
+#' @param input_type One of "counts", "cpm_tpm" (linear CPM or TPM) or
+#'   "log2" (non-negative log2(CPM or TPM + 1)).
+#' @param species "human" or "mouse".
+#' @param gene_id_type "symbol" or "ensembl".
+#' @param gene_sets "hallmark" or "kegg". Scripts can also supply a named
+#'   list of gene sets, for example a saved dictionary.
+#' @param output_dir A new output directory. By default a time-stamped
+#'   directory is created beside the expression file or the saved fit.
+#' @param allow_fractional_counts Set TRUE only after confirming that fractional
+#'   counts are expected. The interactive workflow requests confirmation.
+#' @param language "auto" (default), "en" for English or "zh" for Chinese.
+#'   Automatic selection uses Chinese if the current R language or locale
+#'   is Chinese. Otherwise it uses English.
+#' @param plots One or more plot sets, or `"all"`. For a new fit, use
+#'   `character()` to save the fit without choosing two groups or drawing
+#'   plots. With `NULL`, scripts with complete inputs produce three basic
+#'   plots. The interactive batch checklist recommends `"basic"` and
+#'   `"quadrants"`. With fewer than ten retained
+#'   samples it recommends `"basic"` and `"observed"`, since alpha requires
+#'   positive Activity in at least 10 samples and at least 5% of all included
+#'   samples per pathway.
+#' @param pathway Exact Known pathway ID for the sample, gene, single-pathway
+#'   Share and condition cost plots. The default is the pathway with the largest
+#'   absolute difference in mean Activity. The checklist also offers a choice
+#'   from all fitted Known pathways. Canceling that selection
+#'   uses the default pathway.
+#' @param pptx Save editable PowerPoint slides in addition to PNG and PDF.
+#'   The default is TRUE when the optional export package is available.
+#' @param fit_rds Path to a saved bulk `ps_result.rds`. Use a trusted file.
+#'   Change groups or pairing using samples included in the fit. Omit
+#'   expression, input type, species, gene ID type, gene sets and fit_samples.
+#' @param fit_samples Optional character vector of sample IDs to fit, in any
+#'   order. All samples are selected by default. The expression matrix
+#'   determines the sample order.
+#' @param sample_test Test for single-pathway Activity, Known Share and member
+#'   gene distributions. Choose `"none"`, `"wilcoxon"`, `"welch_t"` or `"limma"`.
+#'   The default `NULL` prompts in the dialog and uses `"none"` in scripts.
+#'   Paired comparisons use signed-rank, paired t or paired limma tests.
+#' @param sample_fdr Show BH-adjusted q values instead of unadjusted P values
+#'   when testing. In single-plot mode these settings preselect a menu option.
+#' @return Invisibly, a list containing the output directory, fitted psobj,
+#'   aligned metadata, chosen pathway, plots and `fit_rds` path. A new fit
+#'   returns all selected samples. A batch run on a previously saved fit
+#'   returns the subset used for the comparison. Interactive batch output
+#'   goes to a separate directory beside the fit.
+#' @details The dialog saves the fit before asking which groups to compare.
+#'   Draw one plot at a time, select a batch of plots or finish after saving.
+#'   In single-plot mode, switch groups, pathways or colors without refitting.
+#'   Resize the plot window or enter the width and height in centimeters.
+#'   Each saved plot has a PNG, PDF, metadata snapshot and editable `replot.R`.
+#'
+#'   For distributions, the dialog offers a test and either P or BH q labels.
+#'   Independent tests need at least two samples per group. Two complete pairs
+#'   give descriptive boxplots only. With at least three pairs, the pathway
+#'   plots show within-pair differences. Wilcoxon tests use exact P values
+#'   for fewer than 50 observations per group or fewer than 50 pairs when
+#'   there are no tied ranks or zero paired differences. Otherwise they use
+#'   the normal approximation with continuity correction. For each measure,
+#'   BH adjustment covers all estimable Known pathways. Unknown components
+#'   form a separate family. For genes it covers all tested members of the
+#'   selected pathway, including those outside the displayed top genes.
+#'   Gene boxplots rank tested members by increasing P value and break ties
+#'   by larger absolute mean differences. Without a test they rank by absolute
+#'   mean difference alone. Gene-level limma uses all retained expression
+#'   genes to estimate the variance trend.
+#'   Single plots with tests include `statistics.csv`. In batch mode one choice
+#'   applies to distributions in `"basic"` and `"share"`. Their statistics
+#'   tables end in `_statistics.csv`. Lollipop plots stay descriptive.
+#'
+#'   Counts are filtered by `group.by` using edgeR across all samples selected
+#'   for fitting and converted to linear TMM-adjusted CPM. Only the chosen
+#'   groups and, for paired analyses, complete pairs enter the comparison.
+#'   Linear CPM/TPM and the converted counts are logged once
+#'   during fitting. Prelogged input is used on its supplied scale.
+#'
+#'   Choose any combination of the following plot sets, for example
+#'   `plots = c("basic", "quadrants", "cc")`:
+#'
+#'   * `"basic"`: Activity differences, sample distribution and member genes.
+#'   * `"observed"`: Share and Activity quadrants (delta).
+#'   * `"quadrants"`: Share and excess return quadrants (alpha).
+#'     If alpha is unavailable, see
+#'     the saved table and `output_summary.txt` for the reason.
+#'   * `"cc"`: condition cost for one pathway, with gene, sample and
+#'     compensation plots. `"cc_rank"` compares condition costs for up to
+#'     eight pathways ranked by absolute mean Activity difference. These
+#'     options require additional fits and can take longer.
+#'   * `"share"`: Known Share differences and the selected pathway's
+#'     distribution. `"genes"`: gene differences within the selected pathway.
+#'   * `"composition"`, `"unknown"`, `"gsea"` and `"phenotype"`: composition,
+#'     Unknown components, enrichment of the Unknown module with the highest
+#'     mean Activity across all included samples (requires
+#'     fgsea) and phenotype plots.
+#'   * `"stack"`, `"ledger"`, `"dumbbell"`, `"correlation"` and `"ecdf"`:
+#'     stacked bars, grouped bars, dumbbell plots, correlation heatmaps and
+#'     cumulative distributions of absolute pathway correlations.
+#'
+#'   With paired samples, quadrants are available only in batch mode. They
+#'   include only complete pairs and compare the two groups without adjusting
+#'   for pairing. Condition cost
+#'   compares group means across complete pairs.
+#'   Correlations are descriptive. PNG files use 600 dpi. For batch plots with
+#'   explicit selections or dialogs, `output_summary.txt` lists selections, output files
+#'   and any skipped plots. A failed slide export does not discard other files.
+#'
+#'   A new analysis saves `ps_result.rds` and prints its path. To replot,
+#'   open that file from the first dialog or use
+#'   `ps_quick_bulk(fit_rds = "ps_result.rds", group.by = "group", group.1 = "d0", group.2 = "d0.5")`.
+#'   This example reverses the comparison in the mouse example below. It
+#'   assumes the previous sample table is next to the fit.
+#'
+#'   New fits save Activity, Known Share, the aligned sample table,
+#'   preprocessing records, `gene_sets_used.rds` and `run_record.R`.
+#'   Batch plotting from a fit keeps preprocessing and the fit fixed.
+#'   It writes to a new `PS_plots_*` directory without copying
+#'   the fit. Its replay script uses the original RDS and the new directory's
+#'   `aligned_metadata.csv` snapshot. Keep both files for replay.
+#'   The script saves the selected interface language. The language controls
+#'   prompts and messages. Saved data and plot labels keep their usual format.
+#'   The native file chooser uses system controls. In environments without
+#'   graphical dialogs or Tcl/Tk, interactive choices can use console prompts.
+#' @seealso [ps_fit_bulk()], [ps_pathway_plot()], [ps_gene_plot()]
+#' @examples
+#' # Download the eight-sample mouse LPS excerpt and run it without dialogs.
+#' # The excerpt contains raw counts and a small Hallmark dictionary.
+#' if (interactive() && requireNamespace("edgeR", quietly = TRUE)) {
+#'   archive <- tempfile(fileext = ".zip")
+#'   inputs <- tempfile("pathwayspectra-lps-")
+#'   utils::download.file(
+#'     "https://jh-42.github.io/PathwaySpectra/data/lps-help.zip",
+#'     archive, mode = "wb"
+#'   )
+#'   utils::unzip(archive, exdir = inputs)
+#'   result <- ps_quick_bulk(
+#'     expression = file.path(inputs, "expression.csv"),
+#'     metadata = file.path(inputs, "metadata.csv"),
+#'     sample_column = "sample_id",
+#'     group.by = "group",
+#'     group.2 = "d0",
+#'     group.1 = "d0.5",
+#'     paired_by = NULL,
+#'     input_type = "counts",
+#'     species = "mouse",
+#'     gene_id_type = "symbol",
+#'     gene_sets = readRDS(file.path(inputs, "gene_sets.rds")),
+#'     output_dir = tempfile("pathwayspectra-lps-", tmpdir = tempdir()),
+#'     allow_fractional_counts = FALSE,
+#'     language = "en"
+#'   )
+#'   list(pathway = result$pathway, files = list.files(result$output_dir))
+#' }
+#' @export
+ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NULL,
+                          group.by = NULL, group.2 = NULL, group.1 = NULL,
+                          paired_by = NULL, input_type = NULL, species = NULL,
+                          gene_id_type = NULL, gene_sets = NULL, output_dir = NULL,
+                          allow_fractional_counts = FALSE, language = "auto",
+                          plots = NULL, pathway = NULL, pptx = NULL, fit_rds = NULL,
+                          fit_samples = NULL, sample_test = NULL, sample_fdr = FALSE) {
+  language <- .ps_qb_language(language)
+  tr <- .ps_qb_text(language)
+  ask_test <- is.null(sample_test)
+  if (ask_test) sample_test <- "none"
+  .ps_qb_check_choice(sample_test, c("none", "wilcoxon", "welch_t", "limma"), "sample_test", tr)
+  if (!is.logical(sample_fdr) || length(sample_fdr) != 1L || is.na(sample_fdr)) {
+    stop(tr("choice_invalid", "sample_fdr", "TRUE, FALSE"), call. = FALSE)
+  }
+  if (interactive() && is.null(expression) && is.null(fit_rds)) {
+    mode <- .ps_qb_select_value(tr, "mode_title", c("new_fit", "open_fit"), "new_fit")
+    if (mode == "open_fit") fit_rds <- .ps_qb_choose_file(tr, "fit_title")
+  }
+  reuse <- !is.null(fit_rds)
+  if (reuse) {
+    fit_inputs <- list(expression = expression, input_type = input_type, species = species,
+                       gene_id_type = gene_id_type, gene_sets = gene_sets,
+                       fit_samples = fit_samples)
+    conflicts <- names(fit_inputs)[!vapply(fit_inputs, is.null, logical(1L))]
+    if (!identical(allow_fractional_counts, FALSE)) {
+      conflicts <- c(conflicts, "allow_fractional_counts")
+    }
+    if (length(conflicts)) {
+      stop(tr("fit_conflict", paste(conflicts, collapse = ", ")), call. = FALSE)
+    }
+    psobj <- .ps_qb_load_fit(fit_rds, tr)
+    fit_rds <- normalizePath(fit_rds, winslash = "/", mustWork = TRUE)
+    sample_ids <- rownames(psobj$analysis_activity)
+    message(tr("fit_samples", length(sample_ids)))
+    metadata <- .ps_qb_saved_metadata(
+      fit_rds, metadata, tr,
+      ask = interactive() && (is.null(group.by) || is.null(group.1) || is.null(group.2))
+    )
+    mandatory <- list(metadata = metadata, group.by = group.by, group.2 = group.2,
+                      group.1 = group.1)
+  } else {
+    mandatory <- list(expression = expression, metadata = metadata,
+                      sample_column = sample_column, group.by = group.by,
+                      group.2 = group.2, group.1 = group.1,
+                      input_type = input_type, species = species,
+                      gene_id_type = gene_id_type, gene_sets = gene_sets)
+  }
+  fit_only <- !reuse && identical(plots, character())
+  if (fit_only) mandatory[c("group.1", "group.2")] <- NULL
+  pending <- names(mandatory)[vapply(mandatory, is.null, logical(1L))]
+  use_dialogs <- length(pending) > 0L
+  if (use_dialogs && !interactive()) {
+    stop(tr("missing_args", paste(pending, collapse = ", ")), call. = FALSE)
+  }
+
+  if (!reuse) {
+    if (is.null(expression)) expression <- .ps_qb_choose_file(tr, "expression_title")
+    expression_data <- .ps_qb_read_table(expression, "expression", tr, language)
+    if (ncol(expression_data) < 2L) stop(tr("expression_columns"), call. = FALSE)
+    genes <- expression_data[[1L]]
+    sample_ids <- names(expression_data)[-1L]
+    .ps_qb_validate_ids(genes, "gene_ids", tr)
+    .ps_qb_validate_ids(sample_ids, "expression_headers", tr)
+  }
+
+  if (is.null(metadata)) metadata <- .ps_qb_choose_file(tr, "metadata_title")
+  metadata_table <- .ps_qb_read_table(metadata, "metadata", tr, language)
+  .ps_qb_validate_ids(names(metadata_table), "metadata_headers", tr)
+  if (is.null(sample_column)) {
+    sample_column <- .ps_qb_sample_column(metadata_table, sample_ids, reuse, tr)
+  }
+  .ps_qb_check_choice(sample_column, names(metadata_table), "sample_column", tr)
+  metadata_table <- .ps_qb_align_metadata(metadata_table, sample_column, sample_ids, tr, reuse)
+
+  metadata <- normalizePath(metadata, winslash = "/", mustWork = TRUE)
+  if (reuse && use_dialogs) {
+    unfitted <- setdiff(rownames(metadata_table), sample_ids)
+    if (length(unfitted)) message(tr("unfitted", paste(unfitted, collapse = ", ")))
+    available <- intersect(sample_ids, rownames(metadata_table))
+    metadata_table <- metadata_table[available, , drop = FALSE]
+    psobj <- .ps_qb_subset_fit(psobj, available, tr)
+  }
+  if (!reuse) {
+    group_columns <- setdiff(names(metadata_table), sample_column)
+    if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
+    .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
+    if (use_dialogs && is.null(fit_samples)) {
+      fit_samples <- .ps_qb_fit_samples(metadata_table, group.by, tr)
+    }
+    sample_ids <- .ps_qb_fit_ids(sample_ids, fit_samples, tr)
+    metadata_table <- metadata_table[sample_ids, , drop = FALSE]
+  }
+
+  # Fully specified scripts can validate the comparison before fitting.
+  contrast <- NULL
+  if (!use_dialogs && !fit_only) {
+    contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
+                                group.2, group.1, paired_by, ask_pair = FALSE)
+  }
+  prepared <- NULL
+  if (!reuse) {
+    input_types <- c("counts", "cpm_tpm", "log2")
+    if (is.null(input_type)) input_type <- .ps_qb_select_value(tr, "units_title", input_types)
+    .ps_qb_check_choice(input_type, input_types, "input_type", tr)
+    expression_data <- .ps_qb_expression_matrix(expression_data, genes, sample_ids, tr)
+    allow_fractional_counts <- .ps_qb_fractional_counts(
+      expression_data, input_type, allow_fractional_counts, tr,
+      ask = use_dialogs && missing(allow_fractional_counts)
+    )
+
+    species_options <- c("human", "mouse")
+    if (is.null(species)) species <- .ps_qb_select_value(tr, "species_title", species_options)
+    .ps_qb_check_choice(species, species_options, "species", tr)
+    id_options <- c("symbol", "ensembl")
+    if (is.null(gene_id_type)) gene_id_type <- .ps_qb_select_value(tr, "id_title", id_options)
+    .ps_qb_check_choice(gene_id_type, id_options, "gene_id_type", tr)
+    presets <- c("hallmark", "kegg")
+    if (is.null(gene_sets)) {
+      gene_sets <- .ps_qb_select_value(tr, "sets_title", presets, "hallmark")
+    }
+    if (!is.list(gene_sets)) {
+      .ps_qb_check_choice(gene_sets, presets, "gene_sets", tr)
+    }
+
+    expression <- normalizePath(expression, winslash = "/", mustWork = TRUE)
+    output_dir <- .ps_qb_output_path(expression, output_dir, tr)
+    fit_rds <- file.path(output_dir, "ps_result.rds")
+    fit_options <- list(
+      expression = expression, metadata = metadata, sample_column = sample_column,
+      group.by = group.by, fit_samples = sample_ids, input_type = input_type,
+      species = species, gene_id_type = gene_id_type,
+      allow_fractional_counts = allow_fractional_counts, language = language
+    )
+    groups <- metadata_table[[group.by]]
+    if (input_type == "counts" && (anyNA(groups) || any(!nzchar(trimws(groups))))) {
+      stop(tr("fit_groups_missing"), call. = FALSE)
+    }
+    message(tr("processing"))
+    prepared <- .ps_qb_prepare_expression(expression_data, input_type, factor(groups), tr)
+    message(tr("fitting"))
+    psobj <- tryCatch(
+      suppressMessages(ps_fit_bulk(prepared$expression, gene_sets = gene_sets, species = species,
+                                  log = input_type != "log2", gene_id_type = gene_id_type,
+                                  seed = 1, num_cores = 1)),
+      error = function(e) {
+        if (language == "zh") e$message <- tr("fit_failed", conditionMessage(e))
+        stop(e)
+      }
+    )
+  }
+  if (!reuse && !is.null(psobj$gene_sets_source$nmf_exclusion_note)) {
+    note <- if (language == "zh") {
+      "\u9ed8\u8ba4\u7684 MT-\u3001RPL \u548c RPS \u524d\u7f00\u8fc7\u6ee4\u4e0d\u9002\u7528\u4e8e Ensembl \u57fa\u56e0 ID\u3002"
+    } else psobj$gene_sets_source$nmf_exclusion_note
+    message(note)
+  }
+
+  # Save all fitted samples before a dialog can be cancelled or a plot fails.
+  if (!reuse && (use_dialogs || fit_only)) {
+    fit_options$plots <- character()
+    fit_note <- tr("fit_saved", fit_rds)
+    .ps_qb_write_output(output_dir, psobj, metadata_table, prepared, list(), fit_options,
+                        tr, message, character, FALSE, fit_note)
+    message(fit_note)
+    message(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
+    metadata <- file.path(output_dir, "aligned_metadata.csv")
+    output_dir <- NULL
+    prepared <- NULL
+  }
+
+  mode <- if (fit_only) "finish" else "batch"
+  if (use_dialogs && is.null(plots)) {
+    mode <- .ps_qb_select_value(tr, "plot_mode", c("single", "batch", "finish"), "single")
+  }
+  if (mode == "single") {
+    .ps_qb_single(psobj, metadata_table, sample_column, group.by, fit_rds, tr, language,
+                  sample_test, sample_fdr)
+  }
+  if (mode != "batch") {
+    return(invisible(list(output_dir = dirname(fit_rds), psobj = psobj, metadata = metadata_table,
+                          pathway = NULL, plots = list(), fit_rds = fit_rds)))
+  }
+
+  if (is.null(contrast)) {
+    contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
+                                group.2, group.1, paired_by, ask_pair = missing(paired_by))
+  }
+  group.by <- contrast$group.by
+  group.1 <- contrast$group.1
+  group.2 <- contrast$group.2
+  paired_by <- contrast$paired_by
+  contrast_metadata <- contrast$metadata
+  if (is.null(prepared)) {
+    contrast_metadata <- .ps_qb_reuse_metadata(contrast_metadata, sample_column, sample_ids, tr)
+    output_dir <- .ps_qb_output_path(fit_rds, output_dir, tr, prefix = "PS_plots_")
+    fit_options <- list(fit_rds = fit_rds, metadata = file.path(output_dir, "aligned_metadata.csv"),
+                        sample_column = sample_column, group.by = group.by, language = language)
+  }
+  plot_fit <- .ps_qb_subset_fit(psobj, rownames(contrast_metadata), tr)
+  rerun_options <- c(fit_options, list(group.2 = group.2, group.1 = group.1,
+                                        paired_by = paired_by, output_dir = NULL))
+  summary_file <- reuse || use_dialogs || !is.null(plots) || !is.null(pathway) || !is.null(pptx)
+  selection <- .ps_qb_plot_options(
+    plots, pathway, pptx, use_dialogs, !is.null(paired_by), language, tr,
+    n_samples = nrow(contrast_metadata)
+  )
+  if (any(selection$plots %in% c("basic", "share"))) {
+    stats <- .ps_qb_sample_test(tr, !is.null(paired_by), nrow(contrast_metadata),
+                                sample_test, sample_fdr, ask = use_dialogs && ask_test)
+    rerun_options$sample_test <- stats$test
+    rerun_options$sample_fdr <- stats$fdr
+  }
+  notes <- character()
+  report <- function(text) {
+    if (!length(text)) return(invisible(NULL))
+    notes <<- c(notes, text)
+    message(paste(text, collapse = "\n"))
+  }
+  if (!is.null(paired_by) &&
+      any(selection$plots %in% c("quadrants", "observed", "cc", "cc_rank"))) {
+    report(tr("pair_plots"))
+  }
+  if (isTRUE(selection$pptx) && !requireNamespace("export", quietly = TRUE)) {
+    report(tr("no_export"))
+    selection$pptx <- FALSE
+  } else if (is.null(pptx) && !selection$pptx && !use_dialogs) {
+    message(tr("export_optional"))
+  }
+
+  message(tr("rendering"))
+  effects <- .ps_qb_attempt("pathway_effects", tr, report, ps_pathway_plot(
+    plot_fit, contrast_metadata, group.by = group.by,
+    group.2 = group.2, group.1 = group.1, paired_by = paired_by,
+    diff_stat = "mean", test = "none", top_n = 8
+  ))
+  ranked <- attr(effects, "ps_plot_data", exact = TRUE)
+  known <- colnames(ps_known_coefficient_share(plot_fit))
+  auto_pathway <- is.null(pathway)
+  if (auto_pathway) {
+    pathway <- as.character(ranked$pathway[1L])
+    if (!length(pathway) || !pathway %in% known) pathway <- known[1L]
+  }
+  if (auto_pathway && selection$pick) {
+    choice <- .ps_qb_select(tr, "pathway_title", sort(known), pathway, allow_cancel = TRUE)
+    if (length(choice)) pathway <- choice else report(tr("pathway_default", pathway))
+  }
+  .ps_qb_check_choice(pathway, known, "pathway", tr)
+  rerun_options$plots <- selection$plots
+  rerun_options$pathway <- pathway
+  rerun_options$pptx <- selection$pptx
+
+  output <- .ps_qb_render_plots(
+    plot_fit, contrast_metadata, effects, ranked, rerun_options, tr, report
+  )
+  if (is.null(prepared)) {
+    fit_note <- tr("fit_used", fit_rds, metadata)
+    saved_fit <- plot_fit
+    saved_metadata <- contrast_metadata
+  } else {
+    fit_note <- tr("fit_saved", fit_rds)
+    saved_fit <- psobj
+    saved_metadata <- metadata_table
+  }
+  .ps_qb_write_output(output_dir, saved_fit, saved_metadata, prepared, output, rerun_options,
+                      tr, report, function() notes, summary_file, fit_note)
+  message(fit_note)
+  message(tr("results", output_dir))
+  n_ref <- sum(contrast_metadata[[group.by]] == group.2)
+  n_cmp <- sum(contrast_metadata[[group.by]] == group.1)
+  message(tr("comparison_summary", group.1, group.2, group.2, n_ref, group.1, n_cmp),
+          if (!is.null(paired_by)) tr("pair_summary", n_ref))
+  if (!is.null(prepared)) {
+    message(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
+  }
+  message(tr("rerun"))
+  if (reuse) {
+    psobj <- plot_fit
+    metadata_table <- contrast_metadata
+  }
+  invisible(list(output_dir = output_dir, psobj = psobj, metadata = metadata_table,
+                 pathway = pathway, plots = output$plots, fit_rds = fit_rds))
+}
+
+.ps_qb_fit_ids <- function(samples, fit_samples, tr) {
+  if (is.null(fit_samples)) return(samples)
+  if (!is.character(fit_samples) || !length(fit_samples) || anyNA(fit_samples) ||
+      any(!nzchar(trimws(fit_samples))) || anyDuplicated(fit_samples)) {
+    stop(tr("fit_samples_invalid"), call. = FALSE)
+  }
+  unknown <- setdiff(fit_samples, samples)
+  if (length(unknown)) {
+    stop(tr("fit_samples_unknown", paste(unknown, collapse = ", ")), call. = FALSE)
+  }
+  samples[samples %in% fit_samples]
+}
+
+.ps_qb_contrast <- function(meta, sample_column, group.by, tr, group.2 = NULL,
+                            group.1 = NULL, paired_by = NULL, ask_pair = TRUE) {
+  group_columns <- setdiff(names(meta), sample_column)
+  if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
+  .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
+  available_groups <- unique(meta[[group.by]])
+  available_groups <- available_groups[!is.na(available_groups) & nzchar(trimws(available_groups))]
+  if (length(available_groups) < 2L) stop(tr("groups_small"), call. = FALSE)
+  if (is.null(group.2)) group.2 <- .ps_qb_select(tr, "reference_title", available_groups)
+  .ps_qb_check_choice(group.2, available_groups, "group.2", tr)
+  comparisons <- setdiff(available_groups, group.2)
+  if (is.null(group.1)) group.1 <- .ps_qb_select(tr, "comparison_title", comparisons)
+  .ps_qb_check_choice(group.1, comparisons, "group.1", tr)
+
+  pair_columns <- setdiff(names(meta), c(sample_column, group.by))
+  if (ask_pair && is.null(paired_by) &&
+      .ps_qb_select_value(tr, "paired_title", c("no", "yes"), "no") == "yes") {
+    paired_by <- .ps_qb_select(tr, "pair_title", pair_columns)
+  }
+  if (!is.null(paired_by)) .ps_qb_check_choice(paired_by, pair_columns, "paired_by", tr)
+  contrast_metadata <- .ps_qb_comparison(
+    meta, group.by, group.2, group.1, paired_by, tr
+  )
+  list(metadata = contrast_metadata, group.by = group.by, group.2 = group.2,
+       group.1 = group.1, paired_by = paired_by)
+}
+
+# Saved fit validation and sample selection
+
+.ps_qb_load_fit <- function(fit_rds, tr) {
+  label <- tr("fit_file")
+  if (!is.character(fit_rds) || length(fit_rds) != 1L || is.na(fit_rds) ||
+      !nzchar(trimws(fit_rds))) {
+    stop(tr("path_required", label), call. = FALSE)
+  }
+  if (!file.exists(fit_rds) || dir.exists(fit_rds)) {
+    stop(tr("file_missing", label, fit_rds), call. = FALSE)
+  }
+  obj <- tryCatch(readRDS(fit_rds), error = function(e) {
+    stop(tr("file_unreadable", label, conditionMessage(e)), " ", tr("fit_invalid"),
+         call. = FALSE)
+  })
+  if (!inherits(obj, "psobj") || !is.list(obj) ||
+      !identical(obj$schema, "PathwaySpectra_psobj_v1") ||
+      !identical(obj$origin_api, "ps_fit_bulk") || !identical(obj$fit_type, "bulk") ||
+      !is.list(obj$fit) || !is.character(obj$component_roles) ||
+      !is.data.frame(obj$fit$component_roles) || !is.list(obj$gene_sets) ||
+      !length(obj$gene_sets) || !is.matrix(obj$analysis_activity) ||
+      !is.numeric(obj$analysis_activity)) {
+    stop(tr("fit_invalid"), call. = FALSE)
+  }
+  ids <- rownames(obj$analysis_activity)
+  genes <- rownames(obj$analysis_expression)
+  components <- colnames(obj$analysis_activity)
+  valid <- function(x) length(x) && !anyNA(x) && all(nzchar(trimws(x))) && !anyDuplicated(x)
+  if (!valid(ids) || !valid(genes) || !valid(components) ||
+      !identical(genes, rownames(obj$fit$dictionary_matrix)) ||
+      !identical(genes, rownames(obj$fit$training_expression)) ||
+      !identical(components, colnames(obj$fit$dictionary_matrix)) ||
+      !identical(components, colnames(obj$fit$raw_activity_matrix)) ||
+      !identical(components, colnames(obj$activity)) ||
+      !identical(names(obj$component_roles), colnames(obj$analysis_share)) ||
+      !identical(colnames(obj$analysis_share), colnames(obj$share)) ||
+      !identical(colnames(obj$analysis_share), colnames(obj$fit$closed_allocation_proportion_matrix))) {
+    stop(tr("fit_axes"), call. = FALSE)
+  }
+  # With all IDs in order this checks each required sample axis without copying.
+  .ps_qb_subset_fit(obj, ids, tr)
+}
+
+.ps_qb_reuse_metadata <- function(metadata_table, sample_column, sample_ids, tr) {
+  ids <- as.character(metadata_table[[sample_column]])
+  if (!length(ids)) stop(tr("id_blank", tr("metadata_ids")), call. = FALSE)
+  .ps_qb_validate_ids(ids, "metadata_ids", tr)
+  unknown <- setdiff(ids, sample_ids)
+  if (length(unknown)) {
+    stop(tr("fit_unknown_ids", paste(unknown, collapse = ", ")), call. = FALSE)
+  }
+  keep <- sample_ids[sample_ids %in% ids]
+  aligned <- metadata_table[match(keep, ids), , drop = FALSE]
+  rownames(aligned) <- keep
+  aligned
+}
+
+.ps_qb_subset_fit <- function(psobj, retained_ids, tr) {
+  ids <- rownames(psobj$analysis_activity)
+  if (!length(retained_ids) || anyDuplicated(retained_ids) || !all(retained_ids %in% ids)) {
+    stop(tr("fit_axes"), call. = FALSE)
+  }
+  full <- identical(ids, retained_ids)
+  rows <- function(x) {
+    if (!identical(rownames(x), ids)) stop(tr("fit_axes"), call. = FALSE)
+    if (full) x else x[retained_ids, , drop = FALSE]
+  }
+  columns <- function(x) {
+    if (!identical(colnames(x), ids)) stop(tr("fit_axes"), call. = FALSE)
+    if (full) x else x[, retained_ids, drop = FALSE]
+  }
+  for (field in c("activity", "share", "analysis_activity", "analysis_share",
+                  "metadata", "analysis_metadata")) {
+    psobj[[field]] <- rows(psobj[[field]])
+  }
+  psobj$analysis_expression <- columns(psobj$analysis_expression)
+
+  # Subset the sample-level views, leaving discovery, diagnostics of the
+  # original fit and the NMF loading matrix as fitted on the parent cohort.
+  fit <- psobj$fit
+  for (field in c("raw_activity_matrix", "contribution_mass_matrix",
+                  "closed_allocation_mass_matrix", "closed_allocation_proportion_matrix",
+                  "closed_allocation_diagnostics", "coefficient_within_known",
+                  "contribution_within_known", "unit_metadata", "metacell_metadata")) {
+    fit[[field]] <- rows(fit[[field]])
+  }
+  fit$training_expression <- columns(fit$training_expression)
+  if (!is.null(fit$training_counts)) fit$training_counts <- columns(fit$training_counts)
+  coords <- fit$coordinates
+  if (!is.list(coords)) stop(tr("fit_axes"), call. = FALSE)
+  for (field in c("coefficient_within_known", "contribution_within_known",
+                  "closed_input_known", "closed_input_ledger")) {
+    coords[[field]] <- rows(coords[[field]])
+  }
+  for (field in c("nonalpha_coefficient_within_known", "nonalpha_contribution_within_known")) {
+    view <- coords[[field]]
+    if (!is.list(view)) stop(tr("fit_axes"), call. = FALSE)
+    view$share_percent <- rows(view$share_percent)
+    view$unit_status <- rows(view$unit_status)
+    coords[[field]] <- view
+  }
+  fit$coordinates <- coords
+  psobj$fit <- fit
+  psobj
+}
+
+# Input files and sample identifiers
+
+.ps_qb_read_table <- function(path, kind, tr, language) {
+  label <- tr(kind)
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+    stop(tr("path_required", label), call. = FALSE)
+  }
+  ext <- tolower(tools::file_ext(path))
+  guide <- paste0("https://jh-42.github.io/PathwaySpectra/docs/", language,
+                  "/19-excel-to-input.html")
+  if (ext %in% c("xls", "xlsx", "xlsm", "xlsb", "ods")) {
+    stop(tr("excel_csv", label, guide), call. = FALSE)
+  }
+  if (!ext %in% c("csv", "tsv", "txt")) {
+    stop(tr("file_type", label), call. = FALSE)
+  }
+  if (!file.exists(path) || dir.exists(path)) {
+    stop(tr("file_missing", label, path), call. = FALSE)
+  }
+  table <- tryCatch({
+    sep <- if (ext == "csv") "," else "\t"
+    header <- readLines(path, n = 1L, warn = FALSE)
+    if (ext == "txt" && length(header) && !grepl("\t", header, fixed = TRUE)) sep <- ","
+    utils::read.table(path, header = TRUE, sep = sep, quote = "\"",
+                      row.names = NULL, colClasses = "character", check.names = FALSE,
+                      comment.char = "", na.strings = "", fileEncoding = "UTF-8-BOM")
+  }, error = function(e) stop(tr("file_unreadable", label, conditionMessage(e)), call. = FALSE))
+  if (!nrow(table)) stop(tr("file_empty", label, guide), call. = FALSE)
+  table
+}
+
+.ps_qb_validate_ids <- function(x, label, tr) {
+  if (anyNA(x) || any(!nzchar(trimws(x)))) stop(tr("id_blank", tr(label)), call. = FALSE)
+  duplicates <- unique(x[duplicated(x)])
+  if (length(duplicates)) {
+    stop(tr("id_duplicate", tr(label), paste(duplicates, collapse = ", ")), call. = FALSE)
+  }
+}
+
+# Sample alignment and comparison groups
+
+.ps_qb_saved_metadata <- function(fit_rds, metadata, tr, ask) {
+  previous <- file.path(dirname(fit_rds), "aligned_metadata.csv")
+  if (!is.null(metadata) || !file.exists(previous)) return(metadata)
+  if (!ask) return(previous)
+
+  choice <- .ps_qb_select_value(tr, "metadata_title", c("reuse_table", "new_table"),
+                                "reuse_table")
+  if (choice == "reuse_table") previous else NULL
+}
+
+.ps_qb_sample_column <- function(meta, samples, reuse, tr) {
+  matches <- vapply(meta, function(x) sum(samples %in% x), integer(1L))
+  best <- names(meta)[which.max(matches)]
+  if (reuse && max(matches) > 0L && sum(matches == max(matches)) == 1L) return(best)
+  if (!interactive()) stop(tr("id_required"), call. = FALSE)
+  .ps_qb_select(tr, "sample_title", names(meta), best)
+}
+
+.ps_qb_align_metadata <- function(meta, sample_column, samples, tr, reuse = FALSE) {
+  ids <- meta[[sample_column]]
+  .ps_qb_validate_ids(ids, "metadata_ids", tr)
+  # A saved fit may be compared against part of a larger sample table.
+  if (reuse) {
+    rownames(meta) <- ids
+    return(meta)
+  }
+  missing_metadata <- setdiff(samples, ids)
+  missing_expression <- setdiff(ids, samples)
+  if (length(missing_metadata) || length(missing_expression)) {
+    stop(tr("missing_sample"),
+         if (length(missing_metadata))
+           tr("missing_from_metadata", paste(missing_metadata, collapse = ", ")),
+         if (length(missing_expression))
+           tr("missing_from_expression", paste(missing_expression, collapse = ", ")),
+         call. = FALSE)
+  }
+  meta <- meta[match(samples, ids), , drop = FALSE]
+  rownames(meta) <- samples
+  meta
+}
+
+.ps_qb_comparison <- function(meta, group_column, reference, comparison, paired_by, tr) {
+  contrast_levels <- c(reference, comparison)
+  selected <- meta[[group_column]] %in% contrast_levels
+  if (any(!selected)) message(tr("other_samples", sum(!selected)))
+  meta <- meta[selected, , drop = FALSE]
+  groups <- factor(meta[[group_column]], levels = contrast_levels)
+
+  if (is.null(paired_by)) {
+    if (any(table(groups) < 2L)) {
+      stop(tr("independent_small"), call. = FALSE)
+    }
+    if (!"patient_id" %in% names(meta)) {
+      return(meta)
+    }
+    patients <- meta$patient_id
+    patients <- patients[!is.na(patients) & nzchar(trimws(patients))]
+    if (anyDuplicated(patients)) {
+      stop(tr("patient_repeated"), call. = FALSE)
+    }
+    return(meta)
+  }
+
+  pairs <- meta[[paired_by]]
+  has_pair_id <- !is.na(pairs) & nzchar(trimws(pairs))
+  pair_table <- table(pairs[has_pair_id], groups[has_pair_id])
+  if (any(pair_table > 1L)) {
+    repeated_pairs <- rownames(pair_table)[rowSums(pair_table > 1L) > 0L]
+    stop(tr("pair_repeated", paste(repeated_pairs, collapse = ", ")), call. = FALSE)
+  }
+  complete_pairs <- rownames(pair_table)[rowSums(pair_table == 1L) == 2L]
+  if (length(complete_pairs) < 2L) stop(tr("pairs_small"), call. = FALSE)
+  keep <- has_pair_id & pairs %in% complete_pairs
+  if (any(!keep)) {
+    message(tr("incomplete_samples", paste(rownames(meta)[!keep], collapse = ", ")))
+  }
+  meta[keep, , drop = FALSE]
+}
+
+.ps_qb_output_path <- function(expression, output_dir, tr, prefix = "PS_results_") {
+  if (is.null(output_dir)) {
+    stem <- file.path(
+      dirname(expression), paste0(prefix, format(Sys.time(), "%Y%m%d_%H%M%S"))
+    )
+    output_dir <- stem
+    n <- 1L
+    while (file.exists(output_dir)) {
+      n <- n + 1L
+      output_dir <- paste0(stem, "_", n)
+    }
+  }
+  if (!is.character(output_dir) || length(output_dir) != 1L ||
+      is.na(output_dir) || !nzchar(output_dir)) {
+    stop(tr("output_required"), call. = FALSE)
+  }
+  output_dir <- sub("[/\\\\]+$", "", path.expand(output_dir))
+  if (file.exists(output_dir)) stop(tr("output_exists", output_dir), call. = FALSE)
+  parent <- dirname(output_dir)
+  if (!dir.exists(parent)) dir.create(parent, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(parent)) stop(tr("output_parent_failed", parent), call. = FALSE)
+  file.path(normalizePath(parent, winslash = "/", mustWork = TRUE), basename(output_dir))
+}
+
+# Expression input and count normalization
+
+.ps_qb_expression_matrix <- function(table, genes, retained_ids, tr) {
+  # Validate only the samples selected for fitting.
+  expression <- as.matrix(table[, retained_ids, drop = FALSE])
+  suppressWarnings(storage.mode(expression) <- "double")
+  invalid <- which(!is.finite(expression) | expression < 0, arr.ind = TRUE)
+  if (nrow(invalid)) {
+    first <- invalid[1L, ]
+    stop(tr("expression_invalid", genes[first[1L]], retained_ids[first[2L]]), call. = FALSE)
+  }
+  rownames(expression) <- genes
+  expression
+}
+
+.ps_qb_fractional_counts <- function(expression, input_type, allow, tr, ask) {
+  if (!is.logical(allow) || length(allow) != 1L || is.na(allow)) {
+    stop(tr("fractional_argument"), call. = FALSE)
+  }
+  if (input_type != "counts") return(allow)
+  fractional <- any(abs(expression - round(expression)) > sqrt(.Machine$double.eps))
+  if (!fractional || allow) return(allow)
+
+  if (ask) {
+    message(tr("fractional_detected"))
+    allow <- .ps_qb_select_value(tr, "fractional_title", c("no", "yes"), "no") == "yes"
+  }
+  if (!allow) stop(tr("fractional_declined"), call. = FALSE)
+  allow
+}
+
+.ps_qb_prepare_expression <- function(expression, input_type, groups, tr) {
+  if (input_type != "counts") {
+    filter <- data.frame(gene_id = rownames(expression), kept = rep(TRUE, nrow(expression)))
+    return(list(expression = expression, filter = filter, tmm = NULL))
+  }
+  if (!requireNamespace("edgeR", quietly = TRUE)) {
+    stop(tr("edgeR_required"), call. = FALSE)
+  }
+  if (any(colSums(expression) <= 0)) stop(tr("empty_library"), call. = FALSE)
+  dge <- edgeR::DGEList(counts = expression)
+  keep <- edgeR::filterByExpr(dge, group = groups)
+  if (!any(keep)) stop(tr("all_genes_filtered"), call. = FALSE)
+  dge <- dge[keep, , keep.lib.sizes = FALSE]
+  if (any(dge$samples$lib.size <= 0)) {
+    stop(tr("empty_after_filter"), call. = FALSE)
+  }
+  dge <- edgeR::calcNormFactors(dge, method = "TMM")
+  tmm <- data.frame(sample_id = rownames(dge$samples), dge$samples, row.names = NULL)
+  filter <- data.frame(gene_id = rownames(expression), kept = keep)
+  linear_cpm <- edgeR::cpm(dge, log = FALSE, normalized.lib.sizes = TRUE)
+  list(expression = linear_cpm, filter = filter, tmm = tmm)
+}
+
+# Pathway plots and source tables
+
+.ps_qb_render_plots <- function(psobj, metadata, effects, ranked, options, tr, report) {
+  group.by <- options$group.by
+  group.1 <- options$group.1
+  group.2 <- options$group.2
+  paired_by <- options$paired_by
+  pathway <- options$pathway
+  language <- options$language
+  test <- options$sample_test %||% "none"
+  fdr <- options$sample_fdr %||% FALSE
+  output <- list(plots = list(), sizes = list(), tables = list(), objects = list())
+  markers <- NULL
+  if ("basic" %in% options$plots) {
+    samples <- .ps_qb_attempt("pathway_samples", tr, report, ps_pathway_plot(
+      psobj, metadata, group.by = group.by,
+      group.2 = group.2, group.1 = group.1, paired_by = paired_by, pathways = pathway,
+      type = "delta", plot_type = "boxplot", test = test, use_fdr = fdr
+    ))
+    member_genes <- .ps_qb_attempt("pathway_genes", tr, report, {
+      markers <- .ps_qb_markers(psobj, metadata, group.by, group.1, group.2,
+                                paired_by, pathway, test)
+      ps_gene_plot(markers, pathway = pathway, type = "boxplot",
+                   label = .ps_qb_gene_label(test, fdr), use_fdr = fdr, top_n = 6)
+    })
+    output$plots <- Filter(Negate(is.null), list(
+      pathway_effects = effects, pathway_samples = samples, pathway_genes = member_genes
+    ))
+    output$sizes <- list(pathway_effects = c(9, 8), pathway_samples = c(6.6, 3.9),
+                         pathway_genes = c(8, 5))
+    output$tables <- Filter(Negate(is.null), list(
+      pathway_effects = attr(effects, "ps_data", exact = TRUE),
+      pathway_samples = attr(samples, "ps_plot_data", exact = TRUE),
+      pathway_genes = member_genes$data
+    ))
+  }
+  for (key in setdiff(options$plots, "basic")) {
+    message(tr("exporting", key))
+    item <- .ps_qb_attempt(key, tr, report, {
+      if (key %in% c("cc", "cc_rank")) {
+        .ps_qb_cost(key, psobj, metadata, group.by, group.1, group.2,
+                    paired_by, pathway, ranked, language)
+      } else {
+        .ps_qb_extra(key, psobj, metadata, group.by, group.1, group.2,
+                     paired_by, pathway, ranked, language,
+                     markers = if (test == "none") markers, sample_test = test, sample_fdr = fdr)
+      }
+    })
+    if (is.null(item)) next
+    report(item$notes)
+    if (!length(item$plots) && !length(item$notes)) report(tr("skipped", key, tr("no_plot")))
+    for (field in names(output)) {
+      if (!length(item[[field]])) next
+      output[[field]] <- c(output[[field]], item[[field]])
+    }
+  }
+  if (test != "none") {
+    for (name in intersect(names(output$plots), c("pathway_samples", "pathway_genes", "known_share_samples"))) {
+      output$tables[[paste0(name, "_statistics")]] <- attr(output$plots[[name]], "ps_data", exact = TRUE)
+    }
+  }
+  output
+}
+
+# Additional pathway and gene views
+
+.ps_qb_view <- function(name, plot, table, size, notes = character(), object = NULL) {
+  named <- function(value) {
+    if (!is.null(value)) stats::setNames(list(value), name)
+  }
+  list(plots = named(plot), tables = named(table),
+       sizes = if (!is.null(plot)) named(size), objects = named(object), notes = notes)
+}
+
+.ps_qb_market_note <- function(tab, alpha, tr) {
+  known <- tab[tab$role == "known", , drop = FALSE]
+  if (any(is.finite(known$dShare) & is.finite(known$plot_y))) return(character())
+  if (!alpha) return(tr("no_coordinates"))
+
+  status <- known$alpha_status
+  reason <- if (length(status) && all(status %in% "too_sparse")) {
+    tr("sparse_alpha", ceiling(known$sparse_threshold[1L]))
+  } else if ("too_few_reference_points" %in% status) {
+    tr("few_references")
+  } else {
+    tr("no_coordinates")
+  }
+  paste(reason, tr("try_delta"))
+}
+
+.ps_qb_market <- function(psobj, metadata, group.by, group.1, group.2,
+                          paired, pathway, alpha, zh) {
+  name <- if (alpha) "market_alpha" else "market_observed"
+  title <- .ps_qb_choices("en")[[if (alpha) "quadrants" else "observed"]]
+  if (paired) title <- paste0(title, "\nComplete pairs only, compared as groups without pair adjustment")
+  view <- ps_market_plot(
+    psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
+    alpha = alpha, output = "both", title = title,
+    label_pathways = pathway, top_per_quadrant = 1L, label_unknown_top_n = 1L
+  )
+  tr <- .ps_qb_text(if (zh) "zh" else "en")
+  notes <- .ps_qb_market_note(view$table, alpha, tr)
+  p <- view$plot + ggplot2::theme(plot.margin = ggplot2::margin(5, 14, 5, 5))
+  if (length(notes)) {
+    p <- NULL
+    notes <- paste(notes, tr("market_table", name))
+  }
+  # Redraw uses the complete coordinate table and ps_market_spec. Keeping the
+  # ggplot would also serialize its enclosing environment, including the fit.
+  view$plot <- NULL
+  .ps_qb_view(name, p, view$table, c(6.6, 4.8), notes, view)
+}
+
+.ps_qb_unknown_gsea <- function(psobj, zh) {
+  ids <- intersect(names(psobj$fit$unknown_core), ps_pathways(psobj, "unknown"))
+  averages <- colMeans(psobj$analysis_activity[, ids, drop = FALSE])
+  averages <- averages[is.finite(averages)]
+  if (!length(averages)) {
+    return(list(notes = if (zh) "\u6ca1\u6709\u53ef\u7528\u4e8e GSEA \u7684 Unknown \u6a21\u5757\u3002" else
+      "No retained Unknown module is available for GSEA."))
+  }
+  id <- names(averages)[which.max(averages)]
+  if (!requireNamespace("fgsea", quietly = TRUE)) {
+    return(list(notes = if (zh) "\u8bf7\u5b89\u88c5 fgsea \u540e\u518d\u4e3a Unknown \u6a21\u5757\u505a GSEA \u6ce8\u91ca\u3002" else
+      "Install fgsea to annotate the Unknown module with GSEA."))
+  }
+  if (!length(psobj$gene_sets)) {
+    return(list(notes = if (zh) "\u62df\u5408\u5bf9\u8c61\u672a\u4fdd\u5b58\u57fa\u56e0\u96c6\uff0c\u5df2\u8df3\u8fc7 GSEA\u3002" else
+      "GSEA skipped because the fitted gene sets are unavailable."))
+  }
+  result <- ps_gsea(psobj, pathway = id, gene_sets = psobj$gene_sets)
+  tab <- result$table
+  tab$leadingEdge <- vapply(tab$leadingEdge, paste, character(1L), collapse = ";")
+  tab$unknown_module <- rep(id, nrow(tab))
+  notes <- if (zh) {
+    sprintf("GSEA \u6309 %s \u7684 NMF \u8f7d\u8377\u6392\u5e8f\u3002\u8be5\u6a21\u5757\u5728\u5168\u90e8\u5165\u9009\u6837\u672c\u4e2d\u7684\u5e73\u5747 Activity \u6700\u9ad8\u3002\u6b64\u56fe\u4e0d\u6bd4\u8f83\u4e24\u7ec4\u3002", id)
+  } else {
+    sprintf("GSEA ranks genes by NMF loading in %s, the Unknown module with the highest mean Activity across included samples. It does not compare groups.", id)
+  }
+  if (!identical(result$status, "ok")) {
+    if (identical(result$status, "not_evaluable_no_pathways_after_overlap")) {
+      reason <- if (zh) "\u6ca1\u6709\u57fa\u56e0\u96c6\u6ee1\u8db3\u91cd\u53e0\u57fa\u56e0\u6570\u8981\u6c42\u3002" else
+        "No gene set met the overlap size limits."
+    } else {
+      reason <- result$status
+    }
+    notes <- c(notes, paste("GSEA:", reason))
+    result$plot <- NULL
+  }
+  out <- .ps_qb_view("unknown_gsea", result$plot, tab, c(6.8, 4.4), notes)
+  out$tables$unknown_gsea_ranks <- data.frame(
+    unknown_module = rep(id, length(result$ranks)), gene = names(result$ranks),
+    loading = unname(result$ranks)
+  )
+  out
+}
+
+.ps_qb_correlation <- function(psobj, ranked, key, zh) {
+  known <- ps_pathways(psobj, "known")
+  ids <- utils::head(intersect(as.character(ranked$pathway), known), 8L)
+  if (length(ids) < 2L) {
+    return(list(notes = if (zh) "\u76f8\u5173\u56fe\u81f3\u5c11\u9700\u8981\u4e24\u6761\u5df2\u6392\u5e8f\u7684 Known \u901a\u8def\u3002" else
+      "Correlation plots need at least two ranked Known pathways."))
+  }
+  display <- if (key == "ecdf") "ecdf" else "matrix"
+  view <- ps_pathway_corr_plot(
+    psobj$analysis_activity[, ids, drop = FALSE],
+    method = "pearson", pair_display = display
+  )
+  notes <- character()
+  if (any(is.finite(view$pair_data$r))) {
+    title <- if (key == "ecdf") "Absolute Activity correlations" else "Activity correlations"
+    p <- view$plot + ggplot2::labs(title = title, subtitle = "Pearson correlation across both groups")
+    if (key == "correlation") {
+      p <- p + ggplot2::theme(legend.key.width = ggplot2::unit(0.3, "in"))
+    }
+  } else {
+    p <- NULL
+    notes <- if (zh) "\u6ca1\u6709\u53ef\u4f30\u8ba1\u7684\u76f8\u5173\u7cfb\u6570\u3002\u6bcf\u5bf9\u901a\u8def\u81f3\u5c11\u9700\u8981\u4e09\u4e2a\u6709\u6548\u6837\u672c\u4e14\u53d6\u503c\u6709\u53d8\u5316\u3002" else
+      "No finite correlations. Each pair needs at least three usable samples and variation in both pathways."
+  }
+  size <- if (key == "ecdf") c(5.2, 3.8) else c(6.5, 5.5)
+  out <- .ps_qb_view(key, p, view$pair_data, size, notes)
+  out$tables[[paste0(key, "_filter")]] <- view$pair_filter$pathways
+  out
+}
+
+.ps_qb_gene_label <- function(test, fdr) {
+  if (test == "none") return("none")
+  if (fdr) "fdr" else "p"
+}
+
+.ps_qb_markers <- function(psobj, metadata, group.by, group.1, group.2, paired_by, pathway,
+                           method = "none") {
+  # limma borrows information across all genes, even when BH is pathway-specific.
+  expression <- psobj$analysis_expression
+  if (method != "limma") {
+    members <- .ps_fm_select_marker_genes(
+      .ps_fm_marker_gene_sets(psobj), expression, pathway, NULL
+    )
+    psobj$analysis_expression <- expression[rownames(expression) %in% members, , drop = FALSE]
+  }
+  markers <- ps_find_markers(
+    psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
+    paired_by = paired_by, pathway = pathway, method = method,
+    interval_features = character(), adjustment_scope = "selected"
+  )
+  markers$table$n_ps_expression_genes <- nrow(expression)
+  markers
+}
+
+.ps_qb_extra <- function(key, psobj, metadata, group.by, group.1, group.2,
+                         paired_by, pathway, ranked, language, markers = NULL,
+                         sample_test = "none", sample_fdr = FALSE) {
+  zh <- identical(language, "zh")
+  paired <- !is.null(paired_by)
+  if (key %in% c("quadrants", "observed")) {
+    return(.ps_qb_market(psobj, metadata, group.by, group.1, group.2, paired,
+                         pathway, key == "quadrants", zh))
+  }
+  if (key == "gsea") return(.ps_qb_unknown_gsea(psobj, zh))
+  if (key %in% c("correlation", "ecdf")) {
+    return(.ps_qb_correlation(psobj, ranked, key, zh))
+  }
+  if (key == "share") {
+    effects <- ps_pathway_plot(
+      psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
+      paired_by = paired_by, measure = "known_share",
+      diff_stat = "mean", test = "none", top_n = 8L
+    )
+    samples <- ps_pathway_plot(
+      psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
+      paired_by = paired_by, measure = "known_share", pathways = pathway,
+      type = "delta", plot_type = "boxplot", test = sample_test, use_fdr = sample_fdr
+    )
+    return(list(
+      plots = list(known_share_difference = effects, known_share_samples = samples),
+      tables = list(known_share_difference = attr(effects, "ps_data", exact = TRUE),
+                    known_share_samples = attr(samples, "ps_plot_data", exact = TRUE)),
+      sizes = list(known_share_difference = c(7, 4.8), known_share_samples = c(6.6, 3.9))
+    ))
+  }
+  if (key == "genes") {
+    if (is.null(markers)) {
+      markers <- .ps_qb_markers(psobj, metadata, group.by, group.1, group.2, paired_by, pathway)
+    }
+    view <- ps_gene_plot(markers, pathway = pathway, type = "lollipop",
+                         output = "both", top_n = 10L, label = "effect")
+    return(.ps_qb_view("gene_difference", view$plot, view$table, c(6.6, 4.8)))
+  }
+
+  groups <- factor(metadata[[group.by]], levels = c(group.2, group.1))
+  if (key %in% c("stack", "ledger", "dumbbell")) {
+    meta <- data.frame(Sample = rownames(metadata), condition = groups)
+    view <- ps_share_stack_plot(
+      psobj$fit, meta = meta, group.by = "condition", group.1 = group.1,
+      group.2 = group.2, display = key, n_top = 8L, denominator = "known",
+      label_categories = FALSE
+    )
+    # Retain the full Known denominator. The pooled remainder belongs in
+    # the stack but would compress the individual pathways on a common axis.
+    p <- if (key == "stack") view$allpath else view$known_only
+    tab <- as.data.frame(p$data)
+    if (key != "stack") {
+      p <- p + ggplot2::labs(title = "Leading pathways by mean Known Share") +
+        ggplot2::theme(plot.margin = ggplot2::margin(5, 14, 5, 5))
+    }
+    return(.ps_qb_view(paste0("share_", key), p, tab, c(6.8, 4.6)))
+  }
+  if (key == "phenotype") {
+    # The native phenotype heatmap does not fit paired effects. Supplying
+    # repeated identities activates its descriptive-only inference guard.
+    if (paired) metadata$patient_id <- metadata[[paired_by]]
+    metadata$condition <- groups
+    view <- ps_phenotype_plot(
+      psobj, metadata, group.by = "condition", phenotype_type = "categorical",
+      top_n = 12L, use_fdr = TRUE, output = "both"
+    )
+    if (paired) {
+      view$plot <- view$plot + ggplot2::labs(subtitle = "Descriptive Pearson correlation across samples")
+    }
+    return(.ps_qb_view(key, view$plot, view$table, c(6.2, 4.8)))
+  }
+  if (key %in% c("composition", "unknown")) {
+    if (key == "unknown" && !length(ps_pathways(psobj, "unknown"))) {
+      return(list(notes = if (zh) "\u672c\u6b21\u62df\u5408\u672a\u4fdd\u7559 Unknown \u6a21\u5757\u3002" else
+        "The fit retained no Unknown modules."))
+    }
+    metadata[[group.by]] <- groups
+    view <- if (key == "composition") {
+      ps_overview_plot(psobj, metadata, group.by = group.by, type = key,
+                       top_n = 8L, output = "both")
+    } else {
+      ps_overview_plot(psobj, metadata, group.by = group.by, type = key, output = "both")
+    }
+    size <- c(attr(view$plot, "ps_recommended_width_in"),
+              attr(view$plot, "ps_recommended_height_in"))
+    return(.ps_qb_view(key, view$plot, view$table, size))
+  }
+  stop("Unsupported quick bulk plot: ", key, call. = FALSE)
+}
+
+# Condition cost and signed contributions
+
+# Keep the original sample axis for both the single target and ranked comparisons.
+.ps_qb_cost <- function(key, psobj, metadata, group.by, group.1, group.2,
+                        paired_by, pathway, ranked, language) {
+  key <- match.arg(key, c("cc", "cc_rank"))
+  text <- function(en, zh) if (identical(language, "zh")) zh else en
+  solve <- function(target) {
+    ps_condition_cost(psobj, target, b = 0, metadata = metadata,
+                      group.by = group.by, group.1 = group.1, group.2 = group.2)
+  }
+  roles <- psobj$fit$component_roles
+  known <- roles$component[roles$role == "known"]
+
+  if (key == "cc_rank") {
+    return(.ps_qb_cc_rank(ranked, known, solve, text))
+  }
+  if (length(pathway) != 1L || !pathway %in% known) {
+    stop(text("Select one fitted Known pathway for condition cost.",
+              "\u8bf7\u9009\u62e9\u4e00\u6761\u5df2\u62df\u5408\u7684 Known \u901a\u8def\u8ba1\u7b97 condition cost\u3002"),
+         call. = FALSE)
+  }
+
+  result <- solve(pathway)
+  summary <- .ps_qb_cc_summary(result, pathway)
+  summary$comparison_group <- group.1
+  summary$reference_group <- group.2
+  summary$paired_by <- if (is.null(paired_by)) NA_character_ else paired_by
+  tables <- list(cc_summary = summary)
+  objects <- list(cc_result = result)
+  if (!identical(result$status, "ok")) {
+    note <- sprintf(text(
+      "Condition cost for %s could not be certified (%s). See cc_summary.csv.",
+      "%s \u7684 condition cost \u672a\u80fd\u83b7\u5f97\u6570\u503c\u8ba4\u8bc1\uff08%s\uff09\u3002\u8bf7\u67e5\u770b cc_summary.csv\u3002"
+    ), pathway, result$status)
+    return(list(plots = NULL, tables = tables, sizes = NULL, objects = objects,
+                notes = note))
+  }
+
+  genes <- ps_condition_gene(result, detail = "gene")
+  samples <- ps_condition_gene(result, detail = "sample")
+  components <- ps_condition_pathway(result, view = "absolute", exclude_target = FALSE)
+  sample_ids <- names(samples$delta_sample)
+  sample_table <- data.frame(
+    sample_id = sample_ids,
+    group = as.character(metadata[sample_ids, group.by]),
+    kappa_sample = unname(samples$delta_sample),
+    contrast_weight = unname(result$contrast_weights[sample_ids]),
+    stringsAsFactors = FALSE
+  )
+  if (!is.null(paired_by)) {
+    sample_table$pair_id <- as.character(metadata[sample_ids, paired_by])
+  }
+  summary$gene_status <- genes$status
+  summary$sample_status <- samples$status
+  summary$gene_ratio_status <- genes$ratio_status
+  summary$gene_sum_error <- genes$gene_sum_error
+  summary$sample_sum_error <- samples$sample_sum_error
+  summary$contribution_sum_tolerance <- genes$sum_tolerance
+  target <- components[components$is_target, , drop = FALSE]
+  summary$baseline_activity_contrast <- target$baseline_contrast
+  summary$constrained_activity_contrast <- target$constrained_contrast
+  tables <- list(cc_summary = summary, cc_genes = genes$signed_rank,
+                 cc_samples = sample_table, cc_components = components)
+
+  subtitle <- paste(.ps_ph_short_component_names(pathway), "|",
+                    sprintf("CC = %s", format(result$delta_point, digits = 5L, trim = TRUE)))
+  plots <- list()
+  if (identical(genes$status, "ok")) {
+    plots$cc_genes <- .ps_qb_cc_signed_plot(
+      genes$signed_rank$gene, genes$signed_rank$kappa_g, "Gene contributions",
+      "Change in residual sum of squares", subtitle, italic = TRUE
+    )
+  }
+  if (identical(samples$status, "ok")) {
+    plots$cc_samples <- .ps_qb_cc_signed_plot(
+      sample_table$sample_id, sample_table$kappa_sample, "Sample contributions",
+      "Change in residual sum of squares", subtitle
+    )
+  }
+  other <- components[!components$is_target, , drop = FALSE]
+  if (nrow(other)) {
+    plots$cc_components <- .ps_qb_cc_signed_plot(
+      other$component, other$effect, "Changes in other fitted components",
+      "Change in Activity contrast", subtitle,
+      labels = .ps_ph_short_component_names(other$component)
+    )
+  }
+
+  notes <- sprintf(text("Condition cost for %s: %s.",
+                        "%s \u7684 condition cost \u4e3a %s\u3002"),
+                   pathway, format(result$delta_point, digits = 5L, trim = TRUE))
+  if (!identical(genes$status, "ok") || !identical(samples$status, "ok")) {
+    notes <- c(notes, text(
+      "Some contributions did not pass the numerical sum check. See cc_summary.csv.",
+      "\u90e8\u5206\u8d21\u732e\u672a\u901a\u8fc7\u6570\u503c\u52a0\u603b\u6838\u5bf9\u3002\u8bf7\u67e5\u770b cc_summary.csv\u3002"
+    ))
+  }
+  if (!is.null(paired_by)) {
+    notes <- c(notes, text(
+      "Condition cost sets the mean of the within-pair Activity differences to zero.",
+      "Condition cost \u5c06\u914d\u5bf9\u5185 Activity \u5dee\u503c\u7684\u5747\u503c\u8bbe\u4e3a\u96f6\u3002"
+    ))
+  }
+  list(plots = plots, tables = tables, sizes = lapply(plots, .ps_qb_cc_size),
+       objects = objects, notes = notes)
+}
+
+.ps_qb_cc_summary <- function(result, pathway) {
+  if (inherits(result, "error")) {
+    return(data.frame(pathway = pathway, condition_status = "error",
+                      condition_reason = conditionMessage(result), condition_cost = NA_real_,
+                      numerical_lower = NA_real_, numerical_upper = NA_real_))
+  }
+  data.frame(
+    pathway = pathway, condition_status = result$status, condition_reason = result$reason,
+    condition_cost = result$delta_point,
+    numerical_lower = result$delta_interval[["lower"]],
+    numerical_upper = result$delta_interval[["upper"]],
+    stringsAsFactors = FALSE
+  )
+}
+
+.ps_qb_cc_rank <- function(ranked, known, solve, text) {
+  candidates <- ranked[ranked$pathway %in% known & is.finite(ranked$plot_delta),
+                       c("pathway", "plot_delta"), drop = FALSE]
+  candidates$pathway <- as.character(candidates$pathway)
+  candidates <- candidates[order(abs(candidates$plot_delta), decreasing = TRUE,
+                                 method = "radix"), , drop = FALSE]
+  candidates <- utils::head(candidates[!duplicated(candidates$pathway), , drop = FALSE], 8L)
+  if (!nrow(candidates)) {
+    stop(text("No Known pathways have an Activity contrast for condition cost ranking.",
+              "\u6ca1\u6709\u53ef\u7528 Activity \u5dee\u503c\u7684 Known \u901a\u8def\u53ef\u4f9b condition cost \u6392\u5e8f\u3002"),
+         call. = FALSE)
+  }
+
+  # Keep each target's summary so the next solver call need not keep its matrices.
+  summaries <- lapply(candidates$pathway, function(pathway) {
+    result <- tryCatch(solve(pathway), error = identity)
+    .ps_qb_cc_summary(result, pathway)
+  })
+  ranks <- do.call(rbind, summaries)
+  ranks$activity_mean_difference <- candidates$plot_delta
+  ranks$activity_selection_rank <- seq_len(nrow(ranks))
+  good <- which(ranks$condition_status == "ok" & is.finite(ranks$condition_cost))
+  good <- good[order(ranks$condition_cost[good], decreasing = TRUE, method = "radix")]
+  ranks$cc_rank <- NA_integer_
+  ranks$cc_rank[good] <- seq_along(good)
+  ranks <- ranks[c(good, setdiff(seq_len(nrow(ranks)), good)), , drop = FALSE]
+  plots <- NULL
+  if (length(good)) {
+    plotted <- ranks[!is.na(ranks$cc_rank), , drop = FALSE]
+    plots <- list(cc_rank = .ps_qb_cc_plot(
+      plotted$pathway, plotted$condition_cost, "Condition cost for selected Known pathways",
+      "Condition cost (change in residual sum of squares)",
+      sprintf("Largest absolute mean Activity differences | %d of %d certified",
+              nrow(plotted), nrow(ranks)),
+      labels = .ps_ph_short_component_names(plotted$pathway)
+    ))
+  }
+  note <- sprintf(text(
+    "Condition cost was certified for %d of %d selected Known pathways. See cc_rank.csv.",
+    "\u5165\u9009\u7684 %2$d \u6761 Known \u901a\u8def\u4e2d\uff0c\u6709 %1$d \u6761\u7684 condition cost \u83b7\u5f97\u6570\u503c\u8ba4\u8bc1\u3002\u8bf7\u67e5\u770b cc_rank.csv\u3002"
+  ), length(good), nrow(ranks))
+  list(plots = plots, tables = list(cc_rank = ranks),
+       sizes = if (is.null(plots)) NULL else lapply(plots, .ps_qb_cc_size),
+       objects = NULL, notes = note)
+}
+
+.ps_qb_cc_signed_plot <- function(id, value, title, axis, subtitle, labels = id,
+                                  italic = FALSE) {
+  positive <- which(value > 0)
+  negative <- which(value < 0)
+  selected <- c(
+    utils::head(positive[order(-value[positive], id[positive], method = "radix")], 8L),
+    utils::head(negative[order(value[negative], id[negative], method = "radix")], 8L)
+  )
+  if (!length(selected)) selected <- utils::head(which(value == 0), 8L)
+  selected <- selected[order(-value[selected], id[selected], method = "radix")]
+  .ps_qb_cc_plot(id[selected], value[selected], title, axis, subtitle,
+                 labels = labels[selected], italic = italic)
+}
+
+.ps_qb_cc_plot <- function(id, value, title, axis, subtitle, labels = id,
+                           italic = FALSE) {
+  labels <- stats::setNames(vapply(labels, function(label) {
+    paste(strwrap(label, width = 32L), collapse = "\n")
+  }, character(1)), id)
+  data <- data.frame(
+    id = factor(id, levels = rev(id)),
+    value = value,
+    sign = ifelse(value < 0, "decrease", "increase")
+  )
+  plot <- ggplot2::ggplot(data, ggplot2::aes(x = .data$value, y = .data$id)) +
+    ggplot2::geom_vline(xintercept = 0, linewidth = 0.35, colour = "#777777") +
+    ggplot2::geom_col(ggplot2::aes(fill = .data$sign), width = 0.7) +
+    ggplot2::scale_fill_manual(values = c(increase = "#345F9C", decrease = "#C0553C"),
+                               guide = "none") +
+    ggplot2::scale_x_continuous(labels = function(x) {
+      sub("^-", "\u2212", scales::label_number()(x))
+    }) +
+    ggplot2::scale_y_discrete(labels = labels) +
+    ggplot2::labs(x = axis, y = NULL, title = title, subtitle = subtitle) +
+    .ps_ph_plot_theme(base_size = 9) +
+    ggplot2::theme(axis.text.y = ggplot2::element_text(face = if (italic) "italic" else "plain"))
+  if (any(value == 0)) {
+    plot <- plot + ggplot2::geom_point(data = data[value == 0, , drop = FALSE],
+                                      shape = 15, size = 1, colour = "#4D4D4D")
+  }
+  plot
+}
+
+.ps_qb_cc_size <- function(plot) {
+  c(6.5, max(2.6, 1.3 + 0.25 * nrow(plot$data)))
+}
+
+# Output files and replay script
+
+# Keep optional plots and exports independent of the fit and of each other.
+.ps_qb_attempt <- function(key, tr, report, expr, file = NULL) {
+  tryCatch({
+    value <- force(expr)
+    if (!is.null(file) && !isTRUE(file.size(file) > 0)) {
+      stop(tr("output_save_failed", basename(file)), call. = FALSE)
+    }
+    value
+  }, error = function(e) {
+    if (!is.null(file) && file.exists(file)) unlink(file)
+    report(tr("skipped", key, conditionMessage(e)))
+    NULL
+  })
+}
+
+.ps_qb_write_output <- function(output_dir, psobj, aligned, prepared, output, options,
+                                tr, report, get_notes, summary_file, fit_note) {
+  stage <- tempfile(".PS_results_", tmpdir = dirname(output_dir))
+  if (!dir.create(stage, showWarnings = FALSE)) {
+    stop(tr("output_stage_failed", output_dir), call. = FALSE)
+  }
+  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  csv <- function(x, name) utils::write.csv(x, file.path(stage, paste0(name, ".csv")),
+                                           row.names = FALSE, fileEncoding = "UTF-8")
+  sample_table <- function(x) {
+    data.frame(sample_id = rownames(x), x, row.names = NULL, check.names = FALSE)
+  }
+  if (!is.null(prepared)) {
+    saveRDS(psobj, file.path(stage, "ps_result.rds"))
+    saveRDS(psobj$gene_sets, file.path(stage, "gene_sets_used.rds"))
+    csv(prepared$filter, "gene_filter")
+    if (!is.null(prepared$tmm)) csv(prepared$tmm, "TMM_factors")
+  }
+  csv(sample_table(psobj$analysis_activity), "Activity")
+  csv(sample_table(ps_known_coefficient_share(psobj)), "known_share_percent")
+  utils::write.csv(aligned, file.path(stage, "aligned_metadata.csv"),
+                   row.names = FALSE, fileEncoding = "UTF-8", na = "")
+  for (name in names(output$tables)) {
+    file <- file.path(stage, paste0(name, ".csv"))
+    .ps_qb_attempt(basename(file), tr, report, csv(output$tables[[name]], name), file)
+  }
+  for (name in names(output$objects)) {
+    file <- file.path(stage, paste0(name, ".rds"))
+    .ps_qb_attempt(basename(file), tr, report, saveRDS(output$objects[[name]], file), file)
+  }
+  plots <- output$plots
+  dimensions <- output$sizes
+  pdf_device <- if (capabilities("cairo")) {
+    grDevices::cairo_pdf
+  } else {
+    warning("Cairo is unavailable. Some symbols may display incorrectly in PDF output.",
+            call. = FALSE)
+    "pdf"
+  }
+  previous_devices <- grDevices::dev.list()
+  previous_active <- grDevices::dev.cur()
+  on.exit({
+    for (device in setdiff(grDevices::dev.list(), previous_devices)) {
+      grDevices::dev.off(device)
+    }
+    if (previous_active %in% grDevices::dev.list()) {
+      grDevices::dev.set(previous_active)
+    }
+  }, add = TRUE, after = FALSE)
+  # Some exporters draw on the active device while measuring the plot.
+  if (length(plots)) grDevices::pdf(file = NULL)
+  for (name in names(plots)) {
+    size <- dimensions[[name]]
+    for (ext in c("png", "pdf")) {
+      file <- file.path(stage, paste0(name, ".", ext))
+      device <- if (ext == "pdf") pdf_device else ext
+      .ps_qb_attempt(basename(file), tr, report, ggplot2::ggsave(
+        file, plot = plots[[name]], device = device, width = size[1L],
+        height = size[2L], dpi = 600, bg = "white"
+      ), file)
+    }
+    if (options$pptx) {
+      file <- file.path(stage, paste0(name, ".pptx"))
+      .ps_qb_attempt(basename(file), tr, report, {
+        suppressMessages(utils::capture.output(export::graph2ppt(
+          x = plots[[name]], file = file, width = size[1L], height = size[2L],
+          margins = 0, vector.graphic = TRUE, upscale = FALSE, append = FALSE
+        )))
+      }, file)
+    }
+  }
+  writeLines(utils::capture.output(utils::sessionInfo()), file.path(stage, "sessionInfo.txt"))
+  record <- if (is.null(prepared)) {
+    tr("record_reuse")
+  } else {
+    c(tr("record_title"), tr("record_output"), tr("record_seed"),
+      tr("record_sets", psobj$gene_sets_source$source))
+  }
+  record <- c(record, "choices <-", utils::capture.output(dput(options)))
+  if (!is.null(prepared)) {
+    sets_path <- file.path(output_dir, "gene_sets_used.rds")
+    record <- c(record, paste0("choices$gene_sets <- readRDS(", deparse1(sets_path), ")"))
+  }
+  record <- c(record, "do.call(PathwaySpectra::ps_quick_bulk, choices)")
+  writeLines(enc2utf8(record), file.path(stage, "run_record.R"), useBytes = TRUE)
+  if (summary_file || length(get_notes())) {
+    summary <- c(fit_note, tr("results", output_dir),
+                 tr("requested", paste(options$plots, collapse = ", ")),
+                 tr("target", options$pathway), get_notes(),
+                 tr("saved", paste(list.files(stage), collapse = ", ")))
+    writeLines(enc2utf8(summary), file.path(stage, "output_summary.txt"), useBytes = TRUE)
+  }
+  if (file.exists(output_dir) || !file.rename(stage, output_dir)) {
+    stop(tr("output_save_failed", output_dir), call. = FALSE)
+  }
+}

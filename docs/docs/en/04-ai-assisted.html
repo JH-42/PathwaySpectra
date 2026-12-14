@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Using AI for your first analysis</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/04-ai-assisted.html">中文</a></nav><main>
+<a id="local-agent-check-first-and-then-execute-with-one-prompt"></a>
+<p><a id="let-ai-help-with-your-first-analysis"></a></p>
+<h1 id="letting-ai-assist-with-your-first-analysis">Using AI for your first analysis</h1>
+<p>Copy this request and add a short description of your files.</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code style="white-space:inherit">Please help me analyze my data and make a plot in R with PathwaySpectra. First check the expression units, species, gene IDs, comparison and reference groups, pairing and gene sets. Ask me about anything unclear before writing code.</code></pre>
+<p>If you use a web assistant, run the code it provides on your computer. If you use a local assistant, tell it where to find your files. If installation or analysis fails, share the error and the results of the environment check below.</p>
+<details>
+<summary>Troubleshooting: check R and package versions</summary>
+<p>If you still need R or PathwaySpectra, start with <a href="01-installation.html">Install and run R</a>. Otherwise, open the R session you will use for the analysis and run the entire block below or the downloadable <a href="../../scripts/check_environment.R">check script</a>. It reports the current environment without changing any packages or library paths.</p>
+<pre class="r"><code># Read-only report: no installation, updates, library changes or package loading.
+packages &lt;- c(&quot;PathwaySpectra&quot;, &quot;edgeR&quot;, &quot;Seurat&quot;, &quot;SeuratObject&quot;, &quot;Matrix&quot;,
+              &quot;msigdbr&quot;, &quot;openxlsx&quot;, &quot;fgsea&quot;, &quot;SuperCell&quot;, &quot;mcRigor&quot;)
+version_table &lt;- data.frame(package = packages,
+  installed_version = vapply(packages, function(p) {
+    path &lt;- find.package(p, quiet = TRUE)
+    if (!length(path)) return(&quot;not installed&quot;)
+    as.character(package_version(read.dcf(file.path(path, &quot;DESCRIPTION&quot;), fields = &quot;Version&quot;)[1L]))
+  }, character(1)),
+  loaded_version = vapply(packages, function(p)
+    if (isNamespaceLoaded(p)) as.character(package_version(getNamespaceVersion(p))) else &quot;not loaded&quot;, character(1)))
+print(version_table, row.names = FALSE)
+print(sessionInfo())</code></pre>
+<p>Compare <code>installed_version</code>, the version in your package library, with <code>loaded_version</code>, the version in this R session. An installed package listed as <code>not loaded</code> may be absent from <code>sessionInfo()</code>, which lists packages that R has already loaded or attached. If the two versions differ, save your work, restart R and repeat the check. The assistant can then write code for the versions you will actually use.</p>
+<p>Choose dependencies for the task at hand. For bulk counts processed with TMM and the bundled Hallmark RDS file, you need PathwaySpectra and <code>edgeR</code>. For single-cell or spatial data, use PathwaySpectra and Seurat. PathwaySpectra installs msigdbr for its presets. Reading an XLSX file directly requires <code>openxlsx</code>. The other packages listed here, <code>fgsea</code>, <code>SuperCell</code> and <code>mcRigor</code>, are required only by the features that use them.</p>
+</details>
+<details>
+<summary>Web templates for different analyses</summary>
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="web-route-report-the-environment-then-send-the-task"></a></p>
+<h2 id="web-route-report-the-environment-first-then-send-the-task">Tell the web assistant about your R setup first</h2>
+<p>For the full web template, run the environment check above and paste the output into the template.</p>
+<ol type="1">
+<li>Copy both parts of the <strong>environment report</strong>: the package version table and <code>sessionInfo()</code>.</li>
+<li>Choose the prompt for your task, paste the report into <strong>Environment report</strong>, and describe your files, including the input and output paths.</li>
+<li>Send the <strong>completed prompt in one message</strong> with any files the assistant needs to inspect. Run the returned code in the R session you checked.</li>
+</ol>
+<p>In the downloaded prompt, replace <code>__INPUT_DIR__</code> with the folder containing your data and <code>__OUTPUT_DIR__</code> with the new folder where you want R to save the results.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Task</th>
+<th>Environment-aware template</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Public bulk matrix exercise</td>
+<td><a href="../../prompts/walkthrough_web_en.txt">Bulk prompt</a></td>
+</tr>
+<tr>
+<td>Your own bulk table: per-sample results only</td>
+<td><a href="../../prompts/scoring_only_en_prompt.txt">Expression-only prompt</a>, paired with the complete <a href="../../AI-context.html">API context</a></td>
+</tr>
+<tr>
+<td>Quality-controlled single-cell matrix</td>
+<td><a href="../../prompts/sc_web_en.txt">Single-cell prompt</a></td>
+</tr>
+<tr>
+<td>Spatial matrix and original image</td>
+<td><a href="../../prompts/spatial_web_en.txt">Spatial prompt</a></td>
+</tr>
+<tr>
+<td>Comparing three export formats of your own table</td>
+<td><a href="../../prompts/format_read_web_en.txt">Format prompt</a></td>
+</tr>
+</tbody>
+</table>
+<p>If you need help finding the two paths, follow <a href="02-files-and-folders.html">file preparation</a>. Replace the example labels and dimensions with those in your tables, and use the delivery notes to identify the expression units.</p>
+<p>To calculate Activity and Share per bulk sample, provide the expression table. Upload it to the web chat or give your local assistant a path it can open.</p>
+<p>Run the returned code locally. If it fails, copy the full error message. <a href="18-plotting.html">plotting</a> · <a href="07-single-cell-10x.html">single-cell analysis tutorial</a> · <a href="08-spatial-10x.html">spatial analysis tutorial</a></p>
+</details>
+<details>
+<summary>Local assistant template</summary>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="local-agent-one-prompt-checks-then-executes"></a></p>
+<h2 id="local-ai-check-and-run-with-one-prompt">Ask a local assistant to check your setup and run the analysis</h2>
+<p>Fill in your paths in the <a href="../../prompts/walkthrough_agent_en.txt">prompt for local AI</a>. The AI should run R locally and return the output files.</p>
+<p>For the manual workflow, see the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>.</p>
+</details>
+<details>
+<summary>Paired example files and input formats</summary>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="prepare-input-files"></a></p>
+<h2 id="preparing-input-files">Preparing input files</h2>
+<p>For GSE196793, put <a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a>, <a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a> and <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a> in the same input folder. The 28 participants each provided a PBMC sample at Pre and Day3. The <a href="15-paired-treatment-workflow.html">paired exercise</a> uses these same files. For your own tables, see the <a href="19-excel-to-input.html">file-format guide</a>.</p>
+<p>When preparing your own data, review <a href="03-input-formats.html">input preparation</a> and <a href="19-excel-to-input.html">Excel conversion</a> first.</p>
+</details>
+<details>
+<summary>Examples for six web assistants</summary>
+<p><a id="tested-web-prompts"></a></p>
+<p><a id="which-prompts-worked-with-the-six-web-assistants"></a></p>
+<h2 id="prompts-for-the-six-web-assistants">Example prompts for the six web assistants</h2>
+<p>These example prompts cover six web-based AI assistants. The bulk prompts use the included Symbol data. A blank cell means no prompt is provided for that assistant and task.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Web assistant</th>
+<th>Bulk</th>
+<th>PBMC3k single-cell</th>
+<th>Spatial</th>
+<th>File formats</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ChatGPT</td>
+<td><a href="../../prompts/tested/gpt_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/gpt_sc_en.txt">PBMC3k single-cell</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Claude</td>
+<td><a href="../../prompts/tested/claude_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/claude_sc_en.txt">PBMC3k single-cell</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Gemini</td>
+<td><a href="../../prompts/tested/gemini_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/gemini_sc_en.txt">PBMC3k single-cell</a></td>
+<td><a href="../../prompts/tested/gemini_spatial_en.txt">Spatial</a></td>
+<td></td>
+</tr>
+<tr>
+<td>DeepSeek</td>
+<td><a href="../../prompts/tested/deepseek_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/deepseek_sc_en.txt">PBMC3k single-cell</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>GLM</td>
+<td><a href="../../prompts/tested/glm_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/glm_sc_en.txt">PBMC3k single-cell</a></td>
+<td><a href="../../prompts/tested/glm_spatial_en.txt">Spatial</a></td>
+<td><a href="../../prompts/tested/glm_format_en.txt">File formats</a></td>
+</tr>
+<tr>
+<td>Doubao</td>
+<td><a href="../../prompts/tested/doubao_bulk_en.txt">Bulk example</a></td>
+<td><a href="../../prompts/tested/doubao_sc_en.txt">PBMC3k single-cell</a></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</details>
+<!-- tutorial-navigation:start -->
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/04-ai-assisted.html">中文</a></p>
+<ul>
+<li><a href="#tutorial-section-01">Tell the web assistant about your R setup first</a></li>
+<li><a href="#tested-web-prompts">Example prompts for the six web assistants</a></li>
+<li><a href="#tutorial-section-02">Ask a local assistant to check your setup and run the analysis</a></li>
+<li><a href="#tutorial-section-03">Preparing input files</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+</main></body></html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>多样本单细胞分析（Kang 配对数据）</title><link rel="stylesheet" href="../../../tutorial.css"></head><body><nav><a href="../../../articles/home-zh.html">教程首页</a><a href="../../../docs/zh/index.html">章节目录</a><a href="../en/kang-multi-donor.html">English</a></nav><main>
+<a id="5-条件代价"></a>
+<p><a id="multi-donor-single-cell-kang-pbmc"></a> <a id="multi-donor-single-cell-data-control-and-ifnβ-stimulated-samples-from-the-same-donors"></a> <a id="多供体单细胞数据同一批供体的对照与-ifnβ-刺激样本"></a></p>
+<h1 id="多样本单细胞分析kang-配对数据">多样本单细胞分析（Kang 配对数据）</h1>
+<p>Kang 等（2018）从八名供体分别提取外周血单个核细胞（PBMC），把每人的细胞分成两份，其中一份用 IFNβ 刺激，另一份不作处理。培养 6 小时后，研究人员按处理条件合并细胞，再做单细胞 RNA 测序。每名供体的未处理样本就是本人的对照。我们先计算每名供体的 I 型干扰素应答通路 Activity 在两种条件下的差值，用这八个差值检验两组是否有差异，再看这条通路在 α 图中的位置。图中每个点代表一条通路。</p>
+<p>这两个问题都以相同的 16 个供体-条件样本作为分析单元。来自同一名供体的数千个细胞，在统计上仍然只算作一名供体。关于如何选择分析单元，可以参阅<a href="../../../docs/zh/20-model-and-estimands.html#tutorial-section-05">第 20 章</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../../articles/home-zh.html">首页</a> · <a href="../../../docs/zh/index.html">教程目录</a> · <a href="07-single-cell-10x.html">单样本单细胞分析</a> · <a href="../../../docs/zh/21-visualization-gallery.html">可视化图库</a> · <a href="../en/kang-multi-donor.html">English</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#data-and-files">1. 数据与文件</a></li>
+<li><a href="#fit-samples">2. 拟合 16 个样本</a></li>
+<li><a href="#paired-change">3. 该程序在每名供体中是否升高？</a></li>
+<li><a href="#market-position">4. 该程序在所有通路中处于什么位置？</a></li>
+<li><a href="#condition-cost">5. condition cost</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="data-and-files"></a> <a id="1-data-and-files"></a></p>
+<h2 id="1-数据与文件">1. 数据与文件</h2>
+<p>本例的计数数据来自 GEO 系列 <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE96583">GSE96583</a> 的第二批次，八名供体均为红斑狼疮患者。实验中，所有对照细胞合并构建为一个文库，所有刺激细胞合并构建为另一个文库。随后，原始研究根据测序读段中的基因型，将每个细胞重新归属到对应的供体（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5784859/">Kang 等，2018</a>）。本教程保留当前 GEO 元数据中，供体分型标记为 singlet 的 24,679 个细胞条码。这些细胞组成 16 个样本，每名供体各有一个对照样本和一个刺激样本，每个样本含 461 至 2,738 个细胞。原始论文报告的 singlet 数量略有不同，本章的所有数值均以当前 GEO 标签为准。</p>
+<p>我们在分析前先确定目标程序，即 Hallmark I 型干扰素应答基因集 <code>HALLMARK_INTERFERON_ALPHA_RESPONSE</code>。</p>
+<p>解压离线教程后，把 <code>docs/reader_stage/scripts</code> 文件夹复制到可写位置。其 <code>kang</code> 子文件夹已有以下脚本和清单。</p>
+<ul>
+<li><a href="../../scripts/kang/prepare_kang_input.R">prepare_kang_input.R</a>，用于下载 GEO 文件并准备输入数据</li>
+<li><a href="../../scripts/kang/geo_batch2_files.csv">geo_batch2_files.csv</a>，包含六个 GEO 文件及其大小和校验和的清单</li>
+<li><a href="../../scripts/kang/reader_example.R">reader_example.R</a>，用于拟合这 16 个样本并保存结果</li>
+<li><a href="../../scripts/kang/plot_kang.R">plot_kang.R</a>，用于重新读取结果、绘制图形并运行统计检验</li>
+</ul>
+<p>如缺少以下软件包，请先在 R 中安装。</p>
+<pre class="r"><code>install.packages(c(&quot;Matrix&quot;, &quot;openssl&quot;, &quot;Seurat&quot;))</code></pre>
+<p>Seurat 读入时可能提示将基因特征名里的下划线换成连字符。用于配对的供体和处理标签来自样本表。</p>
+<p>把复制后的 kang 子文件夹设为工作目录，在 R Console 中依次运行下面三条命令。</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;),
+  args = shQuote(c(&quot;prepare_kang_input.R&quot;, &quot;--download&quot;, &quot;geo_raw&quot;, &quot;input&quot;)))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;reader_example.R&quot;))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;plot_kang.R&quot;))</code></pre>
+<p>第一条命令下载 6 个 GEO 文件（约 58.7 MB），在 <code>input</code> 中生成计数矩阵和细胞信息表。如果文件已在 <code>geo_raw</code> 中，把 <code>--download</code> 换成 <code>--local</code>。再运行两条命令，到 <code>kang_results</code> 查看结果和图。</p>
+<p><a id="fit-samples"></a> <a id="2-fit-the-16-samples"></a></p>
+<h2 id="2-拟合-16-个样本">2. 拟合 16 个样本</h2>
+<p>上一节的第二条命令已经运行 <code>reader_example.R</code>。下面分六步介绍它做了什么。脚本先加载 PathwaySpectra 和 Seurat，再读取以基因为行、以细胞为列的原始 UMI 计数矩阵。</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)
+counts &lt;- readRDS(&quot;input/kang_counts.rds&quot;)</code></pre>
+<p>接下来读取细胞元数据。表中每一行对应一个细胞，所有列均按文本读入，使供体编号保持为标签形式。</p>
+<pre class="r"><code>cells &lt;- read.csv(&quot;input/kang_cell_metadata.csv&quot;, row.names = &quot;cell_id&quot;,
+                  colClasses = &quot;character&quot;, check.names = FALSE)
+print(identical(colnames(counts), rownames(cells)))
+samples &lt;- unique(cells[c(&quot;sample_id&quot;, &quot;donor_id&quot;, &quot;condition&quot;)])
+print(table(samples$donor_id, samples$condition))</code></pre>
+<p>第一个 <code>print()</code> 应输出 <code>TRUE</code>，说明元数据中的细胞条形码与计数矩阵的列名顺序一致且完全匹配。第二个会打印一张表格，八名供体各占一行，且 <code>ctrl</code> 和 <code>stim</code> 两列的数值均为 1，确认每名供体恰好提供一个对照样本和一个刺激样本。其中的 <code>sample_id</code>（例如 <code>1016_ctrl</code>）将供体编号与实验条件拼接在了一起。</p>
+<p>核对样本后，脚本把计数矩阵和细胞元数据存入同一个 Seurat 对象，再按样本汇总原始计数并拟合通路。</p>
+<pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, meta.data = cells, project = &quot;KangPBMC&quot;)
+hallmark_path &lt;- &quot;pinned_hallmark_symbol.rds&quot;
+if (!file.exists(hallmark_path)) hallmark_path &lt;- file.path(&quot;..&quot;, hallmark_path)
+hallmark &lt;- readRDS(hallmark_path)
+fit &lt;- ps_fit_pseudobulk(seu, sample_column = &quot;sample_id&quot;,
+                         gene_sets = hallmark, species = &quot;human&quot;)</code></pre>
+<p><code>ps_fit_pseudobulk()</code> 将同一 <code>sample_id</code> 下所有细胞的原始计数相加，得到 16 份样本的表达谱。随后用保存的 Hallmark 基因集一起拟合这 16 份表达谱。全部 50 条 Hallmark 通路都作为已知通路参与拟合，本例未保留 Unknown 模块。</p>
+<p>最后得到 16 行样本表。脚本保留拟合的行名（如 <code>PB00001</code>），补上供体和条件：</p>
+<pre class="r"><code>units &lt;- fit$analysis_metadata
+index &lt;- match(units$sample_id, samples$sample_id)
+units$donor_id &lt;- samples$donor_id[index]
+units$condition &lt;- samples$condition[index]
+print(table(units$donor_id, units$condition))
+dir.create(&quot;kang_results&quot;, showWarnings = FALSE)
+saveRDS(fit, &quot;kang_results/kang_pseudobulk_fit.rds&quot;)
+write.csv(units, &quot;kang_results/donor_condition_units.csv&quot;)</code></pre>
+<p>再看一次供体和条件的交叉表。这次统计的是拟合后的样本，每个格子仍应为 1。拟合结果和样本表保存在 <code>kang_results</code> 文件夹中。</p>
+<p><a id="paired-change"></a> <a id="3-did-the-program-rise-in-each-donor"></a></p>
+<h2 id="3-该程序在每名供体中是否升高">3. 该程序在每名供体中是否升高？</h2>
+<p>脚本 <code>plot_kang.R</code> 在新的 R 会话中运行。它会读取刚才保存的拟合结果和样本表，按拟合结果的行名排列供体和条件信息：</p>
+<pre class="r"><code>library(PathwaySpectra)
+library(Matrix)
+fit &lt;- readRDS(&quot;kang_results/kang_pseudobulk_fit.rds&quot;)
+units &lt;- read.csv(&quot;kang_results/donor_condition_units.csv&quot;, row.names = 1,
+                  colClasses = c(donor_id = &quot;character&quot;, condition = &quot;character&quot;),
+                  check.names = FALSE)
+
+# 按拟合结果中的样本顺序排列供体和条件信息
+units &lt;- units[rownames(fit$analysis_activity), , drop = FALSE]
+
+target &lt;- &quot;HALLMARK_INTERFERON_ALPHA_RESPONSE&quot;</code></pre>
+<p>接下来画出目标程序在各供体中的配对变化。</p>
+<pre class="r"><code>paired &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
+                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
+                          pathways = target, type = &quot;delta&quot;)</code></pre>
+<p><img src="../../assets/kang_paired/kang_paired_activity.png" alt="八名供体各自从对照到 IFNβ 刺激的 I 型干扰素应答 Activity 变化" width="432"></p>
+<p><a href="../../assets/kang_paired/kang_paired_activity.pptx">可编辑 PPTX</a></p>
+<p>图中每个点代表一名供体。纵坐标是这名供体的刺激样本与对照样本的 Activity 之差（刺激减对照）。八个点都在零线上方，差值的均值为 2.630，中位数为 2.661，单位均为 Activity。</p>
+<p>上图显示每名供体的配对差值。下面的代码对全部 50 条已知通路分别做配对检验。</p>
+<pre class="r"><code>known &lt;- names(fit$component_roles)[fit$component_roles == &quot;known&quot;]
+tests &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
+                         group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
+                         pathways = known, type = &quot;lollipop&quot;)</code></pre>
+<p>对这八个供体差值进行双侧配对 Wilcoxon 符号秩检验，目标程序的结果为 P = 0.0143。在全部 50 条已知通路检验中计算得到的 Benjamini-Hochberg q 值为 0.0255。完整的检验结果表格保存在 <code>kang_results/paired_pathway_tests.csv</code> 中。</p>
+<p><a id="market-position"></a> <a id="4-where-does-the-program-sit-among-all-pathways"></a></p>
+<h2 id="4-该程序在所有通路中处于什么位置">4. 该程序在所有通路中处于什么位置？</h2>
+<p>α 图比较八份刺激样本和八份对照样本。这里每个点代表一条 Known 通路。</p>
+<pre class="r"><code>market &lt;- ps_market_plot(fit, units, group.by = &quot;condition&quot;, group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;,
+                         alpha = TRUE, output = &quot;both&quot;, label_pathways = target,
+                         top_per_quadrant = 0, label_unknown_top_n = 0)</code></pre>
+<p><img src="../../assets/kang_paired/kang_market_alpha.png" alt="比较八个刺激样本与八个对照样本的 α 图，每条已知通路对应一个点" width="526"></p>
+<p><a href="../../assets/kang_paired/kang_market_alpha.pptx">可编辑 PPTX</a></p>
+<p>横轴表示两组之间 Share 的变化。在单个样本中，一条通路的 Share 等于其原始系数除以该样本所有已知系数之和，再乘以 100。与对照组相比，目标程序在刺激组中的平均 Share 高出 2.08 个百分点。不同图中各项比例的分母见<a href="../../../docs/zh/25-choosing-plots-and-share.html#share-denominators">第 25 章</a>。</p>
+<p>纵轴是 α。先用各样本的 Known Activity 总量校正该通路的 Activity，再计算两组的 Cliff’s δ。Cliff’s δ 的含义是：随机抽取一个刺激样本和一个对照样本，前者校正后 Activity 高于后者的概率，减去相反情况的概率。就目标程序而言，Cliff’s δ 为 0.9375。</p>
+<p>参考曲线由全部 50 条已知通路共同拟合。目标程序也参与拟合，Share 增幅最大，排在第二位的 IFN-γ 响应为 1.31 个百分点。曲线在目标程序处给出的预期 Cliff’s δ 为 0.9777。观测值 0.9375 减去预期值，得到 α = −0.040，位于零线下方。</p>
+<p>八名供体的 Activity 在刺激后均升高，而两组校正后 Activity 的分离程度略低于参考曲线对这一 Share 增幅的预期。</p>
+<p><a id="condition-cost"></a> <a id="5-condition-cost"></a></p>
+<h2 id="5-condition-cost">5. condition cost</h2>
+<p>如果要求目标通路在两组中的平均 Activity 相等，拟合误差会增加多少？</p>
+<pre class="r"><code>cost &lt;- ps_condition_cost(fit, target = target, metadata = units, group.by = &quot;condition&quot;,
+                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;)</code></pre>
+<p>计算 condition cost 时，保持输入数据和字典不变，加入两组均值相等的约束，再重新求解所有程序的 Activity。刺激组每份样本的权重为 +1/8，对照组为 −1/8。施加约束后，重构残差平方和的增量就是 condition cost κ。本例中目标通路的 κ 约为 1006.9。</p>
+<details>
+<summary>
+可选：SuperCell 路线
+</summary>
+<p>也可改用 <code>ps_fit_sc()</code> 默认的 SuperCell 路线。先按<a href="07-single-cell-10x.html#supercell-dependencies">第 07 章</a>装好 SuperCell 和 mcRigor。</p>
+</details>
+<p>读图示例见<a href="../../../docs/zh/21-visualization-gallery.html#paired_delta">配对图</a>、<a href="../../../docs/zh/24-alpha.html#real-example">市场曲线与 α</a>和 <a href="../../../docs/zh/29-condition-cost.html#question">condition cost</a>。</p>
+</main></body></html>

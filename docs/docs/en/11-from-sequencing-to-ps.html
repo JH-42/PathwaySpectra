@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Are the files from your sequencing provider ready for PathwaySpectra?</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/11-from-sequencing-to-ps.html">中文</a></nav><main><p><a id="what-your-sequencing-provider-delivers-and-when-it-is-ready-for-pathwayspectra"></a></p>
+<h1 id="files-delivered-by-your-sequencing-provider-and-when-they-are-ready-for-pathwayspectra">Are the files from your sequencing provider ready for PathwaySpectra?</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/11-from-sequencing-to-ps.html">中文</a> · <a href="00-start-here.html">Getting started</a> · <a href="10-glossary.html">Glossary</a> · <a href="03-input-formats.html">Prepare tables</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">Check filenames and table headers first</a></li>
+<li><a href="#tutorial-section-02">If you only have FASTQ files</a></li>
+<li><a href="#tutorial-section-03">What to request from your sequencing provider for bulk RNA-seq</a></li>
+<li><a href="#tutorial-section-04">Single-cell and spatial sequencing require different files</a></li>
+<li><a href="#tutorial-section-05">How to describe your data to an AI assistant</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a> <a id="look-at-filenames-and-table-headings-first"></a></p>
+<h2 id="check-filenames-and-table-headers-first">Check filenames and table headers first</h2>
+<p>PathwaySpectra starts from a gene expression matrix.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Files on hand</th>
+<th>Plain explanation</th>
+<th>Ready to use directly in this PathwaySpectra tutorial?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.fastq</code> / <code>.fastq.gz</code></td>
+<td>Short sequences with a quality score at every position, where <code>.gz</code> indicates compression.</td>
+<td>Requires upstream processing first.</td>
+</tr>
+<tr>
+<td><code>.bam</code></td>
+<td>Typically reads aligned to a reference genome, though unaligned reads may also be present.</td>
+<td>Not an expression matrix, so genes must be quantified using an appropriate annotation.</td>
+</tr>
+<tr>
+<td>counts / read-count table</td>
+<td>The number of reads or fragments assigned to each gene in each sample.</td>
+<td>Prepare linear CPM using the <a href="03-input-formats.html#tutorial-section-06">bulk input guide</a>.</td>
+</tr>
+<tr>
+<td>TPM / CPM table</td>
+<td>Gene expression normalized by a specific method.</td>
+<td>Confirm the units and matching gene IDs, then use the linear matrix as shown in the <a href="03-input-formats.html#tutorial-section-06">bulk input guide</a>.</td>
+</tr>
+<tr>
+<td>FPKM or RPKM table</td>
+<td>Expression adjusted for gene length and sequencing depth.</td>
+<td>Use the same full gene list for all samples and rescale the linear values to TPM. See the <a href="03-input-formats.html#tutorial-section-06">bulk input guide</a>.</td>
+</tr>
+<tr>
+<td>Already logged matrix</td>
+<td>Expression on the provider’s documented log scale.</td>
+<td>Use <code>log = FALSE</code> for confirmed non-negative <code>log2(CPM + 1)</code> or <code>log2(TPM + 1)</code> values.</td>
+</tr>
+<tr>
+<td>Differential expression table, volcano plot, or PDF report</td>
+<td>Completed comparison results, often containing columns such as <code>logFC</code> or <code>PValue</code>.</td>
+<td>Request the full gene × sample expression matrix separately.</td>
+</tr>
+<tr>
+<td>10x <code>matrix.mtx.gz</code> + <code>features.tsv.gz</code> + <code>barcodes.tsv.gz</code>, or the corresponding <code>.h5</code></td>
+<td>Counts, a gene/feature list, and cell or spot IDs, which together form a complete dataset.</td>
+<td>RNA counts can be used in the <a href="../../reader_stage/docs/en/07-single-cell-10x.html">single-cell tutorial</a>, whereas spatial data also require image and coordinate files.</td>
+</tr>
+<tr>
+<td><code>.rds</code></td>
+<td>A data or result file saved from R whose contents cannot be determined from the extension alone.</td>
+<td>Confirm whether it stores a matrix, Seurat data, or PathwaySpectra results, as detailed in the <a href="10-glossary.html">glossary</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>FASTQ stores reads and per-base quality scores. R1 and R2 are the two ends of a paired-end fragment. <a href="https://www.ncbi.nlm.nih.gov/sra/docs/submitformats/">official NCBI format guide</a></p>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="if-you-only-have-fastq"></a></p>
+<h2 id="if-you-only-have-fastq-files">If you only have FASTQ files</h2>
+<p>For bulk RNA-seq, check read quality, align or quantify the reads, then summarize by gene.</p>
+<p>Align with <a href="https://github.com/alexdobin/STAR">STAR</a> and count with <a href="https://subread.sourceforge.net/featureCounts.html">featureCounts</a>, or quantify with <a href="https://salmon.readthedocs.io/en/latest/salmon.html">Salmon</a> and summarize by gene. Record the species, genome and annotation versions, paired-end settings and strandedness.</p>
+<p>If you have FASTQ files, request a gene expression table from the provider.</p>
+<p>For fitting, obtain a complete gene-by-sample matrix, its units and gene ID type. For group comparisons, include groups and pairing.</p>
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="bulk-rna-sequencing-a-request-to-the-company"></a></p>
+<h2 id="bulk-rna-sequencing-request-to-the-sequencing-provider">What to request from your sequencing provider for bulk RNA-seq</h2>
+<p>Record whether the rows use gene symbols, Ensembl IDs or Entrez IDs. For Entrez IDs, use a matching custom gene set.</p>
+<p>Replace the bracketed text with your study details.</p>
+<pre class="text"><code>I will analyze [human/mouse] bulk RNA-seq data with PathwaySpectra.
+Please provide a full gene-level raw read-count matrix, genes in rows and
+samples in columns, not only differential genes. If available, also provide
+complete linear TPM values.
+Please keep unique gene IDs and the original sample IDs. Any header for the first column is fine. Gene symbols or Ensembl gene IDs
+are both usable; specify which, whether version suffixes are present, and
+provide an identifier correspondence table.
+Document whether counts represent reads or paired-end fragments, software
+and versions, genome assembly and annotation release, and all filtering,
+normalization and log transformations.
+Include FASTQ-to-sample mapping and sequencing/QC reports. If only FPKM or RPKM is
+available, provide the full gene universe and confirm unlogged linear values.
+Our actual design is [describe it]. Attach our sample information, keeping
+real donors/animals, biological and technical replicates, pairing and batches
+separate. If you currently deliver only FASTQ/BAM, please explain arrangements
+for processing these into the gene expression tables above.</code></pre>
+<p>Use the experimental records to supply groups and pairing.</p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="single-cell-and-spatial-sequencing-need-different-materials"></a></p>
+<h2 id="single-cell-and-spatial-sequencing-require-different-materials">Single-cell and spatial sequencing require different files</h2>
+<p>For 10x single-cell data, use the raw UMI counts in the filtered Cell Ranger Gene Expression matrix. <a href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-outputs-mex-matrices">official 10x matrix documentation</a></p>
+<p>For classic Visium, use the matrix, tissue image and spot coordinates from the same Space Ranger run. <a href="https://www.10xgenomics.com/support/software/space-ranger/latest/analysis/outputs/output-overview">official Space Ranger output documentation</a></p>
+<p>Enter the assay type in brackets.</p>
+<pre class="text"><code>I will analyze [10x single-cell RNA / classic Visium spatial RNA] data.
+Please deliver processed raw RNA UMI counts: the filtered Gene Expression
+matrix, matching genes/features and cell/spot barcodes (MEX files or H5).
+Do not provide only TPM, FPKM, SCT, integrated or already-logged matrices.
+Document Cell Ranger/Space Ranger versions, reference/annotation, species,
+identifier type and QC. Identify the real sample/donor/section for each matrix
+and barcode; if samples were pooled, provide the verified demultiplexed mapping.
+For spatial data include the same run&#39;s complete spatial directory with tissue
+images, coordinates and scale factors.
+If delivering a Seurat RDS, explain where raw RNA/Spatial counts are stored,
+which cells/spots/genes were removed and retain traceable original outputs.</code></pre>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="a-short-data-description-for-ai"></a></p>
+<h2 id="a-brief-data-description-for-ai">How to describe your data to an AI assistant</h2>
+<p><strong>Prompt for a data preparation assistant.</strong> Enter “to be confirmed” for any details you do not have at hand. In a web chat, you can upload supported files or directly paste the column names and a few real rows. A local AI tool can inspect files that it has permission to read. Once the inputs are verified, follow the <a href="04-ai-assisted.html">web and local AI workflows in Chapter 4</a> to run the analysis.</p>
+<pre class="text"><code>I want to analyze my own data with PathwaySpectra.
+Assay: [bulk / single-cell / classic Visium spatial]; species: [human/mouse].
+Files: [actual files or folder]; known units/transformations: [details or needs confirmation].
+Gene IDs: [symbols / Ensembl gene IDs and version suffix status / needs confirmation].
+Goal: [scores only / compare real groups / spatial distribution].
+Samples and groups: [real sheet, or explain that no comparison is requested].
+Check whether the materials are sufficient and explain missing items in plain language.
+Suggest a public collection or my dictionary matching species and IDs, and first
+list the preparation steps.</code></pre>
+<p>See <a href="03-input-formats.html">Expression and sample tables</a> for table formats, <a href="01-installation.html">Installation</a> for setting up R and PathwaySpectra, and <a href="12-understand-ps.html">Genes, pathways, and PathwaySpectra results</a> for explanations of genes, pathways, and plots.</p>
+
+
+
+</main></body></html>

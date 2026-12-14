@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra</title><link rel="stylesheet" href="../portal.css"><style>
+main > h2 { color: #B85C7A; }
+@media (width > 768px) { main > nav[aria-label="On this page"] { display: none; } }
+@media (max-width: 768px) { main + aside { display: none; } }
+</style></head><body><a class="skip" href="#main">Skip to contents</a><header class="navbar"><div class="container"><a class="brand" href="../index.html">PathwaySpectra</a><small class="version">1.0.0</small><nav aria-label="Main navigation"><a href="../index.html">Home</a><a href="../docs/en/27-quickstart.html">Your data</a><a href="../docs/en/18-plotting.html">Read results</a><a href="../docs/en/index.html">Tutorials</a><details><summary>Concepts</summary><div><a href="../docs/en/25-choosing-plots-and-share.html">What do the numbers in a result mean?</a><a href="../docs/en/28-explicit-groups-and-cost.html">Condition cost and the four quadrants</a></div></details><a href="../docs/en/14-technical-reference.html">Reference</a></nav><form action="../contents.html" role="search"><input type="search" name="q" aria-label="Search chapters" placeholder="Search chapters"></form><a href="../articles/home-zh.html" hreflang="zh-CN" lang="zh-CN">中文</a><a id="portal-back" class="back" href="../docs/en/index.html">← Back</a></div></header><div class="container"><div class="layout"><main id="main"><div class="page-header"><h1 id="pathwayspectra">PathwaySpectra</h1><p class="language-entry"><a href="../articles/home-zh.html">中文</a> <span aria-hidden="true">|</span> <a href="../index.html">English</a></p></div>
+<p>Use an expression matrix and a sample table to compare two groups. See which pathways change most and which genes change within them.</p>
+<!-- home-route-jumps:start -->
+<nav aria-label="On this page"><p><a href="#dialog-route">Use the dialog boxes</a> · <a href="#use-an-ai-assistant">Use an AI assistant</a> · <a href="#code-route">Run the analysis in R</a> · <a href="#choose-a-tutorial">Find a tutorial for your data</a> · <a href="#try-the-example">Example from the Riaz study</a></p></nav>
+<!-- home-route-jumps:end -->
+<p><a id="install-then-run-a-short-example"></a> <a id="tutorial-section-02"></a> <a id="installation"></a></p>
+<h2 id="installation-heading">Installation</h2>
+<p>We recommend R 4.6. On Linux, install the <a href="../docs/en/01-installation.html#linux">system dependencies</a> first. <a href="../docs/en/01-installation.html#source-backup">Install locally</a> · <a href="../dist/PathwaySpectra_1.0.0.tar.gz">Download the source package</a>. To export editable slides, install <code>export</code>.</p>
+<pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
+install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
+BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
+library(PathwaySpectra)
+packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
+
+<h2 id="dialog-route">Use the dialog boxes</h2>
+<p>Fit all samples together by default. Choose two groups for each plot.</p>
+<p>Download the example <a href="../data/mouse_lps/expression.csv" download>expression table</a> (raw counts) and <a href="../data/mouse_lps/metadata.csv" download>sample table</a>, or choose your own files. <a href="../articles/quick-bulk-en.html">Dialog guide</a> · <a href="../articles/quick-bulk-en.html#reuse-fit">Change groups or plots with <code>ps_result.rds</code></a> · <a href="replot-en.html"><strong>Make one plot at a time</strong></a>.</p>
+<pre class="r"><code>library(PathwaySpectra)
+ps_quick_bulk(language = "en")</code></pre>
+<!-- quick-bulk-screenshots:start -->
+<div class="quick-bulk-screenshots" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+<figure style="margin:0;max-width:180px"><a href="../articles/quick-bulk-en.html"><img src="../assets/quick-bulk/en/01-expression.png" alt="Choose the expression matrix" width="180"></a><figcaption>Choose the expression matrix<br><small>The file picker uses your system language.</small></figcaption></figure>
+<figure style="margin:0;max-width:180px"><a href="../articles/quick-bulk-en.html"><img src="../assets/quick-bulk/en/03-sample-column.png" alt="Choose the sample ID column" width="180"></a><figcaption>Choose the sample ID column</figcaption></figure>
+<figure style="margin:0;max-width:180px"><a href="../articles/quick-bulk-en.html"><img src="../assets/quick-bulk/en/05-reference.png" alt="Choose the reference group" width="180"></a><figcaption>Choose the reference group</figcaption></figure>
+</div>
+<!-- quick-bulk-screenshots:end -->
+
+<p><a id="think-of-genes-as-stocks-and-pathways-as-funds"></a> <a id="what-questions-do-gene-set-analyses-ask"></a> <a id="joint-ledger"></a> <a id="analysis-routes"></a></p>
+<h2 id="use-an-ai-assistant">Use an AI assistant</h2>
+<p>Send <a href="https://raw.githubusercontent.com/JH-42/PathwaySpectra/main/AGENTS.md">AGENTS.md</a> and this prompt to the assistant.</p>
+<pre class="text" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>Read AGENTS.md and help me analyze my data with PathwaySpectra. Ask if the expression units, species, gene IDs, groups, pairing, or gene sets are unclear. Run R locally if you can, or give me R code to run.</code></pre>
+
+<h2 id="code-route">Run the analysis in R</h2>
+<p>This example compares bone marrow from four untreated mice and four mice sampled 12 hours after LPS treatment. Download <a href="../data/mouse_home/expression_cpm.csv" download>expression_cpm.csv</a> and <a href="../data/mouse_home/metadata.csv" download>metadata.csv</a> to the same R working directory. The matrix contains TMM-normalized CPM values on a linear scale.</p>
+<h3>Fit pathways</h3>
+<pre class="r"><code>library(PathwaySpectra)
+expr &lt;- as.matrix(read.csv(&quot;expression_cpm.csv&quot;, row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(&quot;metadata.csv&quot;, row.names = 1, check.names = FALSE)
+h &lt;- msigdbr::msigdbr(species = &quot;Mus musculus&quot;, collection = &quot;H&quot;)
+hallmark &lt;- split(h$gene_symbol, h$gs_name)
+fit &lt;- ps_fit_bulk(expr, gene_sets = hallmark, species = &quot;mouse&quot;, log = TRUE)</code></pre>
+<p>You may need an internet connection the first time you load the mouse Hallmark gene sets. If <code>msigdbr</code> does not accept <code>collection</code>, use <code>category = "H"</code>.</p>
+<h3>Plot the result</h3>
+<p>The plot shows mean Activity in treated mice (d0.5) minus mean Activity in untreated mice (d0).</p>
+<pre class="r"><code>ps_pathway_plot(fit, metadata, group.by = &quot;group&quot;,
+                group.1 = &quot;d0.5&quot;, group.2 = &quot;d0&quot;,
+                diff_stat = &quot;mean&quot;, test = &quot;none&quot;, top_n = 8)</code></pre>
+
+<p><a id="try-the-paired-example"></a> <a id="try-out-the-paired-example"></a> <a id="input"></a></p>
+<h2 id="choose-a-tutorial">Find a tutorial for your data</h2>
+<table>
+<thead><tr><th>What you have</th><th>Where to start</th></tr></thead>
+<tbody>
+<tr><td>Files from a sequencing facility</td><td><a href="../docs/en/11-from-sequencing-to-ps.html">Identify the files</a> · <a href="../docs/en/19-excel-to-input.html">Export tables from Excel</a></td></tr>
+<tr><td>Raw bulk counts</td><td><a href="../articles/quick-bulk-en.html">Dialogs</a> · <a href="../docs/en/26-my-data-workflow.html#optional-two-group">R code</a></td></tr>
+<tr><td>Linear CPM or TPM</td><td><a href="../articles/quick-bulk-en.html">Dialogs</a> · <a href="../docs/en/27-quickstart.html">Use an expression matrix</a></td></tr>
+<tr><td>Paired samples from two visits</td><td><a href="../articles/quick-bulk-en.html">Dialogs</a> · <a href="../docs/en/15-paired-treatment-workflow.html">Paired example</a></td></tr>
+<tr><td>Single-cell or spatial data</td><td><a href="../docs/en/07-single-cell-10x.html">Single-cell</a> · <a href="../docs/en/08-spatial-10x.html">Spatial</a></td></tr>
+<tr><td>Pathways or cell markers</td><td><a href="../docs/en/05-gene-sets.html">Choose gene sets and download GMT files</a></td></tr>
+</tbody>
+</table>
+
+<h2 id="four-quantities">Read the results</h2>
+<ul>
+<li>Activity measures a pathway’s signal in each sample. Share is its Activity divided by the total Activity of all Known pathways.</li>
+<li>If Activity increases for several pathways, start with those with a higher <a href="../docs/en/29-condition-cost.html#using-condition-cost">condition cost (CC)</a>. Then check which genes contribute most to that cost.</li>
+<li>Use the <a href="../docs/en/28-explicit-groups-and-cost.html">α quadrants</a> to find pathways with a higher Share and a higher return than expected. For A minus B, look in Q1 for group A and Q3 for group B.</li>
+</ul>
+
+<a id="usage"></a>
+<h2 id="try-the-example">Example from the Riaz study</h2>
+<p>This example uses pretreatment biopsies from 49 patients with melanoma in the <a href="https://doi.org/10.1016/j.cell.2017.09.028">Riaz study</a>. The plots compare 10 responders with 39 nonresponders. We report differences as responders minus nonresponders.</p>
+<h3>IFN-γ response Activity</h3>
+<p><img src="../assets/riaz_paper/home/activity.png" alt="Pretreatment IFN-γ response Activity in 39 nonresponders and 10 responders" width="647"></p>
+<p>Each point represents one patient. Median Activity was 2.849 in responders and 2.672 in nonresponders.</p>
+<h3>Share differences and α for each pathway</h3>
+<p><img src="../assets/riaz_paper/home/market.png" alt="IFN-γ response in the lower right quadrant of the ΔShare and α plot" width="699"></p>
+<p>Each point represents one pathway. The horizontal axis shows the difference in mean Share between groups, in percentage points. The vertical axis shows α. The IFN-γ response pathway falls in the lower right quadrant (Q4).</p>
+<div style="overflow-x:auto"><table><thead><tr><th scope="col">ΔShare (percentage points)</th><th scope="col">Observed δ</th><th scope="col">Expected δ</th><th scope="col">α</th></tr></thead><tbody><tr><td>+0.1513</td><td>+0.1487</td><td>+0.2333</td><td>−0.0846</td></tr></tbody></table></div>
+<details>
+<summary>Download the data and reproduce the plots</summary>
+<p>Use a separate <a href="../docs/en/02-files-and-folders.html">R working directory</a> because this example and the mouse example both use a file named <code>metadata.csv</code>. Save the three files below and <a href="../scripts/quick_start.R" download>quick_start.R</a> there. Run the script to save both plots and their source tables.</p>
+<p><a href="../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a> · <a href="../data/riaz_paper/metadata.csv" download>metadata.csv</a> · <a href="../data/riaz_paper/hallmark.rds" download>hallmark.rds</a> · <a href="../data/riaz_paper/README.html">About the data</a></p>
+<p id="example-hallmark-sets">The expression matrix contains linear TPM values. The script fits log₂(TPM + 1) using the 50 Hallmark gene sets in the order stored in <code>hallmark.rds</code>.</p>
+<p><a href="../assets/riaz_paper/home/activity.csv" download>Patient values (CSV)</a> · <a href="../assets/riaz_paper/home/market.csv" download>Results for all 50 pathways (CSV)</a> · <a href="../docs/en/13-real-data-workflow.html#compare-the-run-with-fig-5c">Check the results against Fig. 5c in Chapter 13</a></p>
+</details>
+
+<p><a id="tutorial-contents"></a> <a id="tutorial-section-03"></a> <a id="alpha"></a> <a id="where-do-i-start"></a> <a id="tutorial-section-01"></a> <a id="next-steps"></a> <a id="help-citation-and-license"></a> <a id="tutorial-section-04"></a> <a id="update"></a></p>
+<h2 id="installation-and-citation">Version and citation</h2>
+<p><code>citation("PathwaySpectra")</code> · <a href="../LICENSE">License</a></p>
+</main><aside><h2>On this page</h2><ul><li><a href="#installation-heading">Installation</a></li><li><a href="#dialog-route">Use the dialog boxes</a></li><li><a href="#use-an-ai-assistant">Use an AI assistant</a></li><li><a href="#code-route">Run the analysis in R</a></li><li><a href="#choose-a-tutorial">Find a tutorial for your data</a></li><li><a href="#four-quantities">Read the results</a></li><li><a href="#try-the-example">Example from the Riaz study</a></li><li><a href="#installation-and-citation">Version and citation</a></li></ul><p><a href="../contents.html">Complete bilingual contents</a></p></aside></div><footer><p>Developed by Junhao Wang.</p></footer></div><script>document.getElementById("portal-back").addEventListener("click",event=>{const base=new URL("../",location.href);const previous=window.navigation?.entries().find(entry=>entry.index===window.navigation.currentEntry?.index-1)?.url||document.referrer;if(history.length>1 && previous && previous.startsWith(base.href)){event.preventDefault();history.back();}});</script></body></html>

@@ -1,0 +1,502 @@
+test_that("the paired contrast preserves row order and reports excluded samples in sequence", {
+  metadata <- data.frame(
+    Group = c("Post", "Unrelated", "Pre", "Post", "Pre", "Pre", "Post"),
+    Subject = c("B", "U", "A", NA, "C", "B", "A"),
+    row.names = paste0("s", seq_len(7L))
+  )
+  messages <- character()
+  retained <- withCallingHandlers(
+    .ps_qb_comparison(metadata, "Group", "Pre", "Post", "Subject", .ps_qb_text("en")),
+    message = function(condition) {
+      messages <<- c(messages, trimws(conditionMessage(condition)))
+      invokeRestart("muffleMessage")
+    }
+  )
+
+  expect_identical(retained, metadata[c(1L, 3L, 6L, 7L), , drop = FALSE])
+  expect_identical(messages, c(
+    "Samples outside this comparison: 1.",
+    "Samples without a complete pair in this comparison: s4, s5."
+  ))
+})
+
+test_that("independent contrasts tolerate blank patient IDs and reject repeated nonblank IDs", {
+  metadata <- data.frame(Group = c("Post", "Pre", "Post", "Pre"))
+  translate <- .ps_qb_text("en")
+  expect_identical(
+    .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate), metadata
+  )
+  metadata$patient_id <- c(NA_character_, "", "P1", "P2")
+  expect_identical(
+    .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate), metadata
+  )
+  metadata$patient_id[4L] <- "P1"
+  error <- tryCatch(
+    .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate),
+    error = identity
+  )
+  expect_s3_class(error, "simpleError")
+  expect_identical(
+    conditionMessage(error), "Repeated patient_id values require pairing or one sample per patient."
+  )
+  expect_null(conditionCall(error))
+})
+
+test_that("normalized expression is returned as supplied without evaluating the groups", {
+  expression <- matrix(
+    1:4, nrow = 2L, dimnames = list(c("G1", "G2"), c("s1", "s2"))
+  )
+  for (input_type in c("cpm_tpm", "log2")) {
+    prepared <- .ps_qb_prepare_expression(
+      expression, input_type, groups = stop("groups should not be needed"),
+      tr = .ps_qb_text("en")
+    )
+    expect_identical(prepared, list(
+      expression = expression,
+      filter = data.frame(gene_id = c("G1", "G2"), kept = c(TRUE, TRUE)),
+      tmm = NULL
+    ))
+  }
+})
+
+test_that("quick bulk counts reproduce the edgeR preprocessing and emit the complete bundle", {
+  skip_if_not_installed("edgeR")
+  run <- quick_bulk_test_inputs("counts")
+  obtained <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  groups <- factor(rep(c("Pre", "Post"), each = 3L), levels = c("Pre", "Post"))
+  y <- edgeR::DGEList(counts = run$input)
+  keep <- edgeR::filterByExpr(y, group = groups)
+  y <- edgeR::calcNormFactors(y[keep, , keep.lib.sizes = FALSE], method = "TMM")
+  cpm <- edgeR::cpm(y, log = FALSE, normalized.lib.sizes = TRUE)
+  direct <- suppressMessages(ps_fit_bulk(cpm, run$args$gene_sets, species = "human",
+                                         log = TRUE, seed = 1, num_cores = 1))
+  expect_identical(rownames(obtained$metadata), colnames(run$input))
+  expect_equal(obtained$psobj$analysis_activity, direct$analysis_activity)
+  expect_identical(readRDS(file.path(obtained$output_dir, "ps_result.rds")), obtained$psobj)
+  extensions <- c("csv", "png", "pdf")
+  if (requireNamespace("export", quietly = TRUE)) extensions <- c(extensions, "pptx")
+  expected <- c("ps_result.rds", "Activity.csv", "known_share_percent.csv",
+                "aligned_metadata.csv", "gene_filter.csv", "TMM_factors.csv",
+                "gene_sets_used.rds", "sessionInfo.txt", "run_record.R",
+                as.vector(outer(c("pathway_effects", "pathway_samples", "pathway_genes"),
+                                extensions, paste, sep = ".")))
+  expect_setequal(list.files(obtained$output_dir), expected)
+  effects <- attr(obtained$plots$pathway_effects, "ps_plot_data", exact = TRUE)
+  expect_identical(obtained$pathway, as.character(effects$pathway[1L]))
+  expect_equal(max(abs(effects$plot_delta)), abs(effects$plot_delta[1L]))
+})
+
+test_that("the two normalized branches apply the log2 transformation only once", {
+  cpm <- quick_bulk_test_inputs("cpm_tpm")
+  prelogged <- quick_bulk_test_inputs("log2")
+  linear <- suppressMessages(do.call(ps_quick_bulk, cpm$args))
+  logged <- suppressMessages(do.call(ps_quick_bulk, prelogged$args))
+  expect_true(linear$psobj$provenance$log_applied)
+  expect_false(logged$psobj$provenance$log_applied)
+  expect_equal(linear$psobj$analysis_expression, logged$psobj$analysis_expression,
+               tolerance = 1e-12)
+  expect_false(file.exists(file.path(linear$output_dir, "TMM_factors.csv")))
+  expect_false(file.exists(file.path(logged$output_dir, "TMM_factors.csv")))
+})
+
+test_that("two complete pairs suffice for a descriptive contrast and the record reruns", {
+  run <- quick_bulk_test_inputs("cpm_tpm", independent_per_group = 2L)
+  run$args$paired_by <- "Subject"
+  paired <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  points <- attr(paired$plots$pathway_samples, "ps_plot_data", exact = TRUE)
+  expect_setequal(as.character(points$pair), c("1", "2"))
+  record_env <- new.env(parent = baseenv())
+  rerun <- suppressMessages(source(file.path(paired$output_dir, "run_record.R"),
+                                   local = record_env, encoding = "UTF-8")$value)
+  grouping <- c("group.by", "group.2", "group.1")
+  expect_identical(record_env$choices[grouping], run$args[grouping])
+  expect_equal(rerun$psobj$activity, paired$psobj$activity)
+  expect_equal(rerun$pathway, paired$pathway)
+  expect_false(identical(rerun$output_dir, paired$output_dir))
+  expect_true(file.exists(file.path(rerun$output_dir, "ps_result.rds")))
+})
+
+test_that("a preset run record reuses saved gene sets without the provider", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  sets <- run$args$gene_sets
+  run$args$gene_sets <- "hallmark"
+  calls <- 0L
+  testthat::local_mocked_bindings(
+    .ps_gs_load_gene_sets = function(...) {
+      calls <<- calls + 1L
+      if (calls > 1L) stop("The preset provider is unavailable.")
+      sets
+    },
+    .package = "PathwaySpectra"
+  )
+  original <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  record <- file.path(original$output_dir, "run_record.R")
+  saved_sets <- readRDS(file.path(original$output_dir, "gene_sets_used.rds"))
+  expect_identical(original$psobj$gene_sets_source$source, "hallmark")
+  expect_match(paste(readLines(record), collapse = "\n"),
+               "Original gene-set source: hallmark", fixed = TRUE)
+  expect_identical(saved_sets, original$psobj$gene_sets)
+  replay <- suppressMessages(source(record, local = new.env(parent = baseenv()),
+                                    encoding = "UTF-8")$value)
+  expect_identical(calls, 1L)
+  # The local-list route records additional provenance. Check the definitions.
+  expect_identical(lapply(replay$psobj$gene_sets, identity), lapply(saved_sets, identity))
+  expect_identical(replay$psobj$gene_sets_source$sha256, original$psobj$gene_sets_source$sha256)
+  expect_identical(replay$psobj$analysis_activity, original$psobj$analysis_activity)
+  expect_identical(ps_known_coefficient_share(replay$psobj),
+                   ps_known_coefficient_share(original$psobj))
+  expect_identical(replay$pathway, original$pathway)
+})
+
+test_that("quick bulk reports the input problems before fitting", {
+  mismatch <- quick_bulk_test_inputs("counts", missing_sample = TRUE)
+  expect_error(do.call(ps_quick_bulk, mismatch$args),
+               "Missing from metadata: s1. Missing from expression: sample-without-expression")
+  excel <- quick_bulk_test_inputs("counts")
+  excel$args$metadata <- "metadata.xlsx"
+  expect_error(do.call(ps_quick_bulk, excel$args), "Save the metadata sheet as CSV.*chapter 19")
+  small <- quick_bulk_test_inputs("counts", discordant_metadata = TRUE)
+  expect_error(do.call(ps_quick_bulk, small$args), "at least two independent samples")
+  small$args$paired_by <- "Subject"
+  expect_error(do.call(ps_quick_bulk, small$args), "Repeated pairs: 2, 3")
+  incomplete <- quick_bulk_test_inputs("counts", independent_per_group = 1L)
+  incomplete$args$paired_by <- "Subject"
+  expect_error(do.call(ps_quick_bulk, incomplete$args), "at least two complete pairs")
+  fractional <- quick_bulk_test_inputs("counts", fractional = TRUE)
+  expect_error(do.call(ps_quick_bulk, fractional$args), "Fractional counts found")
+  if (!interactive()) expect_error(ps_quick_bulk(language = "en"), "without dialogs: expression, metadata")
+})
+
+test_that("quick bulk resolves the language and returns the selected console label", {
+  expect_identical(.ps_qb_language("en", "zh_CN.UTF-8"), "en")
+  expect_identical(.ps_qb_language("zh", "English_United States.utf8"), "zh")
+  expect_identical(.ps_qb_language("auto", "Chinese (Simplified)_China.utf8"), "zh")
+  expect_identical(.ps_qb_language("auto", c("", "zh_TW:en")), "zh")
+  expect_identical(.ps_qb_language("auto", c("", "en_US:zh_CN")), "en")
+  expect_identical(.ps_qb_language("auto", "fr_FR.utf8"), "en")
+  expect_error(ps_quick_bulk(language = "fr"), "language must be")
+  zh <- .ps_qb_text("zh")
+  en <- .ps_qb_text("en")
+  expect_identical(zh("ok"), "\u786e\u5b9a")
+  expect_identical(en("cancel"), "Cancel")
+  english <- function(prompt) "2"
+  chinese <- function(prompt) ""
+  expect_output(selected <- .ps_qb_console_choice(en, c("No", "Yes"), NULL, read = english),
+                "2. Yes", fixed = TRUE)
+  expect_identical(selected, "Yes")
+  labels <- c(zh("no"), zh("yes"))
+  expect_output(selected <- .ps_qb_console_choice(zh, labels, labels[[1L]], read = chinese),
+                paste("1.", labels[[1L]]), fixed = TRUE)
+  expect_identical(selected, "\u5426")
+})
+
+test_that("RStudio keeps graphical prompts when its base menu setting is disabled", {
+  expect_true(.ps_qb_graphics_enabled(FALSE, "RStudio"))
+  expect_false(.ps_qb_graphics_enabled(FALSE, "RTerm"))
+  expect_true(.ps_qb_graphics_enabled(TRUE, "Rgui"))
+})
+
+test_that("Chinese and English runs share the same tables and retain their record language", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  english <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  run$args$language <- "zh"
+  run$args$output_dir <- file.path(dirname(run$args$output_dir), "chinese")
+  expect_message(chinese <- do.call(ps_quick_bulk, run$args), "\u6b63\u5728\u62df\u5408\u901a\u8def")
+  expect_identical(english$psobj$analysis_activity, chinese$psobj$analysis_activity)
+  expect_identical(ps_known_coefficient_share(english$psobj), ps_known_coefficient_share(chinese$psobj))
+  files <- list.files(english$output_dir, pattern = "\\.csv$")
+  expect_true(all(file.exists(file.path(chinese$output_dir, files))))
+  expect_true(all(unname(tools::md5sum(file.path(english$output_dir, files))) ==
+                    unname(tools::md5sum(file.path(chinese$output_dir, files)))))
+  record <- file.path(chinese$output_dir, "run_record.R")
+  expect_match(paste(readLines(record, encoding = "UTF-8"), collapse = " "), 'language = "zh"')
+  replay <- suppressMessages(source(record, local = new.env(parent = baseenv()),
+                                    encoding = "UTF-8")$value)
+  expect_identical(replay$psobj$analysis_activity, chinese$psobj$analysis_activity)
+  expect_false(identical(replay$output_dir, chinese$output_dir))
+})
+
+test_that("common Chinese input errors retain sample IDs and point to the Chinese guide", {
+  mismatch <- quick_bulk_test_inputs(missing_sample = TRUE)
+  mismatch$args$language <- "zh"
+  expect_error(do.call(ps_quick_bulk, mismatch$args), "\u6837\u672c ID.*s1.*sample-without-expression")
+  mismatch$args$metadata <- "metadata.xlsx"
+  expect_error(do.call(ps_quick_bulk, mismatch$args), "\u53e6\u5b58\u4e3a CSV.*docs/zh/")
+  if (!interactive()) {
+    expect_error(ps_quick_bulk(language = "zh"), "\u975e\u4ea4\u4e92.*expression, metadata")
+  }
+})
+
+test_that("plot options fall back to the console and validate explicit choices", {
+  tr <- .ps_qb_text("en")
+  keys <- names(.ps_qb_choices("en"))
+  console <- .ps_qb_console_plots
+  replies <- c("invalid", "2,4", "2")
+  reads <- 0L
+  testthat::local_mocked_bindings(
+    .ps_qb_graphics_enabled = function(...) TRUE,
+    .ps_qb_tk_up = function(...) TRUE,
+    .ps_qb_tk_plots = function(...) stop("Tcl/Tk unavailable"),
+    .ps_qb_console_plots = function(...) console(..., read = function(prompt) {
+      reads <<- reads + 1L
+      replies[[reads]]
+    }),
+    .package = "PathwaySpectra"
+  )
+  invisible(utils::capture.output(selection <- suppressMessages(
+    .ps_qb_plot_options(NULL, NULL, FALSE, TRUE, FALSE, "en", tr)
+  )))
+  expect_identical(selection, list(plots = c("quadrants", "cc"), pptx = FALSE, pick = TRUE))
+  expect_identical(reads, length(replies))
+  all_selected <- .ps_qb_plot_options("all", NULL, FALSE, FALSE, FALSE, "en", tr)
+  expect_identical(all_selected$plots, keys)
+  expect_error(.ps_qb_plot_options("absent", NULL, FALSE, FALSE, FALSE, "en", tr), "plots")
+  expect_error(.ps_qb_plot_options("cc", NULL, NA, FALSE, FALSE, "en", tr), "pptx")
+})
+
+test_that("quick bulk saves selected CC plots and reruns the saved choices", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  run$args$paired_by <- "Subject"
+  run$args$pathway <- "A"
+  run$args$plots <- c("cc", "gsea")
+  run$args$pptx <- FALSE
+  fit_bulk <- ps_fit_bulk
+  testthat::local_mocked_bindings(
+    ps_fit_bulk = function(...) fit_bulk(..., k = 2L),
+    .ps_qb_extra = function(...) stop("Enrichment unavailable in this test."),
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  files <- list.files(result$output_dir)
+  expect_named(result$plots, c("cc_genes", "cc_samples", "cc_components"))
+  expect_setequal(sub("\\.png$", "", grep("\\.png$", files, value = TRUE)), names(result$plots))
+  expect_setequal(sub("\\.pdf$", "", grep("\\.pdf$", files, value = TRUE)), names(result$plots))
+  expect_length(grep("\\.pptx$", files), 0L)
+  expect_false("pathway_effects.csv" %in% files)
+  summary <- file.path(result$output_dir, "output_summary.txt")
+  expect_match(paste(readLines(summary, encoding = "UTF-8"), collapse = "\n"),
+               "Skipped gsea: Enrichment unavailable in this test.", fixed = TRUE)
+
+  original <- ps_condition_cost(result$psobj, "A", metadata = result$metadata,
+                                group.by = "Group", group.1 = "Post", group.2 = "Pre")
+  cc <- readRDS(file.path(result$output_dir, "cc_result.rds"))
+  expect_identical(cc$status, "ok")
+  expect_identical(cc$contrast_weights, original$contrast_weights)
+  expect_equal(cc$delta_point, original$delta_point)
+  genes <- read.csv(file.path(result$output_dir, "cc_genes.csv"),
+                    check.names = FALSE)
+  samples <- read.csv(file.path(result$output_dir, "cc_samples.csv"),
+                      check.names = FALSE)
+  expect_equal(genes$kappa_g, ps_condition_gene(original, detail = "gene")$signed_rank$kappa_g)
+  expect_equal(samples$kappa_sample, unname(ps_condition_gene(original, detail = "sample")$delta_sample))
+  expect_setequal(samples$pair_id, 1:3)
+
+  expression_before <- serialize(result$psobj$analysis_expression, NULL)
+  full <- ps_find_markers(
+    result$psobj, result$metadata, group.by = "Group", group.1 = "Post", group.2 = "Pre",
+    paired_by = "Subject", pathway = result$pathway, method = "none",
+    interval_features = character()
+  )
+  selected <- .ps_qb_markers(result$psobj, result$metadata, "Group", "Post", "Pre",
+                             "Subject", result$pathway)
+  columns <- c("gene", "status", names(full$table)[vapply(full$table, is.numeric, logical(1))])
+  expected <- full$table[full$table$gene %in% full$settings$requested_genes, columns]
+  rownames(expected) <- NULL
+  expect_gt(nrow(full$table), nrow(expected))
+  expect_equal(selected$table[, columns], expected)
+  expect_identical(serialize(result$psobj$analysis_expression, NULL), expression_before)
+
+  record_env <- new.env(parent = baseenv())
+  record <- file.path(result$output_dir, "run_record.R")
+  replay <- suppressMessages(source(record, local = record_env, encoding = "UTF-8")$value)
+  expect_identical(record_env$choices$plots, run$args$plots)
+  expect_false(record_env$choices$pptx)
+  expect_identical(replay$pathway, result$pathway)
+  expect_identical(names(replay$plots), names(result$plots))
+  expect_equal(readRDS(file.path(replay$output_dir, "cc_result.rds"))$delta_point, cc$delta_point)
+})
+
+test_that("CC ranking keeps only the selected Known pathways and marks failed targets", {
+  ranked <- data.frame(
+    pathway = factor(c("Unknown", LETTERS[1:10], "A")),
+    plot_delta = c(20, 10, -10, 9:2, 1)
+  )
+  called <- character()
+  solve <- function(pathway) {
+    called <<- c(called, pathway)
+    if (pathway == "C") stop("solver error")
+    list(status = if (pathway == "B") "unresolved" else "ok",
+         reason = "", delta_point = match(pathway, LETTERS),
+         delta_interval = c(lower = 0, upper = 10))
+  }
+  ranked_cost <- .ps_qb_cc_rank(ranked, LETTERS, solve, function(en, zh) en)
+  costs <- ranked_cost$tables$cc_rank
+  expect_identical(called, LETTERS[1:8])
+  expect_identical(costs$pathway, c("H", "G", "F", "E", "D", "A", "B", "C"))
+  expect_identical(costs$activity_selection_rank, c(8L, 7L, 6L, 5L, 4L, 1L, 2L, 3L))
+  expect_identical(costs$condition_status[7:8], c("unresolved", "error"))
+  expect_identical(costs$cc_rank, c(1:6, NA_integer_, NA_integer_))
+  expect_setequal(as.character(ranked_cost$plots$cc_rank$data$id), costs$pathway[1:6])
+})
+
+test_that("quick bulk reuses a saved fit with new groups and a replayable sample snapshot", {
+  input <- quick_bulk_test_inputs("cpm_tpm")
+  input$args$plots <- "ecdf"
+  input$args$pptx <- FALSE
+  fit_bulk <- ps_fit_bulk
+  testthat::local_mocked_bindings(
+    ps_fit_bulk = function(...) fit_bulk(..., k = 2L),
+    .package = "PathwaySpectra"
+  )
+  original <- suppressMessages(do.call(ps_quick_bulk, input$args))
+  fit_rds <- file.path(original$output_dir, "ps_result.rds")
+  before <- tools::md5sum(fit_rds)
+
+  testthat::local_mocked_bindings(
+    ps_fit_bulk = function(...) stop("Reusing a fit must not call ps_fit_bulk()."),
+    .ps_qb_prepare_expression = function(...) stop("Reusing a fit must not preprocess expression."),
+    .package = "PathwaySpectra"
+  )
+  automatic <- suppressMessages(ps_quick_bulk(
+    fit_rds = fit_rds, group.by = "Group", group.1 = "Post", group.2 = "Pre",
+    plots = "ecdf", pptx = FALSE, language = "en", output_dir = file.path(dirname(fit_rds), "automatic")
+  ))
+  expect_identical(automatic$metadata, original$metadata)
+  expect_equal(automatic$psobj$analysis_activity, original$psobj$analysis_activity)
+  expect_named(automatic$plots, "ecdf")
+
+  directory <- dirname(original$output_dir)
+  replacement <- data.frame(
+    label = c("Post", "Pre", "Post", "Pre", "Other"),
+    new_sample_id = c("s5", "s2", "s4", "s1", "unfitted-control")
+  )
+  metadata <- file.path(directory, "replacement.csv")
+  utils::write.csv(replacement, metadata, row.names = FALSE)
+  opts <- list(fit_rds = fit_rds, metadata = metadata, sample_column = "new_sample_id",
+               group.by = "label", group.1 = "Pre", group.2 = "Post",
+               pathway = "A", plots = "share", pptx = FALSE, language = "en")
+  result <- suppressMessages(do.call(ps_quick_bulk, opts))
+  samples <- c("s1", "s2", "s4", "s5")
+  expect_identical(rownames(result$metadata), samples)
+  expect_identical(result$metadata$new_sample_id, samples)
+  expect_identical(result$metadata$label, c("Pre", "Pre", "Post", "Post"))
+  expect_equal(result$psobj$analysis_activity,
+               original$psobj$analysis_activity[samples, , drop = FALSE])
+  expect_identical(result$psobj$fit$nmf, original$psobj$fit$nmf)
+  known_share <- ps_known_coefficient_share(original$psobj)
+  expected <- colMeans(known_share[c("s1", "s2"), , drop = FALSE]) -
+    colMeans(known_share[c("s4", "s5"), , drop = FALSE])
+  expect_identical(attr(result$plots$known_share_difference, "ps_contrast"), "Pre - Post")
+  effects <- read.csv(file.path(result$output_dir, "known_share_difference.csv"),
+                      check.names = FALSE)
+  expect_equal(effects$plot_delta, unname(expected[effects$pathway]))
+  expect_match(basename(result$output_dir), "^PS_plots_")
+  expect_identical(dirname(normalizePath(result$output_dir, winslash = "/")),
+                   dirname(normalizePath(fit_rds, winslash = "/")))
+  files <- list.files(result$output_dir)
+  expect_true(all(c("Activity.csv", "known_share_percent.csv", "aligned_metadata.csv",
+                    "output_summary.txt", "run_record.R", "known_share_difference.png") %in% files))
+  expect_length(grep("\\.rds$|\\.pptx$|^gene_filter\\.csv$|^TMM_factors\\.csv$", files), 0L)
+  summary <- readLines(file.path(result$output_dir, "output_summary.txt"), encoding = "UTF-8")
+  expect_match(paste(summary, collapse = "\n"), normalizePath(metadata, winslash = "/"),
+               fixed = TRUE)
+
+  for (bad in list(c("not-in-fit", replacement$new_sample_id[-1L]),
+                   c(replacement$new_sample_id[2L], replacement$new_sample_id[-1L]))) {
+    invalid <- replacement
+    invalid$new_sample_id <- bad
+    path <- tempfile(tmpdir = directory, fileext = ".csv")
+    utils::write.csv(invalid, path, row.names = FALSE)
+    invalid_opts <- opts
+    invalid_opts$metadata <- path
+    pattern <- if (bad[1L] == "not-in-fit") "not-in-fit" else "[Dd]uplicat|[Uu]nique"
+    expect_error(do.call(ps_quick_bulk, invalid_opts), pattern)
+  }
+  invalid_fit <- file.path(directory, "wrong-object.rds")
+  saveRDS(list(analysis_activity = result$psobj$analysis_activity), invalid_fit)
+  invalid_opts <- opts
+  invalid_opts$fit_rds <- invalid_fit
+  expect_error(do.call(ps_quick_bulk, invalid_opts), "ps_result\\.rds")
+  expect_error(do.call(ps_quick_bulk, c(opts, list(expression = input$args$expression))),
+               "Do not supply expression with fit_rds", fixed = TRUE)
+
+  unlink(c(metadata, input$args$metadata, input$args$expression))
+  record_env <- new.env(parent = baseenv())
+  replay <- suppressMessages(source(file.path(result$output_dir, "run_record.R"),
+                                   local = record_env, encoding = "UTF-8")$value)
+  expect_identical(record_env$choices$fit_rds, normalizePath(fit_rds, winslash = "/"))
+  expect_identical(record_env$choices$metadata,
+                   file.path(result$output_dir, "aligned_metadata.csv"))
+  expect_false(identical(replay$output_dir, result$output_dir))
+  expect_identical(replay$metadata, result$metadata)
+  expect_equal(replay$psobj$analysis_activity, result$psobj$analysis_activity)
+  expect_identical(tools::md5sum(fit_rds), before)
+})
+
+test_that("a third group stays in the saved fit and can be plotted without refitting", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  ids <- colnames(run$input)
+  meta <- data.frame("Study ID" = ids, Group = rep(c("Pre", "Post", "Later"), each = 2L),
+                     check.names = FALSE)
+  utils::write.table(meta[6:1, ], run$args$metadata, sep = "\t", row.names = FALSE)
+  run$args$pptx <- FALSE
+  fit <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  path <- file.path(fit$output_dir, "ps_result.rds")
+  expect_identical(rownames(fit$metadata), ids)
+  expect_identical(rownames(readRDS(path)$analysis_activity), ids)
+  for (name in c("Activity.csv", "known_share_percent.csv", "aligned_metadata.csv")) {
+    expect_identical(read.csv(file.path(fit$output_dir, name))[[1L]], ids)
+  }
+  points <- attr(fit$plots$pathway_samples, "ps_plot_data")
+  expect_setequal(points$unit_id, ids[1:4])
+
+  testthat::local_mocked_bindings(
+    ps_fit_bulk = function(...) stop("Unexpected refit"),
+    .ps_qb_prepare_expression = function(...) stop("Unexpected preprocessing"),
+    .package = "PathwaySpectra"
+  )
+  later <- suppressMessages(ps_quick_bulk(
+    fit_rds = path, group.by = "Group", group.1 = "Later", group.2 = "Pre",
+    plots = "basic", pptx = FALSE, language = "en"
+  ))
+  selected <- ids[c(1, 2, 5, 6)]
+  expect_identical(later$psobj$analysis_activity, fit$psobj$analysis_activity[selected, ])
+  expect_setequal(attr(later$plots$pathway_samples, "ps_plot_data")$unit_id, selected)
+})
+
+test_that("sample selection precedes count filtering and incomplete pairs only leave the plot", {
+  skip_if_not_installed("edgeR")
+  run <- quick_bulk_test_inputs("counts")
+  ids <- colnames(run$input)[1:5]
+  run$args$fit_samples <- rev(ids)
+  run$args$paired_by <- "Subject"
+  run$args$pptx <- FALSE
+  fit <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  y <- edgeR::DGEList(run$input[, ids])
+  keep <- edgeR::filterByExpr(y, group = c("Pre", "Pre", "Pre", "Post", "Post"))
+  y <- edgeR::calcNormFactors(y[keep, , keep.lib.sizes = FALSE], method = "TMM")
+  expect_equal(as.matrix(fit$psobj$analysis_expression), log2(edgeR::cpm(y, log = FALSE) + 1))
+  expect_identical(rownames(fit$metadata), ids)
+  points <- attr(fit$plots$pathway_samples, "ps_plot_data")
+  expect_setequal(as.character(points$pair), c("1", "2"))
+  expect_equal(nrow(points), 4L)
+})
+
+test_that("fit-only records replay the selected samples without choosing a contrast", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  run$args$group.1 <- run$args$group.2 <- NULL
+  run$args$plots <- character()
+  for (invalid in list(character(), c("s1", "s1"), c("s1", "absent"))) {
+    run$args$fit_samples <- invalid
+    expect_error(do.call(ps_quick_bulk, run$args), "fit_samples")
+  }
+  run$args$fit_samples <- c("s5", "s1", "s4", "s2")
+  fit <- suppressMessages(do.call(ps_quick_bulk, run$args))
+  expect_length(fit$plots, 0L)
+  expect_identical(rownames(fit$psobj$analysis_activity), c("s1", "s2", "s4", "s5"))
+  record <- file.path(fit$output_dir, "run_record.R")
+  replay <- suppressMessages(source(record, local = new.env(parent = baseenv()),
+                                    encoding = "UTF-8")$value)
+  expect_identical(replay$psobj$analysis_activity, fit$psobj$analysis_activity)
+  expect_length(replay$plots, 0L)
+})

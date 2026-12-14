@@ -1,0 +1,16 @@
+I am using PathwaySpectra for the first time. Please generate executable R code from the real single-cell matrix below. Use your installed R environment and check that the required packages are available.
+Read-only input folder: __INPUT_DIR__
+Existing output folder: __OUTPUT_DIR__
+
+Input: The filtered_feature_bc_matrix directory contains matrix.mtx.gz, features.tsv.gz and barcodes.tsv.gz. These are raw integer counts for PBMC3k after cell QC: 32,738 genes by 2,638 cells. The features file has only two columns: human Ensembl ID and gene symbol; some symbols are duplicated. metadata.csv is UTF-8, comma-delimited and has a header. cell_id corresponds to barcodes; other fields are orig.ident, nCount_RNA, nFeature_RNA, sample_id and percent.mt. The real sample_id is PBMC3k.
+
+Goal: Build a Seurat object with an RNA assay, retaining all supplied gene rows, cells and original metadata, matched one-to-one by barcode. cell_id may become metadata row names; do not rewrite sample_id. Do not perform further QC, external normalization or log transformation. Fit human Hallmark programs cell by cell, with a fixed seed that you record, then save ps_sc_result.rds in the output folder. Do not modify inputs.
+
+Interface documentation (not an executable workflow):
+- Seurat Read10X: data.dir is the matrix subdirectory described above. gene.column=2 selects symbols; unique.features=TRUE makes duplicates unique. It returns sparse counts. Standard Seurat handling of unsupported gene-name characters is allowed; retain the original features file for identifier mapping. Do not merge or delete gene rows.
+- CreateSeuratObject: counts accepts the count matrix; assay specifies RNA; meta.data accepts metadata with barcodes as row names. Supply metadata once during construction; do not add it repeatedly.
+- PathwaySpectra ps_fit_sc: the first argument is named seuobj; gene_sets is hallmark, species is human, supercell=FALSE selects cell-level fitting, and sample_column is sample_id. seed and num_cores are additional arguments. The interface reads raw RNA counts and returns a PS result. It does not accept an object argument or the bulk log argument.
+
+When checking field values and order, do not treat differences in vector names attributes as sample mismatches.
+Include necessary package loading or full namespaces. Preserve barcodes and metadata field names exactly. Verify one-to-one matching and stop on missing, duplicate or mismatched IDs; do not take an intersection or leave NAs introduced by alignment. Keep the code concise. Use normal line breaks. Omit repeated loading and unnecessary intermediate steps.
+Respond only in this order: one sentence saying to run the code in local R Console or RStudio; one complete R code block; one sentence explaining the output location after successful execution and that the result can be used for data extraction or plotting. Do not plot now, invent other PS functions, or claim to have executed code or saved files on my computer.

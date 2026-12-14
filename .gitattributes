@@ -1,0 +1,2 @@
+/docs export-ignore
+/docs/data/gene_sets/*.gmt -text

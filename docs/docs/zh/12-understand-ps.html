@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>基本概念：PathwaySpectra 计算什么</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/12-understand-ps.html">English</a></nav><main><p><a id="basic-concepts-what-pathwayspectra-computes"></a> <a id="基础概念pathwayspectra-在算什么"></a></p>
+<h1 id="基本概念pathwayspectra-计算什么">基本概念：PathwaySpectra 计算什么</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页内容</a> · <a href="../en/12-understand-ps.html">English</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页内容
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">从基因表到生物学过程</a></li>
+<li><a href="#tutorial-section-02">四项核心指标的用途</a></li>
+<li><a href="#tutorial-section-03">拟合后可以探索什么</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p><a id="tutorial-section-01"></a> <a id="from-a-gene-table-to-biological-processes"></a> <a id="从基因表到生物过程"></a></p>
+<h2 id="从基因表到生物学过程">从基因表到生物学过程</h2>
+<p>基因表达量反映样本中相应 RNA 的丰度。通路是一组共同参与某项功能的基因。</p>
+<p>表达矩阵每行一个基因，每列一个样本。基因集列出每条通路的成员。</p>
+<p>PathwaySpectra 将提供的通路（Known）与从数据中发现的模块（Unknown）一起拟合。通路和模块统称为程序。本次分析使用的通路基因集组成字典。</p>
+<details>
+<summary>
+干扰素应答如何反映在基因表达中？
+</summary>
+<ol type="1">
+<li>干扰素与细胞表面的受体结合。</li>
+<li>JAK 和 STAT 等蛋白传递信号，改变下游基因的表达。</li>
+<li>RNA 测序读出这些基因的表达，PathwaySpectra 估计它们共同表现出的通路信号。</li>
+</ol>
+</details>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="what-the-three-quantities-are-for"></a> <a id="三个结果各有什么用"></a></p>
+<h2 id="四项核心指标的用途">四项核心指标的用途</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>输出</th>
+<th>是什么</th>
+<th>接下来看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><a href="25-choosing-plots-and-share.html#share-guide">Activity</a></strong></td>
+<td>模型根据一份样本的基因表达估计的通路信号强度。</td>
+<td>在同一次拟合中，检查组间差异是否集中在少数样本。</td>
+</tr>
+<tr>
+<td><strong><a href="25-choosing-plots-and-share.html#share-denominators">Share</a></strong></td>
+<td>这条已知通路的 Activity 占全部已知通路 Activity 总和的百分比。</td>
+<td>Activity 升高时，看看占比是否也升高。</td>
+</tr>
+<tr>
+<td><strong><a href="24-alpha.html#four-quadrants">四象限</a>（ΔShare 和 <a href="24-alpha.html#using-alpha">α</a>）</strong></td>
+<td>哪组的通路占比更高？在相同的占比差值下，“回报”高于预期吗？</td>
+<td>按 A 减 B 看，找“性价比”高的通路，A 组看 Q1，B 组看 Q3。找“性价比”低的，A 组看 Q4，B 组看 Q2。</td>
+</tr>
+<tr>
+<td><strong><a href="29-condition-cost.html#using-condition-cost">Condition cost（CC，κ）</a></strong></td>
+<td>令两组平均 Activity 相等后重新拟合，误差增加了多少？</td>
+<td>CC 较大时，其他成分较难补上这部分差异。优先核查误差增加最多的基因。</td>
+</tr>
+</tbody>
+</table>
+<p>跨组比较时使用同一字典和表达尺度。<a href="25-choosing-plots-and-share.html#share-denominators">第 25 章</a>统一说明各图使用的分母和计算示例。</p>
+
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="what-you-can-explore-after-fitting"></a> <a id="算完之后还能看什么"></a></p>
+<h2 id="拟合后可以探索什么">拟合后可以探索什么</h2>
+<p>用 CSV 核对图上的数值。要换组或换图，在<a href="../../articles/quick-bulk-zh.html#reuse-fit">弹窗</a>中打开 <code>ps_result.rds</code>。</p>
+<p>用自己的数据<a href="17-run-ps.html">拟合</a>后，按<a href="18-plotting.html">绘图教程</a>从通路查到基因。也可先用<a href="15-paired-treatment-workflow.html">配对数据练习</a>。</p>
+<p>字典、联合拟合和公式见<a href="20-model-and-estimands.html">模型与估计目标</a>。</p>
+
+</main></body></html>

@@ -1,0 +1,18 @@
+Record actual `packageVersion("PathwaySpectra")` and check the public interfaces required by the supplied script.
+This task only generates R code: do not read or execute files on my computer; I will run the code locally. The environment report below contains actual information. Choose available public interfaces accordingly. If a package required for this task is missing or a critical interface cannot be confirmed, identify the specific problem and the smallest remedy first. Do not automatically install, upgrade or downgrade software, and do not treat missing unrelated optional packages as a failure of every task.
+Environment report:
+[Paste the complete environment-check output, including the package-version table and sessionInfo()]
+Paths refer to data and result folders, not package libraries. I create them; installing software does not create them.
+
+I am using PathwaySpectra for the first time and want to analyze the public bulk expression matrix and metadata described below.
+Read-only input directory: __INPUT_DIR__
+Existing output directory: __OUTPUT_DIR__
+
+Use GSE196793 PBMC counts. The UTF-8 file expression.csv has 35,156 distinct human gene symbols in its first column (symbol) and 56 sample columns of integer counts. Read metadata.csv as text and keep sample_id, participant_id, visit and gsm. Each of 28 participants has one Pre and one Day3 sample. Preserve sample names such as 0029-0 and 0029-3 with check.names=FALSE. Match samples by sample_id and confirm one sample per participant_id and visit.
+
+Read pinned_hallmark_symbol.rds with readRDS() and supply the resulting list of 50 human Hallmark sets as gene_sets. Normalize all 56 samples together with edgeR TMM, compute linear CPM using effective library sizes and fit once with ps_fit_bulk(expression, gene_sets = sets, species = "human", log = TRUE). Use the default seed and record it. Keep all input rows for the package to filter. Do not log-transform CPM before fitting. Do not supply metadata to ps_fit_bulk. Save ps_result.rds and aligned_metadata.csv in the output directory. Retain all original metadata columns and align rows to expression columns. Leave inputs unchanged.
+
+Check the documented PathwaySpectra interfaces and the local R environment. If you cannot verify a function or argument, state what needs confirmation.
+
+Once the required environment and interfaces are confirmed, reply once with: one sentence saying to run the code in local R Console or RStudio; one complete R code block that you assemble for reading, alignment, normalization, fitting and saving; then a short explanation of output paths and use of the result for extraction or plotting. Do not plot now. You are providing code, not claiming to have executed it on my computer.
+Keep the code concise. Use normal line breaks. Match expression and metadata IDs one-to-one and retain all input samples. If IDs are missing, duplicated or inconsistent, explain and stop; do not silently discard samples by taking an intersection.

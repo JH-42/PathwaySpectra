@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>配对数据练习</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/15-paired-treatment-workflow.html">English</a></nav><main><p><a id="tutorial-page-toc"></a> <a id="tutorial-section-01"></a> <a id="paired-data-exercise"></a></p>
+<h1 id="配对数据练习">配对数据练习</h1>
+<p>本例选用<a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">一项流感疫苗研究</a>中 28 名参与者的外周血单个核细胞（PBMC）样本（<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>）。每人在接种前（Pre）和接种后第 3 天（Day3）随访时各提供一份样本。</p>
+<p>完成<a href="01-installation.html">安装</a>后，将以下三个文件存入 <code>GSE196793_paired</code> 文件夹。在 RStudio 中选择 <strong>Session → Set Working Directory → Choose Directory</strong>，选中这个文件夹。用 <code>getwd()</code> 核对路径。</p>
+<p><a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a>、<a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a>、<a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a></p>
+<p>用 <code>participant_id</code> 匹配样本。交叉表中，每名参与者在基线和随访时都应恰有一份样本。将基线和随访样本一起拟合，作图时用 <code>paired_by</code> 指定配对列。</p>
+<a id="tutorial-section-02"></a>
+<pre class="r"><code>library(PathwaySpectra)
+
+counts &lt;- as.matrix(read.csv(&quot;expression.csv&quot;, row.names = 1, check.names = FALSE))
+metadata &lt;- read.csv(&quot;metadata.csv&quot;, colClasses = &quot;character&quot;, check.names = FALSE)
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+print(table(metadata$participant_id, metadata$visit))
+exp &lt;- edgeR::cpm(edgeR::calcNormFactors(edgeR::DGEList(counts)))
+hallmark &lt;- readRDS(&quot;pinned_hallmark_symbol.rds&quot;)
+psobj &lt;- ps_fit_bulk(exp, gene_sets = hallmark, species = &quot;human&quot;, log = TRUE)
+
+saveRDS(psobj, &quot;ps_result.rds&quot;)
+write.csv(metadata, &quot;aligned_metadata.csv&quot;, row.names = FALSE)
+
+p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;visit&quot;, group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
+  paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
+  type = &quot;delta&quot;, plot_type = &quot;boxplot&quot;)
+print(p)</code></pre>
+<a id="tutorial-section-03"></a><a id="bulk-parameters"></a>
+<p><img src="../../assets/paired/paired_ifng_delta.png" alt="28 名参与者的 IFN-γ 响应通路 Activity 配对差值" width="647"></p>
+<p>每个点表示一名参与者的 IFN-γ 响应通路 Activity 在接种后第 3 天与接种前的差值（Day3 − Pre）。28 人中有 19 人的差值为正，中位差为 +0.0511。</p>
+<a id="tutorial-section-04"></a>
+<p><a href="../../data/matrix_demo_symbol/README.html">数据说明</a> · <a href="16-full-reproduction.html">从原始计数复现</a> · <a href="18-plotting.html">读图</a></p>
+</main></body></html>

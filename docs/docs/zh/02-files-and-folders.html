@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>管理输入文件</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/02-files-and-folders.html">English</a></nav><main><p><a id="keep-the-two-input-files-together"></a> <a id="把两份输入文件放在一起"></a></p>
+<h1 id="把两个输入文件放在一起">管理输入文件</h1>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="../en/02-files-and-folders.html">English</a></p>
+<!-- tutorial-navigation:end -->
+<h2 id="riaz-inputs">首页的 Riaz 示例</h2>
+<p>运行<a href="../../articles/home-zh.html#usage">首页的 Riaz 示例</a>时，请新建 <code>riaz_paper</code> 文件夹，放入 <a href="../../scripts/quick_start.R" download>quick_start.R</a>、<a href="../../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a>、<a href="../../data/riaz_paper/metadata.csv" download>metadata.csv</a> 和 <a href="../../data/riaz_paper/hallmark.rds" download>hallmark.rds</a>。在该目录运行脚本，导出 <code>activity.png</code>、<code>activity.csv</code>、<code>market.png</code> 和 <code>market.csv</code>。</p>
+<p>在 RStudio 中选择 <strong>Session → Set Working Directory → Choose Directory</strong>，选中存放这些文件的文件夹。打开 <code>quick_start.R</code>，点击 <strong>Source</strong>。</p>
+<h2 id="paired-inputs">GSE196793 配对练习</h2>
+<p>请将<a href="../../PUBLIC_DATA_INPUTS.html#paired">配对练习的文件</a>另存到一个文件夹。两个示例都有名为 <code>metadata.csv</code> 的样本表，其中的样本编号不同。</p>
+<ol type="1">
+<li>先建一个 <code>PS_learning</code> 文件夹，再为这项练习建子文件夹 <code>GSE196793_paired</code>。</li>
+<li>把配对练习的表达表、样本表和 <code>pinned_hallmark_symbol.rds</code> 存到这个子文件夹，保留原文件名。</li>
+<li>打开<a href="15-paired-treatment-workflow.html">配对数据练习</a>，将代码保存为 R 脚本（<strong>File → New File → R Script</strong>）。</li>
+<li>在 <strong>Session → Set Working Directory → Choose Directory</strong> 选择 GSE196793_paired 文件夹，点击 <strong>Source</strong>。<a href="18-plotting.html">绘图</a>时会用到 <code>ps_result.rds</code> 和 <code>aligned_metadata.csv</code>。</li>
+</ol>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>文件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expression.csv</code></td>
+<td>原始计数矩阵，第一列是基因 Symbol，其余每列对应一份 PBMC 样本。</td>
+</tr>
+<tr>
+<td><code>metadata.csv</code></td>
+<td>每个样本对应的参与者、随访时间点及其他信息。</td>
+</tr>
+<tr>
+<td><code>.R</code></td>
+<td>包含 R 指令的脚本文件，例如第 3 步中保存的脚本。</td>
+</tr>
+<tr>
+<td><code>.rds</code></td>
+<td>已保存的 R 结果文件，后续可随时重新读入。</td>
+</tr>
+</tbody>
+</table>
+<p>脚本用 UTF-8 保存。参见<a href="19-excel-to-input.html">Excel 转换与基因 ID 保护</a>、<a href="03-input-formats.html">输入准备</a>和<a href="10-glossary.html">术语表</a>。</p>
+<details>
+<summary>
+供 AI 协助使用的路径
+</summary>
+<p><a id="tutorial-section-01"></a></p>
+<p><a id="tell-the-ai-where-your-input-and-output-folders-are"></a> <a id="给-ai-填写输入和结果路径"></a></p>
+<h2 id="告诉-ai-输入和输出文件夹的位置">告诉 AI 输入和输出文件夹的位置</h2>
+<p>为 AI 准备输入和输出文件夹，例如：</p>
+<pre class="text"><code>PS_learning/GSE196793_paired/    放 expression.csv、metadata.csv 和 pinned_hallmark_symbol.rds
+PS_learning/GSE196793_paired_results/   保存新结果</code></pre>
+<p>从资源管理器或 Finder 复制路径。在 R 字符串中输入 Windows 路径时，Windows 路径里的反斜杠可写成正斜杠，例如 <code>C:/Users/你的用户名/PS_learning</code>。</p>
+<p>在提示词中，将 <code>__INPUT_DIR__</code> 替换为输入文件夹路径，将 <code>__OUTPUT_DIR__</code> 替换为结果文件夹路径。</p>
+</details>
+
+</main></body></html>

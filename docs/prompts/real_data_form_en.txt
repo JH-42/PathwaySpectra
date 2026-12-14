@@ -1,0 +1,32 @@
+Use the installed PathwaySpectra package. Prepare a ps_quick_bulk() call using this form, naming the sample and group columns explicitly. Route: [web or local].
+
+PROJECT_DIR: [absolute existing project folder]
+INPUT_FILES: input/expression.csv; input/metadata.csv
+SAMPLE_COLUMN: exact sample ID column
+INPUT_SCALE: [counts / CPM / TPM / FPKM / log2_CPM_plus1 / log2_TPM_plus1]
+UNIT_PROVENANCE: [quantifier/output and exact filtering/normalization/log history]
+SPECIES: [human or mouse]
+GENE_IDS_AND_ANNOTATION: [type, annotation version, documented mapping policy]
+GROUP_COLUMN: [exact metadata column]
+REFERENCE: [exact label]
+COMPARISON: [exact label]
+DICTIONARY: [absolute matching-ID GMT path, or supported preset]
+DICTIONARY_ID_MATCH: [same species/ID type and how confirmed]
+BIOLOGICAL_UNIT: [what each sample column represents]
+GROUP_SAMPLE_COUNTS: [reference n, comparison n]
+DESIGN: [independent biological replicates; unpaired; exactly two groups]
+TECHNICAL_REPLICATES_PAIRING_BATCH_COVARIATES: [absent or required handling]
+LOW_COUNT_FILTERING: [default group-aware filterByExpr, or documented alternative]
+FPKM_COMPLETE_COMPARABLE_GENE_UNIVERSE: [TRUE with provenance, or not applicable]
+R_AND_PS_SETUP: [R and PS dependencies already installed normally]
+
+Ask for any missing fact that changes preparation or interpretation. If pairing,
+repeated measures, unresolved technical replicates or required covariate adjustment
+make this simple starter unsuitable, stop and identify the study-specific need.
+Do not guess units/independence from numeric values or sample counts.
+
+Use input_type = "counts" for counts, "cpm_tpm" for linear CPM/TPM or "log2" for log2(CPM+1) or log2(TPM+1). For FPKM, confirm that the table covers the complete comparable gene universe, then convert to TPM before calling ps_quick_bulk().
+Web: provide the R call for me to run locally. Local: run that call from PROJECT_DIR and report its output folder and generated figures and tables. For a separate script, use Rscript with the file you saved.
+
+Expression and metadata files
+expression.csv has one header row; read its first column by position as text gene identifiers. Its first heading may vary (gene_id is only one example); remaining headings are actual sample IDs. Declare the ID system in GENE_IDS_AND_ANNOTATION, not from the heading. Use SAMPLE_COLUMN to name the sample ID column in metadata.csv. GROUP_COLUMN and REFERENCE/COMPARISON must match real metadata fields and values; they are not ignored expression headers.

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reproducing the LPS time course in mouse bone marrow</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/26-my-data-workflow.html">中文</a></nav><main>
+<a id="check-the-matrix-and-gene-dictionary-before-fitting"></a>
+<p><a id="paper-bone-marrow-lps"></a></p>
+<h1 id="from-raw-counts-to-the-mouse-bone-marrow-lps-time-course">Reproducing the LPS time course in mouse bone marrow</h1>
+<p>Use raw counts from 27 mouse bone marrow libraries (GSE224127) to reproduce the time courses of two Unknown modules in Fig. 2b of the PathwaySpectra paper.</p>
+<table>
+<thead>
+<tr>
+<th>Days after LPS</th>
+<th style="text-align: right;">0</th>
+<th style="text-align: right;">0.25</th>
+<th style="text-align: right;">0.5</th>
+<th style="text-align: right;">1</th>
+<th style="text-align: right;">2</th>
+<th style="text-align: right;">3</th>
+<th style="text-align: right;">5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mice</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+<p><a id="paper-inputs"></a></p>
+<h2 id="download-the-files">Download the files</h2>
+<p>Save the four files from <a href="../../PUBLIC_DATA_INPUTS.html#lps-paper">Example data downloads</a> and the <a href="../../scripts/lps_paper_replay.R">R script</a> in one folder. Set it as the RStudio working directory, open the script and click <strong>Source</strong> to plot the time course. <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE224127">GEO GSE224127</a></p>
+<h2 id="convert-counts-to-cpm">Convert counts to CPM</h2>
+<p>The paper estimated TMM across 351 libraries from 13 tissues. Reuse the saved effective library sizes for bone marrow and select the 8,293 genes retained in the paper.</p>
+<pre class="r"><code>counts &lt;- as.matrix(read.csv("expression_counts.csv.gz",
+                             row.names = 1, check.names = FALSE))
+paper_input &lt;- readRDS("BM_paper_input.rds")
+effective_sizes &lt;- paper_input$effective_library_size[colnames(counts)]
+linear_cpm &lt;- edgeR::cpm(counts, lib.size = effective_sizes, log = FALSE)
+linear_cpm &lt;- linear_cpm[rownames(paper_input$linear_cpm), , drop = FALSE]
+all.equal(linear_cpm, paper_input$linear_cpm)</code></pre>
+<p><a id="paper-replay"></a></p>
+<h2 id="run-pathwayspectra-and-plot">Run PathwaySpectra and plot</h2>
+<pre class="r"><code>set.seed(12345)
+fit &lt;- PathwaySpectra::ps_fit_bulk(linear_cpm, gene_sets = paper_input$hallmark,
+                                  species = "mouse", num_cores = 2)</code></pre>
+<p><a id="paper-result"></a></p>
+<h2 id="read-the-plot">Activity of two bone marrow modules after LPS treatment</h2>
+<p><img src="../../data/lps_paper/observed_activity.png" alt="Changes in Activity for two bone marrow Unknown modules across seven measured time points after LPS" width="815"></p>
+<p>By day 3, the two modules had changed in opposite directions from day 0. Activity rose by 2.50 standard deviations in module 1 and fell by 1.90 in module 2.</p>
+<details id="optional-two-group">
+<summary>
+Compare two groups of mice using raw counts
+</summary>
+<p>This exercise compares four untreated mice (day 0) with four mice 0.5 days after LPS. Filter and TMM-normalize these eight samples together, then fit them separately from the full time course. The figures and source tables below come from this eight-sample fit.</p>
+<h2 id="my-counts-table-from-input-to-the-first-plot">From raw counts to the first plot</h2>
+<p><a href="../../PUBLIC_DATA_INPUTS.html#mouse-lps">Download the raw counts and sample table for these eight mice</a>.</p>
+<p>If you already have a normalized expression table, follow the <a href="27-quickstart.html#bulk-csv">CSV instructions in Chapter 27</a>.</p>
+<p>The two groups here consist of independent mice. For matched samples, see the <a href="15-paired-treatment-workflow.html">paired-data exercise in Chapter 15</a>.</p>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="../zh/26-my-data-workflow.html">中文</a></p>
+<details>
+<summary>
+Activity and Share in the two-group comparison
+</summary>
+<p>Use Activity for group differences and <code>ps_known_coefficient_share()</code> for Share. See <a href="25-choosing-plots-and-share.html#share-guide">Chapter 25</a> for plot denominators.</p>
+</details>
+<p><a href="#prepare">Prepare</a> · <a href="#run">Run</a> · <a href="#read-plot">Read the plot</a> · <a href="#test-choice">Choose a test</a> · <a href="#gene-tests">Member genes</a> · <a href="#reporting">Two-group results</a> · <a href="#errors">Errors</a></p>
+<p><a id="prepare"></a></p>
+<h2 id="prepare-two-files">Prepare two files</h2>
+<p>Save <code>expression.csv</code> and <code>metadata.csv</code> in a folder named <code>GSE224127_LPS</code>.</p>
+<p>Follow the <a href="01-installation.html">installation guide</a> to install PathwaySpectra and edgeR. The <a href="../../data/mouse_lps/README_EN.html">data record</a> describes the two files.</p>
+<p>The first column of the count table holds case-sensitive mouse gene symbols. Each of the next eight columns contains counts for one mouse. Each row of the sample table describes one mouse.</p>
+<p>For your own table, select one gene ID column and the sample count columns.</p>
+<p>If you are new to RStudio, see the <a href="01-installation.html#real-ui-help">screenshots in Chapter 1</a>.</p>
+<p><a id="run"></a></p>
+<h2 id="run-in-order">Run in order</h2>
+<p>Select <code>expression.csv</code> when prompted. Results go in a new folder beside it.</p>
+<pre class="r"><code>library(PathwaySpectra)
+expression_file &lt;- file.choose()
+input_dir &lt;- dirname(expression_file)
+dat &lt;- read.csv(expression_file, check.names = FALSE, colClasses = &quot;character&quot;)
+gene_id &lt;- dat[[1]]
+sample_ids &lt;- c(paste0(&quot;BM_d0_&quot;, 1:4), paste0(&quot;BM_d0.5_&quot;, 9:12))
+counts &lt;- as.matrix(dat[, sample_ids, drop = FALSE])
+storage.mode(counts) &lt;- &quot;double&quot;
+rownames(counts) &lt;- gene_id
+dim(counts)</code></pre>
+<p><strong>Check the dimensions.</strong> The example has 53,468 rows and eight columns. When you use your own data, give <code>sample_ids</code> the sample column names from your table.</p>
+<pre class="r"><code>metadata &lt;- read.csv(file.path(input_dir, &quot;metadata.csv&quot;),
+                     colClasses = &quot;character&quot;, check.names = FALSE)
+
+# Put the sample information in the same order as the expression matrix columns.
+metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
+rownames(metadata) &lt;- metadata$sample_id
+
+# Read group labels from the sample sheet.
+group &lt;- factor(metadata$group, levels = c(&quot;d0&quot;, &quot;d0.5&quot;))
+table(group)</code></pre>
+<p>Check that there are four mice each in d0 and d0.5 and that the sample table follows the column order of the expression matrix. For your own data, use the expression column names for <code>sample_ids</code> and record the groups in the <code>group</code> column of <code>metadata.csv</code>. Update <code>levels</code> and specify the reference (<code>group.2</code>) and comparison (<code>group.1</code>) in the plots and tests. Keep the raw counts for edgeR tests.</p>
+<pre class="r"><code>y &lt;- edgeR::DGEList(counts = counts)
+keep &lt;- edgeR::filterByExpr(y, group = group)
+y &lt;- y[keep, , keep.lib.sizes = FALSE]
+y &lt;- edgeR::calcNormFactors(y, method = &quot;TMM&quot;)
+exp &lt;- edgeR::cpm(y, log = FALSE, normalized.lib.sizes = TRUE)
+c(before = nrow(counts), after = nrow(exp))</code></pre>
+<p><strong>The filter should retain 5,800 genes.</strong> Keep raw counts for edgeR. Fit pathways with linear TMM-CPM and <code>log = TRUE</code>, which applies log2(x + 1) once.</p>
+<p>Method citations: <a href="https://doi.org/10.1093/bioinformatics/btp616">edgeR (Robinson, McCarthy &amp; Smyth, 2010)</a> · <a href="https://doi.org/10.1186/gb-2010-11-3-r25">TMM (Robinson &amp; Oshlack, 2010)</a>.</p>
+<pre class="r"><code>mh &lt;- if (&quot;collection&quot; %in% names(formals(msigdbr::msigdbr))) {
+  msigdbr::msigdbr(species = &quot;Mus musculus&quot;, collection = &quot;H&quot;)
+} else {
+  msigdbr::msigdbr(species = &quot;Mus musculus&quot;, category = &quot;H&quot;)
+}
+gene_sets &lt;- split(mh$gene_symbol, mh$gs_name)
+c(matched = sum(rownames(exp) %in% unique(unlist(gene_sets))),
+  total = nrow(exp))
+head(setdiff(rownames(exp), unique(unlist(gene_sets))))
+packageVersion(&quot;msigdbr&quot;)</code></pre>
+<p>Mouse Hallmark uses orthologs of human gene sets. If few genes match, check the species, gene IDs and database version.</p>
+<p>Gene-set source: <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, package citation)</a>.</p>
+<p><a id="check-matrix-and-dictionary"></a></p>
+<h2 id="fit-plot-and-save-the-results">Fit, plot and save the results</h2>
+<p>To reproduce the figures, download the <a href="../../scripts/pinned_hallmark_mouse_7.5.1.rds">fixed mouse Hallmark list (msigdbr 7.5.1)</a> to <code>input_dir</code> and run <code>gene_sets &lt;- readRDS(file.path(input_dir, "pinned_hallmark_mouse_7.5.1.rds"))</code> before this block.</p>
+<pre class="r"><code># Keep seed = 1 to reproduce the figures and tables shown below.
+psobj &lt;- ps_fit_bulk(exp, gene_sets = gene_sets, species = &quot;mouse&quot;,
+                     log = TRUE, seed = 1, num_cores = 1)
+print(length(ps_pathways(psobj, &quot;known&quot;)))
+print(setdiff(names(gene_sets), ps_pathways(psobj, &quot;known&quot;)))
+
+# Plot the change from d0 to d0.5.
+p &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                     group.1 = &quot;d0.5&quot;,
+                     diff_stat = &quot;mean&quot;, test = &quot;none&quot;, top_n = 8)
+print(p)
+
+# Save the figure and results.
+out_dir &lt;- file.path(input_dir, paste0(&quot;PS_results_&quot;, format(Sys.time(), &quot;%Y%m%d_%H%M%S&quot;)))
+dir.create(out_dir)
+saveRDS(psobj, file.path(out_dir, &quot;ps_result.rds&quot;))
+saveRDS(gene_sets, file.path(out_dir, &quot;gene_sets_used.rds&quot;))
+saveRDS(mh, file.path(out_dir, &quot;msigdbr_source.rds&quot;))
+write.csv(metadata, file.path(out_dir, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
+write.csv(attr(p, &quot;ps_data&quot;), file.path(out_dir, &quot;pathway_effects.csv&quot;), row.names = FALSE)
+ggplot2::ggsave(file.path(out_dir, &quot;pathway_effects.png&quot;), p,
+                width = 9, height = 8, dpi = 600, bg = &quot;white&quot;)
+write.csv(data.frame(gene_id = rownames(counts), kept = keep),
+          file.path(out_dir, &quot;gene_filter.csv&quot;), row.names = FALSE)
+write.csv(y$samples, file.path(out_dir, &quot;TMM_factors.csv&quot;))
+writeLines(capture.output(sessionInfo()), file.path(out_dir, &quot;sessionInfo.txt&quot;))
+out_dir</code></pre>
+<p>Open <code>pathway_effects.png</code> in the output folder to compare pathways.</p>
+<details>
+<summary>
+Duplicate gene symbols or missing gene names
+</summary>
+<p>Confirm duplicate IDs refer to the same gene in the original annotation. Resolve missing IDs separately.</p>
+<pre class="r"><code>toy &lt;- matrix(c(2, 3, 7, 4, 5, 9), nrow = 3,
+              dimnames = list(c(&quot;Stat1&quot;, &quot;Stat1&quot;, &quot;Irf1&quot;), c(&quot;A&quot;, &quot;B&quot;)))
+rowsum(toy, group = rownames(toy), reorder = FALSE)
+# Stat1: A=5, B=9; Irf1: A=7, B=9</code></pre>
+<p>Sum duplicate counts before filtering and TMM. For linear CPM or TPM, use <code>duplicate_genes = "sum"</code>. Alternatively, <code>"max_mean"</code> retains the row with the highest mean, taking the first on a tie. The default stops with an error when IDs are duplicated.</p>
+</details>
+<p><a id="read-plot"></a></p>
+<h2 id="read-the-first-plot">Read the first plot</h2>
+<p><img src="../../assets/lps/lps_effect_top8.png" alt="Mean differences in bone marrow pathway Activity between LPS-treated and untreated mice at 12 hours, four per group" width="569"></p>
+<p>The plot shows the eight largest changes. Find effect sizes and intervals for all 50 Known pathways in the <a href="../../assets/lps/lps_effect_top8_full.csv">Complete source table</a>.</p>
+<p>The x-axis shows the mean Activity difference (d0.5 minus d0). Point size shows its magnitude. With <code>diff_stat = "median"</code>, both use the median difference.</p>
+<details>
+<summary>
+Technical note: what do g and the 95% interval estimate?
+</summary>
+<p>Point labels give the small-sample effect size Hedges’ g. The 28-pair example in Chapter 16 labels paired Cohen&rsquo;s <em>d</em>. The table gives unadjusted 95% intervals for the population standardized effect from the noncentral t distribution. <a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">method reference</a></p>
+</details>
+<p><code>group.1 = "all_others"</code> compares each other group with d0. Here the comparison group is d0.5.</p>
+<pre class="r"><code>target &lt;- &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;
+ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;, pathways = target, type = &quot;delta&quot;, group.1 = &quot;all_others&quot;)
+boxplot(psobj$analysis_activity[, target] ~ group, ylab = &quot;Activity&quot;)
+stripchart(psobj$analysis_activity[, target] ~ group, vertical = TRUE, add = TRUE, method = &quot;jitter&quot;, pch = 16)</code></pre>
+<p>With four mice per group, read each group mean and interval alongside individual values.</p>
+<p><a id="test-choice"></a></p>
+<h2 id="if-you-need-p-values">If you need P values</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Starting point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3–5 independent replicates per group</td>
+<td>Start with <code>test = "none"</code>: look at effect sizes, intervals and each sample; if you need P values, consider <code>"limma"</code></td>
+</tr>
+<tr>
+<td>At least six independent replicates per group</td>
+<td>Choose between limma and Wilcoxon based on your question and the data’s distribution, not on which one gives more significant results</td>
+</tr>
+<tr>
+<td>Genuine before/after pairs</td>
+<td>Add the recorded <code>paired_by</code>; look at each pair’s difference first, and remember the number of independent samples is the number of pairs</td>
+</tr>
+<tr>
+<td>Batches, litters, repeated measures or several factors</td>
+<td>You need a model that matches the design; the package’s simple two-group and paired tests don’t adjust for these</td>
+</tr>
+</tbody>
+</table>
+<p>The table shows how small a two-sided Wilcoxon P value can be at each sample size in two idealized cases, using the normal approximation with continuity correction. The independent groups are completely separated without ties. The paired differences are positive and equal.</p>
+<table>
+<colgroup>
+<col style="width: 27%" />
+<col style="width: 36%" />
+<col style="width: 36%" />
+</colgroup>
+<thead>
+<tr>
+<th>n per group or number of pairs</th>
+<th style="text-align: right;">Unpaired P, separated groups with no ties</th>
+<th style="text-align: right;">Paired P, equal positive differences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3</td>
+<td style="text-align: right;">0.081</td>
+<td style="text-align: right;">0.149</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align: right;">0.0304</td>
+<td style="text-align: right;">0.072</td>
+</tr>
+<tr>
+<td>5</td>
+<td style="text-align: right;">0.012</td>
+<td style="text-align: right;">0.037</td>
+</tr>
+</tbody>
+</table>
+<p>The smallest exact two-sided P value is 0.1 for 3 versus 3 independent samples and 0.0625 for five pairs.</p>
+<p>If limma is missing, run <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code> before the next block.</p>
+<pre class="r"><code>p_limma &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                           group.1 = &quot;d0.5&quot;,
+                           diff_stat = &quot;mean&quot;, test = &quot;limma&quot;, top_n = 8)
+print(p_limma)
+p_bh &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;,
+                        group.1 = &quot;d0.5&quot;,
+                        diff_stat = &quot;mean&quot;, test = &quot;limma&quot;, use_fdr = TRUE)</code></pre>
+<p>Pathway plots show raw P values by default. Use <code>use_fdr = TRUE</code> to display BH q values or <code>test = "none"</code> to skip testing.</p>
+<a id="real-data-check"></a>
+<details>
+<summary>
+What did the pathway tests show in these mice?
+</summary>
+<p>With four mice per group, no pathway was significant with the Wilcoxon test after BH adjustment. This example uses limma, as shown in the table for 3–5 replicates per group.</p>
+<p><a href="../../data/mouse_lps/README_EN.html">Input and version records</a> · <a href="../../scripts/lps_quick_start.R">Runnable script</a></p>
+</details>
+<p><a id="gene-tests"></a></p>
+<h2 id="which-member-genes-differ">Which member genes differ?</h2>
+<pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
+  group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;limma&quot;, pathway = target)
+saveRDS(gene_markers, file.path(out_dir, &quot;gene_markers.rds&quot;))
+ps_gene_plot(gene_markers, pathway = target, type = &quot;lollipop&quot;)
+ps_gene_plot(gene_markers, pathway = target, genes = c(&quot;Nfkbia&quot;, &quot;Tnfaip3&quot;), type = &quot;boxplot&quot;)
+
+write.csv(gene_markers$table, file.path(out_dir, &quot;gene_DE_all.csv&quot;), row.names = FALSE)
+deg &lt;- subset(gene_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FALSE)</code></pre>
+<p>Run <code>ps_find_markers()</code> once, then select pathways and plots with <code>ps_gene_plot()</code>. Gene plots show BH q values by default.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th><code>method</code></th>
+<th>Input and purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"limma"</code> (default)</td>
+<td>PathwaySpectra-retained log expression; trend+robust empirical Bayes</td>
+</tr>
+<tr>
+<td><code>"edger"</code></td>
+<td>Original raw counts, low-expression filtering, TMM normalization and robust quasi-likelihood fitting</td>
+</tr>
+<tr>
+<td><code>"wilcoxon"</code></td>
+<td>Rank test on retained expression; exact inference is available for small untied samples</td>
+</tr>
+<tr>
+<td><code>"welch_t"</code></td>
+<td>Welch test on retained expression; a paired t-test when genuine pairing is specified</td>
+</tr>
+</tbody>
+</table>
+<p>limma models the retained genes and adjusts across all testable genes before selecting pathway members. The x-axis shows the difference in mean log2(TMM CPM + 1). Point size gives the absolute standardized effect.</p>
+<p>Gene-test citation: <a href="https://doi.org/10.1093/nar/gkv007">limma (Ritchie et al., 2015)</a>.</p>
+<p>With only <code>psobj</code> or normalized expression, use the limma analysis above.</p>
+<details>
+<summary>
+Optional: use edgeR only with raw counts from the same samples
+</summary>
+<p>For edgeR gene tests, supply raw counts with samples and gene IDs matching the fit.</p>
+<pre class="r"><code># counts is the original count matrix retained at the start
+count_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
+  group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;edger&quot;,
+  counts = counts, pathway = target)
+write.csv(count_markers$table, file.path(out_dir, &quot;gene_counts_DE_all.csv&quot;), row.names = FALSE)
+count_deg &lt;- subset(count_markers$table, !is.na(q_value) &amp; q_value &lt; 0.05)
+write.csv(count_deg, file.path(out_dir, &quot;gene_counts_DE_BH005.csv&quot;), row.names = FALSE)
+ps_gene_plot(count_markers, pathway = target, type = &quot;lollipop&quot;)</code></pre>
+<p>edgeR applies <code>filterByExpr</code>, TMM and quasi-likelihood testing. BH adjustment covers testable genes with finite P values. The table’s logFC comes from the count model. The plotted mean difference uses the fit’s expression scale. For covariates see <a href="https://bioconductor.org/packages/release/bioc/html/edgeR.html">edgeR documentation</a> and <a href="https://bioconductor.org/packages/release/bioc/vignettes/limma/inst/doc/usersguide.pdf">limma User’s Guide</a>.</p>
+<p>Raw-count QL gene-test citation: <a href="https://doi.org/10.1093/bioinformatics/btp616">edgeR (Robinson, McCarthy &amp; Smyth, 2010)</a>. See the edgeR User’s Guide for the pipeline-specific references.</p>
+</details>
+<p>For studies large enough to estimate α, follow <a href="14-technical-reference.html#gene-de-export">export and alpha sensitivity</a>.</p>
+<p><a id="reporting"></a></p>
+<p><a id="writing-the-analysis-up"></a></p>
+<h2 id="two-group-results">Two-group results</h2>
+<p>At 0.5 days after LPS, mean bone marrow TNF-α/NF-κB Activity was 3.077, compared with 2.154 in untreated mice (four mice per group). The difference was +0.924 Activity units (BH q = 1.05 × 10⁻⁵). The member gene Nfkbia was also higher (edgeR, log2 fold change +1.91, BH q = 3.92 × 10⁻¹²).</p>
+<p>Result tables: <a href="../../assets/lps/TNFA_PATHWAY_CURRENT.csv">TNFA pathway</a>, <a href="../../assets/lps/lps_pathway_limma_current_full.csv">all 50 pathway tests</a>, <a href="../../assets/lps/NFKBIA_CURRENT.csv">Nfkbia</a>, <a href="../../assets/lps/gene_counts_DE_current_all.csv.gz">all retained gene tests (CSV.gz)</a>.</p>
+<p><a id="errors"></a></p>
+<h2 id="troubleshoot-input-errors">Troubleshoot input errors</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Input situation</th>
+<th>Error message</th>
+<th>Check first</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row names changed to ENSMUSG style, used with the human Symbol Hallmark</td>
+<td><code>no Known pathway has a gene passing detection QC</code></td>
+<td>Both the ID type and the species are wrong; get matching annotation or gene sets</td>
+</tr>
+<tr>
+<td>Mouse Symbols changed to lowercase, used with the human Hallmark</td>
+<td>Same as above</td>
+<td>Keep the original letter case and choose the correct species</td>
+</tr>
+<tr>
+<td>Table transposed to 8 samples × 5,800 genes, used with the mouse Hallmark</td>
+<td><code>too few genes pass sample-aware detection QC</code></td>
+<td>Turn it back to genes by samples</td>
+</tr>
+<tr>
+<td>Row names changed to ENSMUSG style with a <code>.5</code> suffix, used with the human Symbol Hallmark</td>
+<td><code>no Known pathway has a gene passing detection QC</code></td>
+<td>Don’t blame the suffix alone; check the ID type and species first</td>
+</tr>
+</tbody>
+</table>
+<p>For empty or duplicate IDs, check the original gene annotation or sample sheet. Resolve missing or negative expression in the input table. edgeR QL uses raw integer counts. Bulk fitting uses linear CPM or TPM.</p>
+<details>
+<summary>
+Gene-testing boundaries for single-cell or spatial data
+</summary>
+<p>For treatment comparisons with single-cell or spatial data, aggregate raw counts by independent sample or donor and use that as the unit of replication.</p>
+</details>
+</details>
+<script>function revealOptionalLps(){let id;try{id=decodeURIComponent(window.location.hash.slice(1));}catch{return;}const target=document.getElementById(id);if(target){for(let node=target;node;node=node.parentElement){if(node.tagName==="DETAILS"){node.open=true;}}}}window.addEventListener("hashchange",revealOptionalLps);revealOptionalLps();</script>
+</main></body></html>

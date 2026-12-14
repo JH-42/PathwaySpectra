@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparing Excel tables without corrupting gene IDs</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../index.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/19-excel-to-input.html">中文</a></nav><main><p><a id="prepare-excel-tables-without-damaging-gene-ids"></a></p>
+<h1 id="preparing-excel-tables-without-corrupting-gene-ids">Preparing Excel tables without corrupting gene IDs</h1>
+<p>Work on a copy of the workbook. If you already have CSV files, go to <a href="27-quickstart.html#bulk-csv">the CSV instructions in Chapter 27</a>.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/19-excel-to-input.html">中文</a> · <a href="03-input-formats.html">Input preparation</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On This Page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">Export both tables if your Excel file still has the original gene IDs</a></li>
+<li><a href="#tutorial-section-02">Set ID columns to text when importing CSV or TXT</a></li>
+<li><a href="#tutorial-section-03">What if Excel has converted gene names to dates?</a></li>
+<li><a href="#tutorial-section-04">What information do you need to import a text or Excel file?</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>See <a href="03-input-formats.html">input preparation</a> for expression units and gene IDs, or try the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>.</p>
+<p><a id="tutorial-section-01"></a></p>
+<h2 id="intact-ids-in-xlsx-or-xls-export-two-tables">Export both tables if your Excel file still has the original gene IDs</h2>
+<p>Keep one header row per sheet. In the expression sheet, put gene IDs first and one sample per column. In the sample sheet, use <code>sample_id</code> for the matching column names.</p>
+<ol type="1">
+<li>Open the copy of the workbook and select the <strong>expression worksheet</strong>.</li>
+<li>Select <strong>File → Save As → CSV UTF-8 (Comma delimited)</strong> and name the file <code>expression.csv</code>.</li>
+<li>If Excel asks which worksheet to save, confirm that the expression sheet is active. A CSV export contains only the sheet you selected.</li>
+<li>Return to your saved workbook, select the <strong>sample information worksheet</strong>, and export it as <code>metadata.csv</code>.</li>
+</ol>
+<p>Excel exports the active sheet. <a href="https://support.microsoft.com/en-us/excel/save-a-workbook-to-text-format-txt-or-csv">Microsoft: Save as text or CSV</a></p>
+<p>If the CSV UTF-8 option is missing, as in Excel 2013 for Windows, save each sheet as a CSV. Open it in Notepad and check the sample IDs and group names. Choose <strong>File → Save As</strong>, select <strong>UTF-8</strong> under Encoding and keep the <code>.csv</code> extension.</p>
+<p>Open the CSV in a text editor to check the delimiter, header and IDs. <a href="https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files">Microsoft: Import, export, and delimiters</a></p>
+
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="import-csv-or-txt-with-id-columns-set-to-text"></a></p>
+<h2 id="importing-csv-or-txt-with-id-columns-set-to-text">Importing CSV or TXT with ID columns set to Text</h2>
+<p>Import ID columns as text and expression columns as numeric.</p>
+<ol type="1">
+<li>Select <strong>Data → From Text/CSV</strong>, and verify the encoding and delimiter in the preview window.</li>
+<li>Click <strong>Transform Data</strong> in the preview window.</li>
+<li>If the preview still shows the original IDs, set the ID columns to <strong>Text</strong>. Choose <strong>Replace Current</strong> if prompted. Keep the expression columns numeric.</li>
+<li>If the preview shows dates, find the <strong>Changed Type</strong> step in <strong>Applied Steps</strong> that converted the IDs. Delete that step, check that the original IDs reappear, and set the ID columns to Text. Check the expression columns too. If any contain nonnumeric values, choose a numeric type that preserves the original values, such as Decimal Number for values with a fractional part.</li>
+<li>Check the preview and select <strong>Close &amp; Load</strong>. Compare the numbers of data rows and columns with the original file, then check a few gene IDs and expression values against their source entries. In the tutorial dataset, SEPTIN7 and MARCHF1 are two names you can check. Verify that the sample column names in the expression table match the sample IDs in the metadata in the same order.</li>
+</ol>
+<p>For a previously saved CSV, compare its IDs with the original in a text editor. <a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">Microsoft: Preserve identifiers with Power Query</a></p>
+<p>In Microsoft 365 or Excel 2024 for Windows, change automatic conversions under <strong>File → Options → Data</strong>. <a href="https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers">Microsoft: Versions and settings</a></p>
+<p>If you use Excel’s Text Import Wizard, set ID columns to <strong>Text</strong> in step 3. For manual entry, format cells as text first. <a href="https://support.microsoft.com/en-us/excel/text-import-wizard">Text Import Wizard</a> · <a href="https://support.microsoft.com/en-us/excel/stop-automatically-changing-numbers-to-dates">Format as Text before entering IDs</a></p>
+<p>Import and check these files in Excel. Then choose File → Save As → CSV UTF-8 (Comma delimited) to save <code>expression.csv</code> and <code>metadata.csv</code> separately.</p>
+
+<p><a id="tutorial-section-03"></a></p>
+<p><a id="what-if-gene-names-have-already-become-dates"></a></p>
+<h2 id="what-if-gene-names-have-already-been-converted-to-dates">What if Excel has converted gene names to dates?</h2>
+<p>If you have the original CSV or TSV with intact gene names, read it directly and import the gene ID column as text.</p>
+<p>Alternatively, recover symbols with independently saved Ensembl or Entrez IDs using the original species and annotation release. If those IDs are unavailable, request the source table.</p>
+<p>If you only have human gene symbols that Excel turned into dates, <a href="https://exif.tools/excel-escape-gene#tool">Gene Updater</a> can suggest candidates using HGNC. Scan only the gene symbol column and review the suggestions before exporting. If several symbols match, check the original annotation or an independently saved Ensembl ID.</p>
+<p>Gene symbols beginning with <code>SEPT...</code> or <code>MARCH...</code> are useful places to look for unexpected dates. As HGNC notes, these names may still occur in previous-symbol fields. Follow the annotation conventions used by your gene sets when deciding whether to update a symbol. <strong>An Entrez ID can consist entirely of digits without having been converted by Excel.</strong> <a href="https://www.genenames.org/help/faq/#download-problems">HGNC: Excel and gene symbols</a></p>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-must-txt-or-direct-excel-input-specify"></a></p>
+<h2 id="what-must-be-specified-when-using-txt-or-importing-excel-directly">What information do you need to import a text or Excel file?</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>File</th>
+<th>File details to give when writing import code or asking an AI assistant for help</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSV</td>
+<td>The actual delimiter, file encoding, header structure, and contents of the first column. UTF-8 encoding is recommended here.</td>
+</tr>
+<tr>
+<td>TXT / TSV</td>
+<td>Choose a <strong>tab-delimited</strong> export and record the encoding.</td>
+</tr>
+<tr>
+<td>XLSX / XLS</td>
+<td>The exact <strong>sheet names</strong> for the expression and metadata tables, the header row, and what the first column of each table contains.</td>
+</tr>
+</tbody>
+</table>
+<p>For TXT output, export each sheet as tab-delimited text and name the files <code>expression.txt</code> and <code>metadata.txt</code>. Use the file’s encoding when reading it in R. <a href="https://support.microsoft.com/en-us/excel/save-a-workbook-to-text-format-txt-or-csv">Microsoft: Text formats</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/intl/using-byte-order-marks">Unicode encodings</a></p>
+<p>For XLSX, specify the sheet names, header row, gene ID column and sample ID column. For XLS, export each sheet to CSV first.</p>
+<p>Use the <a href="../../prompts/format_read_web_en.txt">format-reading template</a> to compare IDs, values and order across formats. Practice with the <a href="../../data/matrix_demo_symbol/README_EN.html">paired-data CSVs</a>.</p>
+<p><a href="04-ai-assisted.html">AI help</a></p>
+<details>
+<summary>
+A sample prompt for an AI assistant
+</summary>
+<p><strong>Copy the following to AI and do not run it in R:</strong></p>
+<pre class="text"><code>Inspect my expression and sample tables. Report delimiters, encoding or Excel sheet names; preserve gene and sample IDs as text, verify numeric expression columns, and match sample names one to one. For possible date-converted symbols, list original values and the evidence needed. Do not guess, automatically repair them or overwrite original files.</code></pre>
+</details>
+<p>Once the sample order and identifiers agree, check the expression units and gene sets against <a href="03-input-formats.html">input preparation</a> and import the matrix as shown in <a href="27-quickstart.html#bulk-csv">Chapter 27</a>. For problems reading a table in R, use the AI help route.</p>
+
+
+
+</main></body></html>

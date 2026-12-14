@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>单样本单细胞分析（10x PBMC3k）</title><link rel="stylesheet" href="../../../tutorial.css"></head><body><nav><a href="../../../articles/home-zh.html">教程首页</a><a href="../../../docs/zh/index.html">章节目录</a><a href="../en/07-single-cell-10x.html">English</a></nav><main>
+<p><a id="首次单细胞分析10x-pbmc3k"></a> <a id="first-single-cell-analysis-10x-pbmc3k"></a> <a id="single-cell-pathway-analysis-in-one-donor-10x-pbmc3k"></a> <a id="第一次单细胞分析10x-pbmc3k"></a> <a id="单供体单细胞通路分析10x-pbmc3k"></a></p>
+<h1 id="单样本单细胞分析10x-pbmc3k">单样本单细胞分析（10x PBMC3k）</h1>
+<p>本示例通过 <code>msigdbr</code> 加载人类 Hallmark 基因集，首次加载可能需要联网。</p>
+<p>本章用一名健康供体的公开 <a href="https://www.10xgenomics.com/datasets/3-k-pbm-cs-from-a-healthy-donor-1-standard-1-1-0">10x PBMC3k 数据集</a> 演示如何逐个细胞拟合通路。原始样本含 2,700 个细胞，其中 2,638 个通过质控并参与拟合。</p>
+<p>你将拟合每个细胞中各程序的 Activity（拟合强度），并绘制一张组成柱状图，用单根柱子展示该样本的平均程序组成。<a href="../../../docs/zh/22-single-cell-visualization.html">第 22 章</a>展示了如何按 Seurat 聚类查看这些数值，以及如何在细胞图谱上展示它们。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../../articles/home-zh.html">首页</a> · <a href="../../../docs/zh/index.html">教程目录</a> · <a href="../../../docs/zh/21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/07-single-cell-10x.html">English</a> · <a href="../../../docs/zh/01-installation.html">安装指南</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">1. 准备软件、文件夹和数据</a></li>
+<li><a href="#tutorial-section-02">将 R 指向学习文件夹</a></li>
+<li><a href="#tutorial-section-03">2. 分六步读取、拟合与保存</a></li>
+<li><a href="#tutorial-section-04">3. 绘制组成柱状图</a></li>
+<li><a href="#where-to-look-next">4. 下一步阅读指南</a></li>
+<li><a href="#complete-script">复现组成图及其源数据表</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>你可以直接复用<a href="../../../docs/zh/15-paired-treatment-workflow.html">配对数据练习</a>中的 R 环境。分析前，请确认已安装 Seurat，数据对象中保存了原始计数，每个细胞都有对应的样本标签。</p>
+<p><a id="准备矩阵和-metadata"></a> <a id="tutorial-section-01"></a> <a id="prepare-the-matrix-and-metadata"></a> <a id="1-prepare-the-software-folder-and-data"></a></p>
+<h2 id="1-准备软件文件夹和数据">1. 准备软件、文件夹和数据</h2>
+<p>完成<a href="../../../docs/zh/01-installation.html">安装</a>后，请新建一个专用的学习文件夹，用来存放本示例的所有文件。无论你是手动运行命令，还是交由智能体执行，都可以采用这种目录安排。本教程不要求使用 RStudio。另外，请将单细胞示例与空间示例分开放置在不同的文件夹中，因为这两个流程会生成部分同名的输出文件。</p>
+<p>如果尚未安装 Seurat，请在 R 中运行以下命令：</p>
+<pre class="r"><code>if (!requireNamespace(&quot;Seurat&quot;, quietly = TRUE)) install.packages(&quot;Seurat&quot;)</code></pre>
+<p>接下来，下载本示例所需的两个输入文件。</p>
+<ol type="1">
+<li>在 10x 数据页面上，打开<strong>Output and supplemental files</strong>，下载<strong>Gene / cell matrix (filtered)</strong>（<code>pbmc3k_filtered_gene_bc_matrices.tar.gz</code>），并将其解压到学习文件夹内的 <code>data/pbmc3k</code> 目录中。这里的“Filtered”仅指 10x 筛选保留的细胞条形码，矩阵中存放的依然是原始 UMI 计数。</li>
+<li>下载<a href="../../examples/pbmc3k_metadata.csv">本示例的细胞元数据</a>，并直接保存在学习文件夹的根目录下，文件名为 <code>pbmc3k_metadata.csv</code>。该文件列出了全部 2,700 个原始细胞，其中 <code>cell_id</code> 列保存细胞条形码，<code>sample_id</code> 和 <code>donor_id</code> 列分别记录真实样本编号与本地供体编号。文件中未包含处理分组或细胞类型信息。</li>
+</ol>
+<p>准备完成后，学习文件夹的目录结构应如下所示：</p>
+<pre class="text"><code>你的学习项目/
+  pbmc3k_metadata.csv
+  data/pbmc3k/filtered_gene_bc_matrices/hg19/
+    matrix.mtx
+    genes.tsv
+    barcodes.tsv</code></pre>
+<p>请保持原始文件名不变。该 10x 数据集提供的基因信息文件为 <code>genes.tsv</code>。这些 10x 文件本身不含表头行，因此在第 2 步中请直接使用 10x 专用读取函数，不要像处理常规 bulk 数据那样手动添加 <code>gene_id</code> 表头。处理你自己的数据时，也请先确认哪几列保存基因 ID 和基因符号，并确保细胞元数据与质控后保留的条形码一一对应。</p>
+<p><a id="先让-r-找到学习文件夹"></a> <a id="tutorial-section-02"></a> <a id="point-r-to-the-learning-folder"></a></p>
+<h2 id="将-r-指向学习文件夹">将 R 指向学习文件夹</h2>
+<p>运行下面这行代码，并选择学习文件夹根目录下的 <code>pbmc3k_metadata.csv</code>。请注意，不要选择 <code>data</code> 子文件夹内的文件。</p>
+<pre class="r"><code>setwd(dirname(file.choose()))</code></pre>
+<p>你选中的文件放在哪个文件夹，R 就把那里设为工作目录。从这里出发，R 到 <code>data/pbmc3k</code> 读取表达矩阵，再把两个 RDS 文件存回学习文件夹的顶层。如果使用 RStudio，就把这个学习文件夹设为项目根目录，用本地智能体时，也让它从这里开始。</p>
+<p><a id="读入拟合并保存"></a> 如果还没解压，在 R 指向学习文件夹后运行下列代码，并选刚下载的 PBMC3k 压缩包。</p>
+<pre class="r"><code>dir.create(&quot;data/pbmc3k&quot;, recursive = TRUE, showWarnings = FALSE)
+untar(file.choose(), exdir = &quot;data/pbmc3k&quot;)</code></pre>
+<p><a id="tutorial-section-03"></a> <a id="read-fit-and-save"></a> <a id="2-read-fit-and-save-in-six-steps"></a></p>
+<h2 id="2-分六步读取拟合与保存">2. 分六步读取、拟合与保存</h2>
+<p>请在同一个 R 会话中按顺序运行以下六个步骤。如果使用 RStudio，也可以将这几段代码粘贴到同一个脚本文件中，然后点击 <strong>Source</strong> 运行整个脚本。</p>
+<p><a id="step-1-load-the-packages"></a></p>
+<h3 id="第-1-步加载软件包">第 1 步：加载软件包</h3>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)</code></pre>
+<p>PathwaySpectra 用于拟合程序，Seurat 用于读取 10x 文件并执行质控。</p>
+<p><a id="step-2-read-the-expression-matrix"></a></p>
+<h3 id="第-2-步读取表达矩阵">第 2 步：读取表达矩阵</h3>
+<pre class="r"><code>matrix_dir &lt;- &quot;data/pbmc3k/filtered_gene_bc_matrices/hg19&quot;
+counts &lt;- Read10X(data.dir = matrix_dir)</code></pre>
+<p><code>Read10X()</code> 会一次性读取 <code>matrix.mtx</code>、<code>genes.tsv</code> 和 <code>barcodes.tsv</code> 这三个文件。读入后的 <code>counts</code> 对象保存原始 UMI 计数，其中每一行代表一个基因，每一列代表一个细胞。</p>
+<p><a id="step-3-read-the-cell-information"></a></p>
+<h3 id="第-3-步读取细胞信息">第 3 步：读取细胞信息</h3>
+<pre class="r"><code>metadata &lt;- read.csv(&quot;pbmc3k_metadata.csv&quot;, row.names = 1, check.names = FALSE)
+stopifnot(!anyDuplicated(colnames(counts)), setequal(colnames(counts), rownames(metadata)))</code></pre>
+<p>CSV 文件的第一列保存细胞条形码，读入后会作为行名，因此 <code>metadata</code> 中的每一行都对应一个细胞。这两行代码合起来用于校验条形码。如果 CSV 文件中存在重复的条形码，由于行名必须唯一，<code>read.csv()</code> 会直接报错并停止运行。如果表达矩阵中存在重复条形码，或者矩阵与元数据中的细胞列表并非完全一致，第二行代码就会报错并停止运行。</p>
+<p><a id="step-4-preprocess"></a></p>
+<h3 id="第-4-步预处理">第 4 步：预处理</h3>
+<pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, project = &quot;PBMC3k&quot;, min.cells = 0, min.features = 0, meta.data = metadata[colnames(counts), , drop = FALSE])
+seu[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(seu, pattern = &quot;^MT-&quot;)
+seu &lt;- subset(seu, subset = nFeature_RNA &gt; 200 &amp; nFeature_RNA &lt; 2500 &amp; percent.mt &lt; 5)</code></pre>
+<p>第一行创建 Seurat 对象，并按表达矩阵的列顺序附上细胞元数据。<code>nFeature_RNA</code> 记录每个细胞检出的基因数，<code>percent.mt</code> 记录线粒体基因计数占该细胞总计数的百分比。按这两项指标过滤后，2,700 个细胞中保留了 2,638 个。这些阈值用于复现本数据集的质控结果。分析其他组织时，应根据该批样本的情况选择阈值。</p>
+<p><a id="step-5-fit-pathwayspectra"></a></p>
+<h3 id="第-5-步拟合-pathwayspectra">第 5 步：拟合 PathwaySpectra</h3>
+<pre class="r"><code>psobj &lt;- ps_fit_sc(seu, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = FALSE, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)</code></pre>
+<p><code>ps_fit_sc()</code> 使用人类 Hallmark 预设。由于这里设置了 <code>supercell = FALSE</code>，函数会直接基于原始计数对每个保留的细胞逐一拟合。你无需预先做对数归一化，也不必先运行 PCA 或 UMAP。参数 <code>sample_column</code> 用来指明每个细胞所属的样本，本示例中所有细胞都共用同一个 <code>sample_id</code>。页面下方的完整脚本也使用相同的随机种子 42。</p>
+<p><a id="step-6-save-the-fit"></a></p>
+<h3 id="第-6-步保存拟合结果">第 6 步：保存拟合结果</h3>
+<pre class="r"><code>saveRDS(seu, &quot;seurat_input.rds&quot;)
+saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>当前 R 会话中的拟合结果保存在 <code>psobj</code> 中。如果重新打开了 R，请先运行 <code>psobj &lt;- readRDS("ps_result.rds")</code> 读回结果。</p>
+<p><a id="得到结果后再作图"></a> <a id="tutorial-section-04"></a> <a id="plot-after-obtaining-the-result"></a> <a id="3-plot-the-composition-bar"></a></p>
+<h2 id="3-绘制组成柱状图">3. 绘制组成柱状图</h2>
+<p>下面的绘图代码直接使用当前会话中的 <code>psobj</code>。<code>psobj</code> 中的元数据已与质控后保留的细胞一一对应，因此可直接传入 <code>psobj$metadata</code>。</p>
+<pre class="r"><code>view &lt;- ps_overview_plot(psobj, metadata = psobj$metadata, group.by = &quot;sample_id&quot;,
+                         type = &quot;composition&quot;, top_n = 8, title = &quot;Program composition&quot;, output = &quot;both&quot;)
+print(view$plot)</code></pre>
+<p><img src="../../assets/native/pbmc3k_native_composition.png" alt="原始 PBMC3k 通路组成" width="376"></p>
+<p>图中的每根柱子代表一个样本。本示例只有一个样本，因此图中只有一根柱子。它的数值按以下三步计算得出。</p>
+<ol type="1">
+<li>绘图函数按每条 Known 通路平均分得的表达量百分比排序，取最高的 8 条在柱中各自显示。排序时，每个细胞的分母是该细胞纳入拟合的表达总量。其余已知通路合并为一个分段，保留的 Unknown 模块则合并为另一个分段。</li>
+<li>在每个细胞内部，绘图函数会提取分配给已知通路与保留未知模块的表达量，并将它们重新缩放到 100%。背景（Background）和未分配（Unallocated）部分不计入其中。</li>
+<li>最后，绘图函数对样本中全部 2,638 个细胞的上述百分比取平均值。</li>
+</ol>
+<p>因此，柱子中每个分段的高度，代表该组分在本样本所有细胞中的平均百分比。这根柱子反映的是拟合表达量在各程序之间的分配情况。</p>
+<p>要查看柱状图中各部分的数值，请在 R 控制台运行 <code>view$table</code>。其中的 <code>mean</code> 列给出了每个分段在 2,638 个保留细胞中的平均百分比。</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;pbmc3k_composition.png&quot;, view$plot,
+  width = attr(view$plot, &quot;ps_recommended_width_in&quot;),
+  height = attr(view$plot, &quot;ps_recommended_height_in&quot;),
+  dpi = 600, bg = &quot;white&quot;)</code></pre>
+<p>细胞的 Share 以该细胞的全部 Known Activity 作分母。组成图按表达分配作图。<a href="../../../docs/zh/25-choosing-plots-and-share.html#share-denominators">查看两者定义</a>。</p>
+<p><a id="where-to-look-next"></a> <a id="4-where-to-look-next"></a></p>
+<h2 id="4-下一步阅读指南">4. 下一步阅读指南</h2>
+<p>如果想查看哪些细胞或聚类具有较高的 Activity，可以前往<a href="../../../docs/zh/22-single-cell-visualization.html">单细胞绘图教程</a>。该教程会在同一张 RNA UMAP 上展示每个细胞的 Activity 和 Share，同时提供按聚类绘制的小提琴图以及跨程序热图。图中的聚类均为未注释的 Seurat 聚类编号，请直接使用这些编号，不要为其赋予细胞类型名称。</p>
+<p>同一个 <code>psobj</code> 也可以直接用于绘制<a href="../../../docs/zh/14-technical-reference.html#tutorial-section-05">绘图 API 第 4 至 6 节</a>中的通路图、基因图和表型图。坐标轴的含义见<a href="../../../docs/zh/12-understand-ps.html">结果指南</a>。按细胞、SuperCell 或 spot 拟合，通路图用 <code>test = "none"</code>，基因比较用 <code>method = "none"</code>。</p>
+<p>要在 RNA UMAP 上查看自己的拟合结果，请使用同一次拟合保存的 <code>seurat_input.rds</code> 和 <code>ps_result.rds</code>，再配合第 22 章提供的<a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">坐标表 (CSV.gz)</a>与<a href="../../scripts/render_single_cell_gallery.R">绘图脚本</a>。使用相同版本的人类 Hallmark 和相同参数，可复现第 22 章的 <code>cell_plot_values.csv</code>、<code>selected_pathway_cell_values.csv</code> 和 <code>cluster_pathway_means.csv</code>。如果只想看结果，也可以直接打开第 22 章的<a href="../../../assets/single_cell_gallery/cell_plot_values.csv.gz">细胞坐标和聚类表 (CSV.gz)</a> 与 <a href="../../../assets/single_cell_gallery/selected_pathway_cell_values.csv.gz">逐细胞通路数值表 (CSV.gz)</a>。</p>
+<p>比较不同处理条件时，需要多名供体的数据。采用配对设计时，每名供体都提供两种条件下的样本。<a href="kang-multi-donor.html">来自八名供体的配对样本</a>一章演示了这种分析设计，<a href="../../../docs/zh/17-run-ps.html#multiple-samples">多样本</a>一节则介绍了如何准备你自己的数据对象。</p>
+<a id="complete-script"></a>
+<details>
+<summary>
+复现组成图及其源表
+</summary>
+<p>下面的两个脚本可以复现组成图及其源表中的数值。请将以下文件放入学习文件夹，与之前下载的 <code>pbmc3k_metadata.csv</code> 放在一起：</p>
+<ul>
+<li><a href="../../scripts/run_10x_pbmc3k.R">run_10x_pbmc3k.R</a>，拟合脚本</li>
+<li><a href="../../scripts/plot_10x_pbmc3k.R">plot_10x_pbmc3k.R</a>，绘图脚本</li>
+</ul>
+<p>如果 <code>data/pbmc3k</code> 中没有 10x 压缩包，脚本会自动下载。</p>
+<p>把学习文件夹设为工作目录，在 R Console 依次运行两个脚本。</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;run_10x_pbmc3k.R&quot;))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;plot_10x_pbmc3k.R&quot;))</code></pre>
+
+
+<p>分步运行时，两个 RDS 文件保存在工作目录中。完整脚本把结果保存在 <code>output/pbmc3k/</code>。</p>
+<p>这次运行会逐项复现本章已发布的全部五张表：<a href="../../assets/native/pbmc3k_activity.csv.gz">Activity 表 (CSV.gz)</a>、<a href="../../assets/native/pbmc3k_known_share_percent.csv.gz">Share (CSV.gz)</a>、<a href="../../assets/native/pbmc3k_native_composition.csv">组成表</a>，以及过滤<a href="../../assets/native/pbmc3k_qc_before.csv">前</a>和<a href="../../assets/native/pbmc3k_qc_after.csv">后</a>的质控表。生成的组成图显示的数值也与上图相同。</p>
+<p>官方压缩包的 MD5 校验值为 <code>f76d73bf7a582aaf32b798bcae9574d3</code>。原始矩阵包含 32,738 个基因和 2,700 个细胞，质控后保留 2,638 个细胞。请勿手动修改原始的 <code>genes.tsv</code> 文件。读取工具会自动为重复的基因符号生成唯一名称，Seurat 也会替换名称中的部分字符。拟合脚本会将这些名称变更记录在 <code>feature_map.csv</code> 中，但不会改动计数值。</p>
+<p>输入与质控工具请引用 <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a>。Hallmark 预设来自 <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr（Dolgalev，软件包引用）</a>。请记录 msigdbr 版本，以及可查到的对应 MSigDB 版本。</p>
+<p>10x 基于 CC BY 4.0 许可提供原始矩阵，该矩阵使用 Cell Ranger 1.1.0 处理。</p>
+</details>
+<a id="supercell-dependencies"></a>
+<details>
+<summary>
+更大规模的数据集与 SuperCell 流程
+</summary>
+<p>如果要处理更大规模的数据集，或使用现有的多样本 Seurat 对象，请参阅<a href="../../../docs/zh/17-run-ps.html#multiple-samples">多样本部分</a>。该部分介绍了 RNA 计数层、样本与供体列，以及已包含整合或 Harmony 结果的对象。默认的 <a href="../../../docs/zh/10-glossary.html#supercell">SuperCell</a> 流程需要安装以下软件包，而本节的逐细胞示例不需要。</p>
+<pre class="r"><code>install.packages(c(&quot;remotes&quot;, &quot;devtools&quot;))
+remotes::install_github(&quot;GfellerLab/SuperCell&quot;)
+devtools::install_github(&quot;JSB-UCLA/mcRigor&quot;)</code></pre>
+<p><a href="https://github.com/GfellerLab/SuperCell#installation">SuperCell 安装</a> · <a href="https://github.com/JSB-UCLA/mcRigor#installation">mcRigor 安装</a></p>
+<p>如果你使用了该流程，请引用 <a href="https://doi.org/10.1186/s12859-022-04861-1">SuperCell (Bilous et al., 2022)</a> 来说明<a href="../../../docs/zh/10-glossary.html#metacell">元细胞</a>聚合方法，并引用 <a href="../../../docs/zh/10-glossary.html#mcrigor">mcRigor</a>（<a href="https://doi.org/10.1038/s41467-025-63626-5">Liu &amp; Li, 2025</a>）来说明可疑元细胞的评估方法。</p>
+</details>
+<p>需要 AI 帮忙时，请告诉它矩阵格式、元数据字段和样本来源，具体方法见 <a href="../../../docs/zh/04-ai-assisted.html">AI 指南</a>。如果接下来要分析组织切片，请看<a href="../../../docs/zh/08-spatial-10x.html">第 8 章</a>。</p>
+</main></body></html>

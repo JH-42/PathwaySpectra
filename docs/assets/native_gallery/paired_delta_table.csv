@@ -1,0 +1,3 @@
+"group","pathway","mean_delta","median_delta","se","n","status"
+"Pre","HALLMARK_INTERFERON_GAMMA_RESPONSE",0,0,0,28,"estimable"
+"Day3","HALLMARK_INTERFERON_GAMMA_RESPONSE",0.0352967584831496,0.0510556174332661,0.020005903966355,28,"estimable"

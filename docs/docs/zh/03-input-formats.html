@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>准备表达表和样本表</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/03-input-formats.html">English</a></nav><main><p><a id="prepare-your-expression-table-and-sample-sheet"></a> <a id="准备自己的表达表和样本表"></a></p>
+<h1 id="准备表达表和样本表">准备表达表和样本表</h1>
+<p>表达表和样本表都准备好后，可以直接看第 27 章的 <a href="27-quickstart.html#bulk-csv">bulk 示例</a>。</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/03-input-formats.html">English</a> · <a href="00-start-here.html">从零开始</a> · <a href="10-glossary.html">术语表</a> · <a href="11-from-sequencing-to-ps.html">从测序文件开始</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+本页目录
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">最少需要提供哪些内容？</a></li>
+<li><a href="#tutorial-section-02">表达表是什么样的？</a></li>
+<li><a href="#tutorial-section-03">把基因 ID 与字典匹配</a></li>
+<li><a href="#tutorial-section-04">样本表中的一行代表什么？</a></li>
+<li><a href="#tutorial-section-05">样本表怎么写</a></li>
+<li><a href="#tutorial-section-06">Bulk RNA-seq 的输入格式</a></li>
+<li><a href="#tutorial-section-07">从 Excel 保存</a></li>
+<li><a href="#tutorial-section-08">协助读取你自己的文件</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>先准备一张表达表，以及绘图时要用到的样本信息。如果测序返回的是 <code>.fastq.gz</code> 文件，先查看<a href="11-from-sequencing-to-ps.html">测序交付内容</a>。</p>
+<p>用 Excel 处理表格时，可参照 <a href="19-excel-to-input.html">CSV/TXT 导出与基因 ID 保护</a>操作。如果基因名已经被自动转成了日期，页面里也说明了如何从原始数据恢复。</p>
+<p><a id="tutorial-section-01"></a> <a id="what-is-the-minimum-you-must-provide"></a> <a id="最少要准备什么"></a></p>
+<h2 id="最少需要提供哪些内容">最少需要提供哪些内容？</h2>
+<p>表达表的列名对应样本表中的样本编号。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>你的目标</th>
+<th>最少需要提供的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用公开数据练习</td>
+<td>无需自备数据，直接从<a href="15-paired-treatment-workflow.html">配对数据练习</a>开始即可。</td>
+</tr>
+<tr>
+<td>为自己的 bulk 样本打分</td>
+<td>完整的基因 × 样本矩阵，以及对应的物种、单位、变换方式和基因 ID 类型，再加上匹配的公开基因集或自备 GMT 文件。单独调用 <code>ps_fit_bulk()</code> 时不需要分组元数据。</td>
+</tr>
+<tr>
+<td>分析单细胞或空间数据</td>
+<td>原始 RNA UMI 计数、细胞或 spot ID 以及真实样本 ID，如有记录也一并保留供体 ID。画空间图还需要配套的图像和坐标信息，具体见相应教程。</td>
+</tr>
+</tbody>
+</table>
+<p>预设字典自带通路基因集。配对研究保留供体 ID，技术重复归入原样本。</p>
+<p><a id="tutorial-section-02"></a></p>
+<p><a id="what-does-the-expression-table-look-like"></a> <a id="表达表长什么样"></a></p>
+<h2 id="表达表是什么样的">表达表是什么样的？</h2>
+<p><code>expression.csv</code> 第一列放基因 ID，其余列各放一个样本的表达量，用唯一样本 ID 作表头。</p>
+<p>用 <code>read.csv()</code> 读表时加上 <code>check.names = FALSE</code>，以免 R 把 <code>Pt-01</code> 改成 <code>Pt.01</code>。</p>
+<p>原始计数表中的数字是分配给该基因的读段或片段数。</p>
+<table>
+<thead>
+<tr>
+<th>gene_id</th>
+<th style="text-align: right;">Sample01</th>
+<th style="text-align: right;">Sample02</th>
+<th style="text-align: right;">Sample03</th>
+<th style="text-align: right;">Sample04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TP53</td>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">350</td>
+<td style="text-align: right;">330</td>
+</tr>
+<tr>
+<td>STAT1</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">86</td>
+</tr>
+<tr>
+<td>IRF1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">54</td>
+</tr>
+</tbody>
+</table>
+<p>同一基因可用 Symbol（如 <code>TP53</code>）或 Ensembl 基因 ID 表示。</p>
+<table>
+<thead>
+<tr>
+<th>gene_id</th>
+<th style="text-align: right;">Sample01</th>
+<th style="text-align: right;">Sample02</th>
+<th style="text-align: right;">Sample03</th>
+<th style="text-align: right;">Sample04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ENSG00000141510</td>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">350</td>
+<td style="text-align: right;">330</td>
+</tr>
+<tr>
+<td>ENSG00000115415</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">86</td>
+</tr>
+<tr>
+<td>ENSG00000125347</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">54</td>
+</tr>
+</tbody>
+</table>
+<p>拟合使用通过上游过滤的表达表。保留通路之外的基因，并记录过滤规则。<a href="../../examples/exp_template.csv">表达 CSV 模板</a>中的小数是 TPM 示例。</p>
+<p><a id="reactome-preset"></a> <a id="tutorial-section-03"></a></p>
+<p><a id="match-the-gene-ids-to-a-dictionary"></a> <a id="基因编号怎么和通路名单对上"></a></p>
+<h2 id="把基因-id-与字典匹配">把基因 ID 与字典匹配</h2>
+<p>表达矩阵和字典（本次分析所用的全部通路基因集）的物种与 ID 类型须一致。示例：<a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000141510">TP53</a>、<a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000115415">STAT1</a>、<a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000125347">IRF1</a>。</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>矩阵中的 ID</th>
+<th>可配合使用的字典</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>人类或小鼠基因符号</td>
+<td>对应物种的公开预设（例如 <code>hallmark</code>），或匹配的基因符号 GMT 文件。</td>
+</tr>
+<tr>
+<td>Ensembl 基因 ID</td>
+<td>匹配的 Ensembl GMT 文件或命名 R 列表，也可配合 <code>gene_id_type = "ensembl"</code> 使用 MSigDB 预设。</td>
+</tr>
+<tr>
+<td>Entrez/NCBI ID</td>
+<td>匹配的 Entrez GMT 文件或命名列表，不要直接套用 Symbol 预设。</td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary>
+进阶：Ensembl 基因集、版本号与转录本标识符
+</summary>
+<p>预设有 <code>hallmark</code>、<code>kegg</code>（KEGG Legacy）和 <code>reactome</code>。<code>species = "mouse"</code> 使用 msigdbr 提供的小鼠同源基因。首次读取可能需要联网。</p>
+<p>Reactome 的合并和移除记录见 <code>psobj$fit$reactome_cleanup</code>。拟合后可用 <code>ps_gsea()</code> 分析 GO。</p>
+<p>预设默认匹配 Symbol。若用 Ensembl 基因 ID，设置 <code>gene_id_type = "ensembl"</code>；下面的输入是线性 CPM 或 TPM。</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(
+  expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;,
+  gene_id_type = &quot;ensembl&quot;, log = TRUE
+)</code></pre>
+<p>单细胞、空间和 pseudobulk 拟合同样支持这些预设。自定义 GMT 或列表的成员须直接匹配矩阵行名。</p>
+<p>发现 Unknown 模块时，可按基因 Symbol 前缀排除 <code>MT-</code>、<code>RPL</code>、<code>RPS</code> 等基因。这一步使用 Symbol，Ensembl ID 不含这些前缀。<a href="https://igordot.github.io/msigdbr/reference/msigdbr.html">msigdbr 文档</a></p>
+<p>自备 GMT 或命名列表时，通路和成员的顺序会影响 NMF 从哪里开始。换序带来的差异可能与换随机种子相当。要复现结果，请保存当次使用的基因集顺序和种子。<code>ps_quick_bulk()</code> 会将基因集存成 <code>gene_sets_used.rds</code>。用 <code>gene_sets = readRDS("gene_sets_used.rds")</code> 读回这份列表，可沿用当时的基因集，无需依赖原来的 msigdbr 版本。开始新分析时，可把自己的命名列表按固定顺序排列：</p>
+<pre class="r"><code>gene_sets &lt;- gene_sets[sort(names(gene_sets), method = "radix")]
+gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
+<p><code>ENSG</code>、<code>ENSMUSG</code> 表示基因，<code>ENST</code>、<code>ENSMUST</code> 表示转录本。先将转录本定量汇总到基因。如果要去掉 ID 版本后缀，用副本处理并检查重复。<a href="https://www.ensembl.org/info/genome/stable_ids/index.html">Ensembl 官方说明</a></p>
+</details>
+<p><a id="tutorial-section-04"></a></p>
+<p><a id="what-does-one-metadata-row-represent"></a> <a id="不同数据的样本表每一行代表什么"></a></p>
+<h2 id="样本表中的一行代表什么">样本表中的一行代表什么？</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>数据</th>
+<th>样本表中的一行代表</th>
+<th>用于对齐的唯一键</th>
+<th>需要保留的其他真实信息</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bulk</td>
+<td>一个样本</td>
+<td>sample_id，与表达矩阵的列对应</td>
+<td>患者、分组、时间点</td>
+</tr>
+<tr>
+<td>单细胞</td>
+<td>一个细胞/条形码</td>
+<td>cell_id，与矩阵条形码对应</td>
+<td>sample_id，如有记录还应保留供体字段</td>
+</tr>
+<tr>
+<td>空间</td>
+<td>一个 spot</td>
+<td>spot_id，与矩阵条形码对应</td>
+<td>sample_id 或切片字段，另行保留原始坐标、图像和比例尺文件</td>
+</tr>
+</tbody>
+</table>
+<p>10x 计数保留为稀疏 MTX 或 H5。bulk 用唯一的 <code>sample_id</code> 对齐；单细胞或空间数据用唯一的细胞或 spot ID 对齐，<code>sample_id</code> 可重复。</p>
+<p><a id="tutorial-section-05"></a></p>
+<p><a id="sample-sheets-contain-real-information"></a> <a id="样本表只写真实信息"></a></p>
+<h2 id="样本表怎么写">样本表怎么写</h2>
+<p><code>sample_id</code> 对应表达表的列名，<code>condition</code> 记录分组。</p>
+<table>
+<thead>
+<tr>
+<th>sample_id</th>
+<th>condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sample01</td>
+<td>Control</td>
+</tr>
+<tr>
+<td>Sample02</td>
+<td>Control</td>
+</tr>
+<tr>
+<td>Sample03</td>
+<td>Treated</td>
+</tr>
+<tr>
+<td>Sample04</td>
+<td>Treated</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../../examples/metadata_template.csv">样本 CSV 模板</a>中的样本 ID 按文本读入，保留 <code>001</code> 等前导零。分组比较还需记录供体、配对关系及相关批次。</p>
+<p>表中四行只用于演示格式。做统计比较时，独立样本数要按研究设计来定。</p>
+<p><a id="tutorial-section-06"></a></p>
+<p><a id="counts-tpm-cpm-and-fpkm-in-plain-language"></a> <a id="countstpmcpmfpkm-怎么选"></a></p>
+<h2 id="通俗解释-countstpmcpm-和-fpkm">Bulk RNA-seq 的输入格式</h2>
+<p>输入矩阵以基因为行、样本为列。把 <code>sets</code> 设为匹配的字典，例如 <code>"hallmark"</code> 预设。复现论文结果时，请用示例提供的固定字典。接下来根据表达值的单位选择相应的代码。</p>
+<p><a id="conversion-code"></a></p>
+<h3 id="转换代码">原始 counts</h3>
+<p>用 edgeR 过滤低表达基因，再用 TMM 计算线性 CPM。<code>counts</code> 是原始计数矩阵。下例按 <code>sample_id</code> 对齐样本，并以 <code>condition</code> 列分组。<a href="26-my-data-workflow.html">LPS 时程例子</a>说明了该研究的归一化顺序。</p>
+<pre class="r"><code>filter_group &lt;- metadata$condition[match(colnames(counts), metadata$sample_id)]
+dge &lt;- edgeR::DGEList(counts, group = filter_group)
+keep &lt;- edgeR::filterByExpr(dge)
+dge &lt;- edgeR::calcNormFactors(dge[keep, , keep.lib.sizes = FALSE], method = &quot;TMM&quot;)
+cpm &lt;- edgeR::cpm(dge, log = FALSE, normalized.lib.sizes = TRUE)
+psobj &lt;- PathwaySpectra::ps_fit_bulk(cpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>线性 FPKM 或 RPKM</h3>
+<p>先按样本换算为 TPM，再选取用于分析的基因。各样本使用同一份完整基因清单，每列总和须为有限正数。</p>
+<pre class="r"><code>tpm &lt;- sweep(fpkm_or_rpkm, 2, colSums(fpkm_or_rpkm), &quot;/&quot;) * 1e6
+psobj &lt;- PathwaySpectra::ps_fit_bulk(tpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>线性 TPM 或 CPM</h3>
+<p>确认表达单位和预处理方式后直接传入。已有线性 CPM 时，用 CPM 矩阵替换 <code>linear_tpm</code>。</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(linear_tpm, gene_sets = sets, log = TRUE)</code></pre>
+<h3>已取对数的表达矩阵</h3>
+<p>确认矩阵为非负的 <code>log2(CPM + 1)</code> 或 <code>log2(TPM + 1)</code> 后，传入已有数值并设 <code>log = FALSE</code>。</p>
+<pre class="r"><code>psobj &lt;- PathwaySpectra::ps_fit_bulk(already_logged, gene_sets = sets, log = FALSE)</code></pre>
+<p>方法和单位说明见 <a href="https://bioconductor.org/packages/release/bioc/html/edgeR.html">edgeR</a>、<a href="https://doi.org/10.1186/gb-2010-11-3-r25">TMM</a> 和 <a href="https://deweylab.github.io/RSEM/rsem-calculate-expression.html">RSEM</a>。</p>
+<p><a id="tutorial-section-07"></a></p>
+<p><a id="save-from-excel"></a> <a id="用-excel-保存"></a></p>
+<h2 id="从-excel-保存">从 Excel 保存</h2>
+<p>ID 列设为文本。每张表保留一行表头，去掉合并单元格和脚注，单独另存为 UTF-8 CSV。</p>
+<details>
+<summary>
+可选：拟合后导出 Activity 和 Share
+</summary>
+<p><a id="scores-and-tables"></a> <a id="只算通路结果"></a></p>
+<h3 id="分数与表格">分数与表格</h3>
+<p>初学者可参考 <a href="04-ai-assisted.html">AI 协助指南</a>来整理输入和目标描述。<strong>运行下面的代码前，请确认 <code>expression</code> 是完整的线性 CPM 或 TPM 矩阵。</strong>每行对应一个基因，每列对应一份样本。行名和列名各自不能重复。示例采用人类基因符号，无需分组元数据，也不会做组间比较或生成演示数据。如果是 Ensembl ID，在下面的调用中加上 <code>gene_id_type = "ensembl"</code>，小鼠数据把下面的 <code>species = "human"</code> 改成 <code>species = "mouse"</code>。如果 CPM 或 TPM 已经做过 <code>log2(x+1)</code> 变换，则需把代码中的参数改为 <code>log = FALSE</code>。</p>
+<pre class="r"><code>library(PathwaySpectra)
+
+# 拟合通路
+psobj &lt;- ps_fit_bulk(expression, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, log = TRUE)
+
+# 保存拟合对象和分数表
+out &lt;- tempfile(&quot;PS_scores_&quot;, tmpdir = getwd())
+if (!dir.create(out)) stop(&quot;Cannot create result folder&quot;)
+saveRDS(psobj, file.path(out, &quot;ps_result.rds&quot;))
+write.csv(data.frame(sample_id = rownames(psobj$activity), psobj$activity,
+                     check.names = FALSE), file.path(out, &quot;activity.csv&quot;), row.names = FALSE)
+known_share &lt;- ps_known_coefficient_share(psobj)
+write.csv(data.frame(sample_id = rownames(known_share), known_share,
+                     check.names = FALSE), file.path(out, &quot;known_share_percent.csv&quot;), row.names = FALSE)
+normalizePath(out)</code></pre>
+<p><code>known_share_percent.csv</code> 以同一个样本的全部 Known 通路 Activity 之和为分母。</p>
+结果保存在打印的目录中，下次用 <code>readRDS()</code> 读回拟合。
+</details>
+<p>准备好两张表后，按<a href="27-quickstart.html#bulk-csv">第 27 章的 bulk 示例</a>读入表达表和样本表。需要帮助时，可参考 <a href="04-ai-assisted.html">AI 协助指南</a>。</p>
+<p><a id="tutorial-section-08"></a></p>
+<p><a id="help-reading-your-own-file"></a> <a id="需要帮忙把自己的文件读进-r"></a></p>
+<h2 id="协助读取你自己的文件">协助读取你自己的文件</h2>
+<p>把<a href="../../prompts/scoring_only_zh_prompt.txt">仅表达矩阵提示词</a>与完整的 <a href="../../AI-context_CN.html">API 上下文</a>搭配使用，并照 <a href="04-ai-assisted.html">AI 协助</a>里的步骤生成实际环境报告。使用网页 AI 时直接上传文件，使用本地 AI 时提供它能访问的路径。如需比较分组，把真实元数据一并附上。</p>
+
+
+
+</main></body></html>

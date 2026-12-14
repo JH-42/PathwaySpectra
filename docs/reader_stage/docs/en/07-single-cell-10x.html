@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Single-cell analysis of one sample (10x PBMC3k)</title><link rel="stylesheet" href="../../../tutorial.css"></head><body><nav><a href="../../../index.html">Tutorial home</a><a href="../../../docs/en/index.html">Contents</a><a href="../zh/07-single-cell-10x.html">中文</a></nav><main>
+<p><a id="first-single-cell-analysis-10x-pbmc3k"></a> <a id="single-cell-pathway-analysis-in-one-donor-10x-pbmc3k"></a> <a id="single-donor-single-cell-pathway-analysis-10x-pbmc3k"></a></p>
+<h1 id="single-sample-single-cell-analysis-10x-pbmc3k">Single-cell analysis of one sample (10x PBMC3k)</h1>
+<p>The first time <code>msigdbr</code> loads the human Hallmark sets, it may need internet access.</p>
+<p>The public <a href="https://www.10xgenomics.com/datasets/3-k-pbm-cs-from-a-healthy-donor-1-standard-1-1-0">10x PBMC3k dataset</a> contains raw counts for 2,700 cells from one healthy donor. Only cells that pass quality control enter the fit.</p>
+<p>PathwaySpectra estimates an Activity coefficient for each program in each cell. The bar below shows the donor’s average pathway composition. Use <a href="../../../docs/en/22-single-cell-visualization.html">Chapter 22</a> to see Activity and Share in individual cells.</p>
+<!-- tutorial-navigation:start -->
+<p><a href="../../../README.html">Home</a> · <a href="../../../docs/en/index.html">Tutorials</a> · <a href="../../../docs/en/21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/07-single-cell-10x.html">中文</a> · <a href="../../../docs/en/01-installation.html">Installation Guide</a></p>
+<a id="tutorial-page-toc"></a>
+<details>
+<summary>
+On this page
+</summary>
+<ul>
+<li><a href="#tutorial-section-01">1. Prepare software, folders, and data</a></li>
+<li><a href="#tutorial-section-02">Set the working directory in R</a></li>
+<li><a href="#tutorial-section-03">2. Read, fit, and save in six steps</a></li>
+<li><a href="#tutorial-section-04">3. Draw the composition bar chart</a></li>
+<li><a href="#where-to-look-next">4. What to read next</a></li>
+<li><a href="#complete-script">Reproduce the composition plot and its source tables</a></li>
+</ul>
+</details>
+<!-- tutorial-navigation:end -->
+<p>If you ran the <a href="../../../docs/en/15-paired-treatment-workflow.html">paired-data exercise</a>, use the same R environment here.</p>
+<p><a id="tutorial-section-01"></a> <a id="prepare-the-matrix-and-metadata"></a> <a id="1-prepare-the-software-folder-and-data"></a></p>
+<h2 id="1-prepare-software-folders-and-data">1. Prepare software, folders, and data</h2>
+<p>After <a href="../../../docs/en/01-installation.html">installation</a>, create a working folder for the files below. Keep the spatial example in a separate folder because some output names are shared.</p>
+<p>To install Seurat, run the following commands.</p>
+<pre class="r"><code>if (!requireNamespace(&quot;Seurat&quot;, quietly = TRUE)) install.packages(&quot;Seurat&quot;)</code></pre>
+<ol type="1">
+<li>On the 10x data page, open <strong>Output and supplemental files</strong> and download <strong>Gene / cell matrix (filtered)</strong> (<code>pbmc3k_filtered_gene_bc_matrices.tar.gz</code>). Extract it into <code>data/pbmc3k</code> inside your working folder. Here, “filtered” means that 10x has selected the cell barcodes. The matrix entries are still raw UMI counts.</li>
+<li>Download <a href="../../examples/pbmc3k_metadata.csv"><code>pbmc3k_metadata.csv</code></a> from the <a href="../../../PUBLIC_DATA_INPUTS.html">example data</a> and save it in your working folder. Each row identifies a cell by its barcode (<code>cell_id</code>), sample (<code>sample_id</code>) and donor (<code>donor_id</code>).</li>
+</ol>
+<p>Your folder should now look like this.</p>
+<pre class="text"><code>your_learning_project/
+  pbmc3k_metadata.csv
+  data/pbmc3k/filtered_gene_bc_matrices/hg19/
+    matrix.mtx
+    genes.tsv
+    barcodes.tsv</code></pre>
+<p>This 10x release uses <code>genes.tsv</code> where newer releases use <code>features.tsv.gz</code>. Keep the three files under their original names and leave the header rows out. When using your own matrix, check which feature columns contain gene IDs and symbols.</p>
+<p><a id="tutorial-section-02"></a> <a id="point-r-to-the-learning-folder"></a></p>
+<h2 id="point-r-to-the-learning-folder">Set the working directory in R</h2>
+<p>Select <code>pbmc3k_metadata.csv</code> when you run this line.</p>
+<pre class="r"><code>setwd(dirname(file.choose()))</code></pre>
+<p>R now uses the folder containing the metadata to find the counts and save both RDS files.</p>
+<p>If you have not extracted the archive, run this after setting the working folder and select the downloaded PBMC3k archive.</p>
+<pre class="r"><code>dir.create(&quot;data/pbmc3k&quot;, recursive = TRUE, showWarnings = FALSE)
+untar(file.choose(), exdir = &quot;data/pbmc3k&quot;)</code></pre>
+<p><a id="tutorial-section-03"></a> <a id="read-fit-and-save"></a></p>
+<h2 id="2-read-fit-and-save-in-six-steps">2. Read, fit, and save in six steps</h2>
+<p>Run the six steps in one R session. In RStudio you can put the blocks in a script and click <strong>Source</strong>.</p>
+<h3 id="step-1-load-the-packages">Step 1: Load the packages</h3>
+<pre class="r"><code>library(PathwaySpectra)
+library(Seurat)</code></pre>
+<h3 id="step-2-read-the-expression-matrix">Step 2: Read the expression matrix</h3>
+<pre class="r"><code>matrix_dir &lt;- &quot;data/pbmc3k/filtered_gene_bc_matrices/hg19&quot;
+counts &lt;- Read10X(data.dir = matrix_dir)</code></pre>
+<p>In <code>counts</code>, each entry is the raw UMI count for one gene (row) in one cell (column).</p>
+<h3 id="step-3-read-the-cell-information">Step 3: Read the cell information</h3>
+<pre class="r"><code>metadata &lt;- read.csv(&quot;pbmc3k_metadata.csv&quot;, row.names = 1, check.names = FALSE)
+stopifnot(!anyDuplicated(colnames(counts)), setequal(colnames(counts), rownames(metadata)))</code></pre>
+<p>Reading the barcodes as row names catches duplicates in the metadata. The next line also checks for duplicate matrix barcodes and stops if either file contains a cell missing from the other.</p>
+<p><a id="step-4-preprocess"></a></p>
+<h3 id="step-4-preprocessing">Step 4: Preprocess the data</h3>
+<pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, project = &quot;PBMC3k&quot;, min.cells = 0, min.features = 0, meta.data = metadata[colnames(counts), , drop = FALSE])
+seu[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(seu, pattern = &quot;^MT-&quot;)
+seu &lt;- subset(seu, subset = nFeature_RNA &gt; 200 &amp; nFeature_RNA &lt; 2500 &amp; percent.mt &lt; 5)</code></pre>
+<p>Attach the metadata in the order of the matrix columns. Then filter cells by the number of genes detected (<code>nFeature_RNA</code>) and the percentage of counts from mitochondrial genes (<code>percent.mt</code>). With these cutoffs, 2,638 cells pass. For other tissues, choose cutoffs from their own quality control measurements.</p>
+<h3 id="step-5-fit-pathwayspectra">Step 5: Fit PathwaySpectra</h3>
+<pre class="r"><code>psobj &lt;- ps_fit_sc(seu, gene_sets = &quot;hallmark&quot;, species = &quot;human&quot;, supercell = FALSE, sample_column = &quot;sample_id&quot;, seed = 42, num_cores = 2)</code></pre>
+<p>Use <code>supercell = FALSE</code> to fit each cell separately from its raw counts. This step can precede log normalization, PCA and UMAP. Here <code>sample_column</code> points to the shared <code>sample_id</code>, and the full script uses the same seed, 42.</p>
+<p><a id="step-6-save-the-fit"></a></p>
+<h3 id="step-6-save-the-fitted-result">Step 6: Save the fitted result</h3>
+<pre class="r"><code>saveRDS(seu, &quot;seurat_input.rds&quot;)
+saveRDS(psobj, &quot;ps_result.rds&quot;)</code></pre>
+<p>In a later session, reload the fit with <code>psobj &lt;- readRDS("ps_result.rds")</code>.</p>
+<p><a id="tutorial-section-04"></a> <a id="plot-after-obtaining-the-result"></a> <a id="3-plot-the-composition-bar"></a></p>
+<h2 id="3-draw-the-composition-bar-chart">3. Draw the composition bar chart</h2>
+<p>Pass <code>psobj$metadata</code> to the plot so its rows match the retained cells.</p>
+<pre class="r"><code>view &lt;- ps_overview_plot(psobj, metadata = psobj$metadata, group.by = &quot;sample_id&quot;,
+                         type = &quot;composition&quot;, top_n = 8, title = &quot;Program composition&quot;, output = &quot;both&quot;)
+print(view$plot)</code></pre>
+<p><img src="../../assets/native/pbmc3k_native_composition.png" alt="Raw PBMC3k pathway composition" width="376"></p>
+<p>The bar summarizes the cells from this donor. Its segment heights are calculated in three steps.</p>
+<ol type="1">
+<li>Rank Known pathways by the average percentage of each cell’s input expression allocated to them. Give each of the top eight Known pathways its own segment, group the other Known pathways in one segment and pool the retained Unknown modules in another.</li>
+<li>Within each cell, rescale the expression allocated to Known pathways and retained Unknown modules so these allocations sum to 100%. This denominator excludes Background and Unallocated.</li>
+<li>Average each segment’s percentage across the retained cells.</li>
+</ol>
+<p>For the precise heights, read the <code>mean</code> column of <code>view$table</code>.</p>
+<pre class="r"><code>ggplot2::ggsave(&quot;pbmc3k_composition.png&quot;, view$plot,
+  width = attr(view$plot, &quot;ps_recommended_width_in&quot;),
+  height = attr(view$plot, &quot;ps_recommended_height_in&quot;),
+  dpi = 600, bg = &quot;white&quot;)</code></pre>
+<p><a href="../../../docs/en/25-choosing-plots-and-share.html">Chapter 25</a> explains how Share in individual cells differs from the composition bar.</p>
+<p><a id="where-to-look-next"></a> <a id="4-where-to-look-next"></a></p>
+<h2 id="4-what-to-read-next">4. What to read next</h2>
+<p>The <a href="../../../docs/en/22-single-cell-visualization.html">single-cell plotting tutorial</a> places Activity and Share on the RNA UMAP and compares programs across Seurat clusters using violins and heatmaps. The clusters have numbers but no cell-type annotations.</p>
+<p>For pathway, gene and phenotype plots from <code>psobj</code>, see <a href="../../../docs/en/14-technical-reference.html#tutorial-section-05">Single-cell and spatial results</a>. The <a href="../../../docs/en/12-understand-ps.html">Results guide</a> explains their axes. For cell, SuperCell or spot fits, use <code>test = "none"</code> for pathway plots and <code>method = "none"</code> for gene comparisons.</p>
+<p>To reproduce Chapter 22, use <code>seurat_input.rds</code> and <code>ps_result.rds</code> from the same run with the <a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">coordinate table (CSV.gz)</a> and <a href="../../scripts/render_single_cell_gallery.R">plotting script</a> to generate the three source tables and plots. To explore the published values without fitting, open the two per-cell tables in <a href="../../../docs/en/22-single-cell-visualization.html">Chapter 22</a>.</p>
+<p>The <a href="kang-multi-donor.html">Kang example with eight donors</a> compares IFNβ-stimulated and untreated samples from the same donors. For help preparing a Seurat object with multiple samples, see <a href="../../../docs/en/17-run-ps.html#multiple-samples">Chapter 17</a>.</p>
+<a id="complete-script"></a>
+<details>
+<summary>
+Reproduce the composition plot and its source tables
+</summary>
+<p>Save the two scripts alongside <code>pbmc3k_metadata.csv</code>.</p>
+<ul>
+<li><a href="../../scripts/run_10x_pbmc3k.R">run_10x_pbmc3k.R</a>, the fitting script</li>
+<li><a href="../../scripts/plot_10x_pbmc3k.R">plot_10x_pbmc3k.R</a>, the plotting script</li>
+</ul>
+<p>The script downloads the 10x archive if it is missing from <code>data/pbmc3k</code>.</p>
+<p>Set the R working directory to the learning folder. In the R Console, run the fit script and then the plotting script.</p>
+<pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;run_10x_pbmc3k.R&quot;))
+system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(&quot;plot_10x_pbmc3k.R&quot;))</code></pre>
+<p>The step-by-step example saves both RDS files in your working folder. The full scripts save results in <code>output/pbmc3k/</code>.</p>
+<p>Compare your output with the published <a href="../../assets/native/pbmc3k_activity.csv.gz">activity table (CSV.gz)</a> and <a href="../../assets/native/pbmc3k_known_share_percent.csv.gz">Share table (CSV.gz)</a>, the <a href="../../assets/native/pbmc3k_native_composition.csv">composition table</a> behind the bar, or the quality control summaries <a href="../../assets/native/pbmc3k_qc_before.csv">before</a> and <a href="../../assets/native/pbmc3k_qc_after.csv">after</a> filtering.</p>
+<p>The official archive has MD5 hash <code>f76d73bf7a582aaf32b798bcae9574d3</code> and contains 32,738 genes. If a fitted gene name differs from the original, look it up in <code>feature_map.csv</code>. The reader makes duplicate symbols unique, and Seurat replaces certain characters.</p>
+<p>For data input and quality control, cite <a href="https://doi.org/10.1038/s41587-023-01767-y">Seurat v5 (Hao et al., 2024)</a>. The Hallmark preset uses <a href="https://CRAN.R-project.org/package=msigdbr">msigdbr (Dolgalev, software package citation)</a>. Record the msigdbr version and the corresponding MSigDB release when available.</p>
+<p>10x provides the raw matrix under a CC BY 4.0 license, processed with Cell Ranger 1.1.0.</p>
+</details>
+<a id="supercell-dependencies"></a>
+<details>
+<summary>
+Larger datasets and the SuperCell workflow
+</summary>
+<p>For RNA count layers, sample and donor labels, or a Seurat object with integration or Harmony results, see the <a href="../../../docs/en/17-run-ps.html#multiple-samples">multi-sample section</a>. The packages below are needed for the default <a href="../../../docs/en/10-glossary.html#supercell">SuperCell</a> workflow.</p>
+<pre class="r"><code>install.packages(c(&quot;remotes&quot;, &quot;devtools&quot;))
+remotes::install_github(&quot;GfellerLab/SuperCell&quot;)
+devtools::install_github(&quot;JSB-UCLA/mcRigor&quot;)</code></pre>
+<p><a href="https://github.com/GfellerLab/SuperCell#installation">SuperCell installation</a> · <a href="https://github.com/JSB-UCLA/mcRigor#installation">mcRigor installation</a></p>
+<p>If you use this workflow, cite <a href="https://doi.org/10.1186/s12859-022-04861-1">SuperCell (Bilous et al., 2022)</a> for the <a href="../../../docs/en/10-glossary.html#metacell">metacell</a> aggregation method, and cite <a href="../../../docs/en/10-glossary.html#mcrigor">mcRigor</a> (<a href="https://doi.org/10.1038/s41467-025-63626-5">Liu &amp; Li, 2025</a>) for evaluating questionable metacells.</p>
+</details>
+<p>The <a href="../../../docs/en/04-ai-assisted.html">AI guide</a> lists the input details to give a local assistant. For tissue sections, see the <a href="../../../docs/en/08-spatial-10x.html">spatial analysis tutorial</a>.</p>
+</main></body></html>
