@@ -8,6 +8,25 @@
 <a id="github-install"></a> <a id="install-from-github"></a> <a id="从-github-安装"></a>
 <p>先安装 <a href="https://www.r-project.org/">R</a>，推荐 4.6 版。RStudio 可选。Linux 用户请先看<a href="#linux">系统依赖</a>。</p>
 <details>
+<summary>Windows 或 macOS 如何安装 R</summary>
+<p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
+<h2 id="windows-手动安装">Windows 手动安装</h2>
+<ol type="1">
+<li>打开<a href="https://cran.r-project.org/bin/windows/base/">CRAN 的 Windows R 页面</a>。</li>
+<li>点击<strong>Download R … for Windows</strong>并保存 <code>.exe</code> 安装程序。</li>
+<li>双击下载的安装程序，按默认设置安装。</li>
+<li>打开 R 或 RStudio。</li>
+</ol>
+<p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
+<h2 id="macos-手动安装">macOS 手动安装</h2>
+<ol type="1">
+<li>在<strong>苹果菜单 → 关于本机</strong>查看芯片和系统版本。</li>
+<li>从 <a href="https://cran.r-project.org/bin/macosx/">CRAN 的 macOS 页面</a> 下载符合系统要求的 <code>.pkg</code>。Apple 芯片选 <strong>arm64</strong>，Intel 选 <strong>x86_64</strong>。</li>
+<li>打开 <code>.pkg</code> 并安装。</li>
+</ol>
+<p>Linux 用户可按 <a href="https://cran.r-project.org/bin/linux/">CRAN 的发行版安装说明</a>操作，同时确认 R 和 Bioconductor 版本与待装依赖包相互兼容。</p>
+</details>
+<details>
 <summary>Linux 安装前先看（apt 或 conda）</summary>
 <p id="linux"><strong>有 sudo 权限的 Ubuntu 或 Debian 用户。</strong> 请先按 CRAN 的 <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu 说明</a>或 <a href="https://cran.r-project.org/bin/linux/debian/">Debian 说明</a>添加 R 的 apt 源，以便安装 R 4.6.x。在终端中运行以下命令，再执行下方的 R 安装命令。该流程已在 Ubuntu 24.04 上测试。</p>
 <pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
@@ -29,25 +48,6 @@ BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <aside>最后一行显示 <code>1.0.0</code>，就可以<a href="../../articles/quick-bulk-zh.html"><strong>用弹窗画出第一张图</strong></a>。首次使用 Hallmark 可能需要联网。</aside>
-<details>
-<summary>Windows 或 macOS 如何安装 R</summary>
-<p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
-<h2 id="windows-手动安装">Windows 手动安装</h2>
-<ol type="1">
-<li>打开<a href="https://cran.r-project.org/bin/windows/base/">CRAN 的 Windows R 页面</a>。</li>
-<li>点击<strong>Download R … for Windows</strong>并保存 <code>.exe</code> 安装程序。</li>
-<li>双击下载的安装程序，按默认设置安装。</li>
-<li>打开 R 或 RStudio。</li>
-</ol>
-<p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
-<h2 id="macos-手动安装">macOS 手动安装</h2>
-<ol type="1">
-<li>在<strong>苹果菜单 → 关于本机</strong>查看芯片和系统版本。</li>
-<li>从 <a href="https://cran.r-project.org/bin/macosx/">CRAN 的 macOS 页面</a> 下载符合系统要求的 <code>.pkg</code>。Apple 芯片选 <strong>arm64</strong>，Intel 选 <strong>x86_64</strong>。</li>
-<li>打开 <code>.pkg</code> 并安装。</li>
-</ol>
-<p>Linux 用户可按 <a href="https://cran.r-project.org/bin/linux/">CRAN 的发行版安装说明</a>操作，同时确认 R 和 Bioconductor 版本与待装依赖包相互兼容。</p>
-</details>
 <details>
 <summary>在哪里输入代码？RStudio 和 R Console</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -252,9 +252,9 @@ find.package(&quot;PathwaySpectra&quot;) 和 sessionInfo()。失败就记录真�
 <p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/01-installation.html">English</a> · <a href="15-paired-treatment-workflow.html">下一章：配对数据练习</a></p>
 <ul>
 <li><a href="#tutorial-section-09">一次性安装 PathwaySpectra</a></li>
-<li><a href="#linux">Linux · apt / conda</a></li>
 <li><a href="#tutorial-section-03">Windows 手动安装</a></li>
 <li><a href="#tutorial-section-04">macOS 手动安装</a></li>
+<li><a href="#linux">Linux · apt / conda</a></li>
 <li><a href="#tutorial-section-05">可选：安装 RStudio</a></li>
 <li><a href="#tutorial-section-06">找到 Console</a></li>
 <li><a href="#tutorial-section-07">不使用 RStudio 的 R：在哪里执行代码</a></li>

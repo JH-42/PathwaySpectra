@@ -8,6 +8,25 @@
 <a id="github-install"></a> <a id="install-from-github"></a> <a id="installing-from-github"></a>
 <p>Install <a href="https://www.r-project.org/">R</a> (4.6 recommended). RStudio is optional. On Linux, check the <a href="#linux">system requirements</a> first.</p>
 <details>
+<summary>Installing R on Windows or macOS</summary>
+<p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
+<h2 id="manual-installation-on-windows">Manual installation on Windows</h2>
+<ol type="1">
+<li>Go to <a href="https://cran.r-project.org/bin/windows/base/">CRAN’s Windows R page</a>.</li>
+<li>Click <strong>Download R … for Windows</strong> and save the <code>.exe</code> installer.</li>
+<li>Open the installer and accept the defaults.</li>
+<li>Open R or RStudio.</li>
+</ol>
+<p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
+<h2 id="manual-installation-on-macos">Manual installation on macOS</h2>
+<ol type="1">
+<li>Check your chip and system version under <strong>Apple menu → About This Mac</strong>.</li>
+<li>Download a compatible <code>.pkg</code> from <a href="https://cran.r-project.org/bin/macosx/">CRAN’s macOS page</a>. Choose <strong>arm64</strong> for Apple silicon or <strong>x86_64</strong> for Intel.</li>
+<li>Open the <code>.pkg</code> and install R.</li>
+</ol>
+<p>On Linux, follow <a href="https://cran.r-project.org/bin/linux/">CRAN’s distribution-specific instructions</a> and check that the required dependencies support your versions of R and Bioconductor.</p>
+</details>
+<details>
 <summary>Linux setup before installation (apt or conda)</summary>
 <p id="linux"><strong>Ubuntu or Debian with sudo.</strong> Follow the CRAN instructions for <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu</a> or <a href="https://cran.r-project.org/bin/linux/debian/">Debian</a> to add the R apt repository first so that apt installs R 4.6.x. Run the following command in a terminal, then run the R commands below. This route was tested on Ubuntu 24.04.</p>
 <pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
@@ -29,25 +48,6 @@ BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <aside>When the last line prints <code>1.0.0</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
-<details>
-<summary>Installing R on Windows or macOS</summary>
-<p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
-<h2 id="manual-installation-on-windows">Manual installation on Windows</h2>
-<ol type="1">
-<li>Go to <a href="https://cran.r-project.org/bin/windows/base/">CRAN’s Windows R page</a>.</li>
-<li>Click <strong>Download R … for Windows</strong> and save the <code>.exe</code> installer.</li>
-<li>Open the installer and accept the defaults.</li>
-<li>Open R or RStudio.</li>
-</ol>
-<p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
-<h2 id="manual-installation-on-macos">Manual installation on macOS</h2>
-<ol type="1">
-<li>Check your chip and system version under <strong>Apple menu → About This Mac</strong>.</li>
-<li>Download a compatible <code>.pkg</code> from <a href="https://cran.r-project.org/bin/macosx/">CRAN’s macOS page</a>. Choose <strong>arm64</strong> for Apple silicon or <strong>x86_64</strong> for Intel.</li>
-<li>Open the <code>.pkg</code> and install R.</li>
-</ol>
-<p>On Linux, follow <a href="https://cran.r-project.org/bin/linux/">CRAN’s distribution-specific instructions</a> and check that the required dependencies support your versions of R and Bioconductor.</p>
-</details>
 <details>
 <summary>Where is the Console? Using R with or without RStudio</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -250,9 +250,9 @@ On this page
 <p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="#tutorial-page-toc">On this page</a> · <a href="../zh/01-installation.html">中文</a> · <a href="15-paired-treatment-workflow.html">Next: Paired-data exercise</a></p>
 <ul>
 <li><a href="#tutorial-section-09">Install PathwaySpectra</a></li>
-<li><a href="#linux">Linux · apt / conda</a></li>
 <li><a href="#tutorial-section-03">Manual installation on Windows</a></li>
 <li><a href="#tutorial-section-04">Manual installation on macOS</a></li>
+<li><a href="#linux">Linux · apt / conda</a></li>
 <li><a href="#tutorial-section-05">Optional: installing RStudio</a></li>
 <li><a href="#tutorial-section-06">Locating the Console</a></li>
 <li><a href="#tutorial-section-07">Where to run R code without RStudio</a></li>
