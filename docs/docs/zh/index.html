@@ -1,10 +1,40 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>教程目录</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/index.html">English</a></nav><main>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>教程目录</title><link rel="stylesheet" href="../../tutorial.css"><style>
+a[href="21-visualization-gallery.html"] {
+  font-size: 1.14em;
+  font-weight: 800;
+  text-decoration-color: var(--ink);
+}
+a[href="21-visualization-gallery.html"]:is(:hover, :focus-visible) {
+  text-decoration-thickness: 2px;
+}
+a[href="21-visualization-gallery.html"]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen and (forced-colors: none) and (not (prefers-contrast: more)) {
+    a[href="21-visualization-gallery.html"] {
+      --gallery-colors: #3925bc, #bf007b, #006e93;
+      background-image: linear-gradient(100deg, var(--gallery-colors));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: -1px 0 5px #803aff30, 1px 0 5px #00bce232;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    a[href="21-visualization-gallery.html"] {
+      --gallery-colors: #b5a5ff, #ff8dda, #54deff;
+    }
+  }
+}
+</style></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a href="index.html">章节目录</a><a href="../en/index.html">English</a></nav><main>
 <p><a id="tutorial-contents"></a></p>
 
 <h1 id="教程目录">教程目录</h1>
 
-<p><a href="00-start-here.html">从 PathwaySpectra 开始</a> · <a href="../../PUBLIC_DATA_INPUTS.html">示例数据下载</a> · <a href="../../contents.html">中英文完整目录</a></p>
+<p><a href="21-visualization-gallery.html">可视化图库</a> · <a href="00-start-here.html">从 PathwaySpectra 开始</a> · <a href="../../PUBLIC_DATA_INPUTS.html">示例数据下载</a> · <a href="../../contents.html">中英文完整目录</a></p>
 
 <details id="contents-group-1" open>
 
@@ -95,8 +125,6 @@
 <li><a href="18-plotting.html">解读结果</a></li>
 
 <li><a href="25-choosing-plots-and-share.html">结果里的数是什么？</a></li>
-
-<li><a href="21-visualization-gallery.html">可视化图库</a></li>
 
 <li><a href="22-single-cell-visualization.html">在 UMAP 上展示单细胞结果</a></li>
 

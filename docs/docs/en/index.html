@@ -1,10 +1,40 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tutorial contents</title><link rel="stylesheet" href="../../tutorial.css"></head><body><nav><a href="../../articles/home-en.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/index.html">中文</a></nav><main>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tutorial contents</title><link rel="stylesheet" href="../../tutorial.css"><style>
+a[href="21-visualization-gallery.html"] {
+  font-size: 1.14em;
+  font-weight: 800;
+  text-decoration-color: var(--ink);
+}
+a[href="21-visualization-gallery.html"]:is(:hover, :focus-visible) {
+  text-decoration-thickness: 2px;
+}
+a[href="21-visualization-gallery.html"]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen and (forced-colors: none) and (not (prefers-contrast: more)) {
+    a[href="21-visualization-gallery.html"] {
+      --gallery-colors: #3925bc, #bf007b, #006e93;
+      background-image: linear-gradient(100deg, var(--gallery-colors));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: -1px 0 5px #803aff30, 1px 0 5px #00bce232;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    a[href="21-visualization-gallery.html"] {
+      --gallery-colors: #b5a5ff, #ff8dda, #54deff;
+    }
+  }
+}
+</style></head><body><nav><a href="../../articles/home-en.html">Tutorial home</a><a href="index.html">Contents</a><a href="../zh/index.html">中文</a></nav><main>
 <p><a id="tutorial-contents"></a></p>
 
 <h1 id="tutorial-contents">Tutorial contents</h1>
 
-<p><a href="00-start-here.html">Getting started with PathwaySpectra</a> · <a href="../../PUBLIC_DATA_INPUTS.html">Example data downloads</a> · <a href="../../contents.html">Bilingual contents</a></p>
+<p><a href="21-visualization-gallery.html">Plot gallery</a> · <a href="00-start-here.html">Getting started with PathwaySpectra</a> · <a href="../../PUBLIC_DATA_INPUTS.html">Example data downloads</a> · <a href="../../contents.html">Bilingual contents</a></p>
 
 <details id="contents-group-1" open>
 
@@ -95,8 +125,6 @@ Interpret and plot results
 <li><a href="18-plotting.html">Interpret results</a></li>
 
 <li><a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a></li>
-
-<li><a href="21-visualization-gallery.html">Plot gallery</a></li>
 
 <li><a href="22-single-cell-visualization.html">Mapping single-cell results onto a UMAP</a></li>
 
