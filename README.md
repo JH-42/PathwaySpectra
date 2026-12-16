@@ -1,6 +1,9 @@
 # PathwaySpectra
 
-[English tutorial](https://jh-42.github.io/PathwaySpectra/articles/home-en.html) · [中文教程](https://jh-42.github.io/PathwaySpectra/articles/home-zh.html)
+<p>
+  <a href="https://jh-42.github.io/PathwaySpectra/articles/home-en.html"><img src="docs/assets/tutorial-en.png" width="300" alt="English tutorial — Get started with PathwaySpectra"></a>
+  <a href="https://jh-42.github.io/PathwaySpectra/articles/home-zh.html"><img src="docs/assets/tutorial-zh.png" width="300" alt="中文教程 — 从零开始，无需编程基础"></a>
+</p>
 
 PathwaySpectra analyzes bulk, single-cell and spatial transcriptomic data in R. When pathways share genes, it estimates how much each pathway contributes to the observed expression by fitting known pathways, data-derived modules and a background component together.
 
