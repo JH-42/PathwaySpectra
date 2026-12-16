@@ -13,3 +13,52 @@ vertical-align:top}th{text-align:left;background:var(--tint)}summary{cursor:poin
 summary>h2{display:inline;margin:0;font:inherit;font-weight:600}
 aside{font-size:.92em;border-left:3px solid var(--line);padding:.35rem .75rem;background:var(--tint)}
 math[display=block]{display:block;overflow-x:auto}h1,h2,h3,[id]{scroll-margin-top:1rem}
+
+body > nav { align-items: center; flex-wrap: wrap; }
+body > nav .tutorial-link {
+  display: inline-flex;
+  text-decoration: none;
+  align-items: center;
+  gap: .38em;
+  padding: .24em .75em;
+  border: 1px solid #72e6ff;
+  border-radius: 999px;
+  background: #101632;
+  color: #d7fbff;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  box-shadow: -2px 0 8px #00c8ff44, 2px 0 8px #a03cff38;
+}
+body > nav .tutorial-link::after { content: "→"; font-size: 1.12em; line-height: 1; }
+body > nav .tutorial-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+body > nav .tutorial-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen and (forced-colors: none) and (not (prefers-contrast: more)) {
+    body > nav .tutorial-link {
+      --neon: linear-gradient(90deg, #78f7ff, #d4bdff, #ff9de4, #78f7ff, #d4bdff, #ff9de4, #78f7ff);
+      border-color: transparent;
+      background: linear-gradient(#101632, #101632) padding-box, var(--neon) 0 50% / 200% 100% border-box;
+    }
+    body > nav .tutorial-link span {
+      background: var(--neon) 0 50% / 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (not (prefers-contrast: more)) {
+  body > nav .tutorial-link, body > nav .tutorial-link span { animation: tutorial-flow 7s linear infinite; }
+  body > nav .tutorial-link { animation-name: tutorial-flow, tutorial-glow; }
+}
+@keyframes tutorial-flow {
+  to { background-position: 100% 50%; }
+}
+@keyframes tutorial-glow {
+  50% { box-shadow: -2px 0 9px #cb40ff45, 2px 0 9px #00c8ff55; }
+}
+@media (forced-colors: active) {
+  body > nav .tutorial-link { border-color: LinkText; box-shadow: none; }
+  body > nav .tutorial-link:focus-visible { outline-color: Highlight; }
+}
