@@ -9,7 +9,7 @@
 <h2 id="riaz-pretreatment-response-reproduce-fig-5c-of-the-pathwayspectra-paper">Run the Riaz analysis</h2>
 <p>The analysis uses one pretreatment melanoma biopsy per patient. It compares 10 responders (R, CR or PR) with 39 nonresponders (N, SD or PD). The contrast is R minus N.</p>
 <p>Save the <a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">three input files</a> (<code>exp_TPM.rds</code>, <code>metadata.csv</code> and <code>hallmark.rds</code>) in the same folder as the <a href="../../scripts/run_riaz_paper.R">R script</a>. The file <code>exp_TPM.rds</code> contains the 56,269-gene × 49-biopsy linear TPM matrix. The fit applies log₂(TPM + 1).</p>
-<p>In RStudio, set that folder as the working directory. Open <code>run_riaz_paper.R</code> and click <strong>Source</strong> once. The script runs PathwaySpectra 1.0.0 and leaves <code>market</code> in the current R session for the plots in <a href="24-alpha.html#real-example">Chapter 24</a>.</p>
+<p>In RStudio, set that folder as the working directory. Open <code>run_riaz_paper.R</code> and click <strong>Source</strong> once. The script runs PathwaySpectra and leaves <code>market</code> in the current R session for the plots in <a href="24-alpha.html#real-example">Chapter 24</a>.</p>
 <h3 id="fitting-and-market-steps-in-the-script">How the script fits the model and runs the market analysis</h3>
 <p>The script aligns the TPM columns with the sample table, fits the pathways, groups Activity by patient, and compares R with N.</p>
 <pre class="r"><code>fit &lt;- ps_fit_bulk(expression, gene_sets = hallmark, log = TRUE,

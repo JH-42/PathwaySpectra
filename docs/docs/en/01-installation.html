@@ -47,7 +47,7 @@ install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
-<aside>When the last line prints <code>1.0.0</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
+<aside>When the last line prints <code>1.0.0.1</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
 <details>
 <summary>Where is the Console? Using R with or without RStudio</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -116,7 +116,7 @@ Screenshots of the download page, RStudio, the file chooser and the R Console
 <img src="../../assets/getting_started_ui/03_file_choose.png" alt="File chooser launched from the R Console" />
 <figcaption aria-hidden="true">File chooser launched from the R Console</figcaption>
 </figure>
-<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.0.0.tar.gz</code> in the same window.</p>
+<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.0.0.1.tar.gz</code> in the same window.</p>
 <figure>
 <img src="../../assets/getting_started_ui/04_r_console_en.png" alt="R Console upon startup" />
 <figcaption aria-hidden="true">R Console upon startup</figcaption>
@@ -197,11 +197,11 @@ R version and dependencies for installing from a local source archive
 <summary>
 Install from a local archive
 </summary>
-<p><a href="../../dist/PathwaySpectra_1.0.0.tar.gz">Open the included source archive</a> or <a href="https://jh-42.github.io/PathwaySpectra/dist/PathwaySpectra_1.0.0.tar.gz">download it from the tutorial site</a>. After cloning the repository, run the code below from its root. The archive is in <code>docs/dist/</code>. If you saved it elsewhere, use its full path or select it with <code>archive &lt;- file.choose()</code>.</p>
+<p><a href="../../dist/PathwaySpectra_1.0.0.1.tar.gz">Open the included source archive</a> or <a href="https://jh-42.github.io/PathwaySpectra/dist/PathwaySpectra_1.0.0.1.tar.gz">download it from the tutorial site</a>. After cloning the repository, run the code below from its root. The archive is in <code>docs/dist/</code>. If you saved it elsewhere, use its full path or select it with <code>archive &lt;- file.choose()</code>.</p>
 <p>Keep the <code>.tar.gz</code> extension. Installing from this file does not require access to the PathwaySpectra GitHub repository. If you have missing dependencies, R may download them from CRAN or Bioconductor. The last install line adds <code>edgeR</code> for raw counts.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
-archive &lt;- &quot;docs/dist/PathwaySpectra_1.0.0.tar.gz&quot;
+archive &lt;- &quot;docs/dist/PathwaySpectra_1.0.0.1.tar.gz&quot;
 remotes::install_local(archive, dependencies = NA, upgrade = &quot;never&quot;,
   build = FALSE, repos = BiocManager::repositories())
 BiocManager::install(&quot;edgeR&quot;, ask = FALSE, update = FALSE)

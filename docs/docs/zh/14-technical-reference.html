@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>公开绘图 API：完整技术参考</title><link rel="stylesheet" href="../../tutorial.css"><style>
 .reference-topic>summary{color:var(--ink);padding:.3rem 0}
 .reference-buttons button{background:var(--tint);border:1px solid var(--line);border-radius:.3em;padding:.4em .8em;font:inherit;color:var(--ink);cursor:pointer;margin:.2rem .5rem .2rem 0}
-</style></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../en/14-technical-reference.html">English</a></nav><main>
+</style><link rel="stylesheet" href="../../assets/image-zoom.css"><script defer src="../../assets/image-zoom.js"></script></head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../en/14-technical-reference.html">English</a></nav><main>
 <p><a id="public-plotting-api-complete-technical-reference"></a> <a id="公开图形接口完整技术参考"></a></p>
 <h1 id="公开绘图-api完整技术参考">公开绘图 API：完整技术参考</h1>
 <!-- quick-bulk-api-note -->
@@ -335,7 +335,7 @@ print(view$plot)
 save_view(view, &quot;phenotype_categorical&quot;)</code></pre>
 <p>灰色 NE 表示相关系数无法估计，0 表示估计值为零。</p>
 <p>每一列比较的都是<strong>某一个类别与其余所有类别</strong>（分别编码为 1 和 0）。色块颜色和标注数字给出与这一二元变量的相关系数（使用 Pearson 时即为<a href="10-glossary.html#point-biserial">点二列相关</a>），来源表还会单独保留 Cohen’s d。正相关说明该模块在这一类别中水平更高。要估计相关系数，只需两侧各至少有一个有限观测，且合并所有观测后的模块值不全相同即可。要得到 P 值，则两侧各需至少三个独立且完整的有限单元。这种分析不同于指定方向的 <code>comparison-reference</code> 通路比较。如果细胞全部来自单一供体，这些相关性只描述该供体的情况。</p>
-<p>默认设置为 <code>measure="activity"</code>，改用 <code>"known_share"</code> 则显示 Known 通路的 Share。默认保留所有模块，包括不显著的行和全为 NE 的行。BH 校正覆盖返回表格中每一个可估计的模块×类别相关性。设 <code>show_nonsignificant=FALSE</code> 后，只保留至少一个类别的 P 值或 q 值低于 <code>p_threshold</code>（默认 .05）的模块。类别多于两个时，显示这些模块的全部类别。只有两个类别时，只画第二类相对第一类的一列。可选参数 <code>top_n</code> 按最大绝对相关系数排序并限制显示数量。返回表格保留所有类别的完整结果，星号始终对应 .05/.01/.001。</p>
+<p>默认设置为 <code>measure="activity"</code>，改用 <code>"known_share"</code> 则显示 Known 通路的 Share。默认保留所有模块，包括不显著的行和全为 NE 的行。BH 校正覆盖返回表格中每一个可估计的模块×类别相关性。设 <code>show_nonsignificant=FALSE</code> 后，只要有一个类别的 P 值或 q 值低于 <code>p_threshold</code>（默认 .05），或有有限的描述性相关系数但无检验，就保留整个模块。类别多于两个时，显示保留模块的全部类别。只有两个类别时，只画第二类相对第一类的一列。可选参数 <code>top_n</code> 按最大绝对相关系数排序并限制显示数量。返回表格保留所有类别的完整结果，星号始终对应 .05/.01/.001。</p>
 </details>
 <details class="reference-topic">
 <summary><h2 id="8-市场图的象限与-α">8. 市场图的象限与 α</h2></summary>
@@ -381,7 +381,7 @@ save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
 <li><code>ps_alpha_gene_sensitivity()</code> 每次从拟合输入中移除一个基因，并在固定市场下评估 α 的变化，适用于拥有受支持的共同参照的 Known 目标通路。</li>
 <li><code>ps_alpha_from_coordinates()</code> 用于根据已准备好的坐标估计 α，仅在你能够提供同一分析单元上的支持计数时使用。</li>
 </ul>
-<p><a href="../../assets/native_gallery/target_loo.png">已保存的目标剔除图</a> · <a href="../../assets/native_gallery/gene_sensitivity.png">已保存的基因敏感性图</a> · <a href="../../assets/paired/paired_target_loo.png">已保存的配对目标剔除图</a></p>
+<p><a href="../../assets/native_gallery/target_loo.png" data-image-zoom aria-haspopup="dialog">已保存的目标剔除图</a> · <a href="../../assets/native_gallery/gene_sensitivity.png" data-image-zoom aria-haspopup="dialog">已保存的基因敏感性图</a> · <a href="../../assets/paired/paired_target_loo.png" data-image-zoom aria-haspopup="dialog">已保存的配对目标剔除图</a></p>
 <p><strong>投影。</strong></p>
 <ul>
 <li><code>ps_project_sc()</code> 可将在 metacell 上拟合的单细胞字典映射回单个细胞。使用时请配合兼容的细胞计数矩阵和已保存的单细胞拟合结果。</li>
@@ -395,8 +395,8 @@ save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
 </ul>
 <p><strong>绘制已保存的结果。</strong></p>
 <ul>
-<li><code>ps_share_stack_plot()</code> 根据已保存的结果绘制堆叠汇总图。<code>ps_overview_plot(type = "composition")</code> 绘制组成图。解读两种图时均需核对分母。如果返回的 <code>p</code> 是列表，请取出其中一张图（如 <code>p$allpath</code>）再显示或保存。</li>
-<li><code>ps_render_market()</code> 用于直接绘制表格中已有的市场坐标。若要重绘已保存的市场结果，请使用 <code>ps_market_plot(saved_result, ...)</code>。</li>
+<li><code>ps_share_stack_plot()</code> 根据已保存的结果绘制堆叠汇总图。默认计算 Known Share 组均值时排除无法估计 Share 的样本，并在图注中标明受影响组的有效样本数。单独的 Unknown 面板使用已保存的总输入百分比。<code>ps_overview_plot(type = "composition")</code> 绘制组成图。如果返回的 <code>p</code> 是列表，请取出其中一张图（如 <code>p$allpath</code>）再显示或保存。</li>
+<li>只有坐标表时，可用 <code>ps_render_market(view = "quadrant")</code> 画四象限图。若原图边界带不同于默认值（横纵轴各 0.01），用 <code>x_tolerance</code> 和 <code>y_tolerance</code> 传入原值。显式指定的匹配颜色优先于高亮。用默认配色时，高亮优先于象限色。若保留了原市场结果对象，使用 <code>ps_market_plot(saved_result)</code> 重绘。</li>
 <li><code>ps_pathway_corr_plot()</code> 以数值矩阵为输入，绘制通路间的相关性矩阵。若要考察已拟合程序与表型的关联，请使用 <code>ps_phenotype_plot()</code>。</li>
 </ul>
 </details>

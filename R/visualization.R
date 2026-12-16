@@ -262,8 +262,9 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
 #'   `use_fdr`, `p_threshold`, `show_nonsignificant`, and `title`. By default,
 #'   the display includes all components and stars use raw p values. Set
 #'   `use_fdr = TRUE` for BH q values. With `show_nonsignificant = FALSE`,
-#'   the threshold filters tested associations, while finite descriptive
-#'   associations stay visible. Use `top_n` to limit the number of components.
+#'   the display keeps a component if any association has a P or q value
+#'   below `p_threshold` (default 0.05) or is finite and descriptive only.
+#'   All cells for retained components are shown. Use `top_n` to limit their number.
 #' @details For two categorical levels the heatmap shows the second level versus the first.
 #' Factor levels determine this order for a factor, and first appearance determines it
 #' for character input. With three or more levels each column compares one level
@@ -892,7 +893,7 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
   plot_long <- delta$long[delta$long$feature %in% pathways, , drop = FALSE]
   names(plot_long)[names(plot_long) == "feature"] <- "pathway"
   plot_long$pathway <- factor(plot_long$pathway, levels = pathways)
-  tab <- delta$table[delta$table$pathway %in% pathways, , drop = FALSE]
+  tab <- delta$table
   plot_type <- match.arg(dots$plot_type %||% "boxplot", c("boxplot", "violin"))
   facet_ncol <- dots$ncol %||% min(3L, length(pathways))
   if (!.ps_u_is_positive_integer(facet_ncol)) {

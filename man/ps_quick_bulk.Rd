@@ -25,7 +25,9 @@ ps_quick_bulk(
   fit_rds = NULL,
   fit_samples = NULL,
   sample_test = NULL,
-  sample_fdr = FALSE
+  sample_fdr = FALSE,
+  cc_rank_top_n = 8L,
+  cc_rank_prefilter = NULL
 )
 }
 \arguments{
@@ -101,6 +103,14 @@ Paired comparisons use signed-rank, paired t or paired limma tests.}
 
 \item{sample_fdr}{Show BH-adjusted q values instead of unadjusted P values
 when testing. In single-plot mode these settings preselect a menu option.}
+
+\item{cc_rank_top_n}{Maximum number of certified pathways to show in the
+condition cost ranking plot. The default is 8. Supply a positive integer.}
+
+\item{cc_rank_prefilter}{By default, calculate condition cost for all Known
+pathways with an estimable mean Activity difference. To reduce runtime,
+supply a positive integer to select that many pathways with the largest
+absolute differences in mean Activity before computing condition cost.}
 }
 \value{
 Invisibly, a list containing the output directory, fitted psobj,
@@ -117,7 +127,10 @@ as CSV before running the analysis.
 \details{
 The dialog saves the fit before asking which groups to compare.
 Draw one plot at a time, select a batch of plots or finish after saving.
-In single-plot mode, switch groups, pathways or colors without refitting.
+In single-plot mode, supplied group and pairing arguments set the first
+comparison. Passing \code{paired_by = NULL} explicitly chooses an unpaired
+comparison. A supplied pathway is preselected. Switch groups, pathways or
+colors without refitting.
 Resize the plot window or enter the width and height in centimeters.
 Each saved plot has a PNG, PDF, metadata snapshot and editable \code{replot.R}.
 
@@ -154,18 +167,28 @@ Choose any combination of the following plot sets, for example
 If alpha is unavailable, see
 the saved table and \code{output_summary.txt} for the reason.
 \item \code{"cc"}: condition cost for one pathway, with gene, sample and
-compensation plots. \code{"cc_rank"} compares condition costs for up to
-eight pathways ranked by absolute mean Activity difference. These
-options require additional fits and can take longer.
+compensation plots.
+\item \code{"cc_rank"}: rank pathways by certified condition cost. The plot shows
+the highest costs. \code{cc_rank.csv} lists every Known pathway, including
+failures, unavailable contrasts and pathways outside an optional
+prefilter. Only certified costs receive a rank. For example, use
+\code{cc_rank_top_n = 5} to display five pathways, or add
+\code{cc_rank_prefilter = 20} to compute costs for at most 20 candidates.
+Both settings apply only to \code{"cc_rank"}, including in \code{"all"}.
 \item \code{"share"}: Known Share differences and the selected pathway's
 distribution. \code{"genes"}: gene differences within the selected pathway.
 \item \code{"composition"}, \code{"unknown"}, \code{"gsea"} and \code{"phenotype"}: composition,
 Unknown components, enrichment of the Unknown module with the highest
 mean Activity across all included samples (requires
 fgsea) and phenotype plots.
-\item \code{"stack"}, \code{"ledger"}, \code{"dumbbell"}, \code{"correlation"} and \code{"ecdf"}:
-stacked bars, grouped bars, dumbbell plots, correlation heatmaps and
-cumulative distributions of absolute pathway correlations.
+\item \code{"stack"}, \code{"ledger"} and \code{"dumbbell"}: stacked bars, grouped bars
+and dumbbell plots.
+\item \code{"correlation"} and \code{"ecdf"}: Pearson correlations of Known pathway
+Activity across both groups. The heatmap shows up to eight eligible
+pathways with the largest absolute differences in mean Activity.
+The cumulative distribution uses all finite absolute correlations.
+Both CSV files include all pairs of retained pathways. Each filter
+table lists every Known pathway and the reason for any exclusion.
 }
 
 With paired samples, quadrants are available only in batch mode. They

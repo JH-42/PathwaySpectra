@@ -28,8 +28,9 @@ ps_share_stack_plot(
 \arguments{
 \item{result}{A fitted result list, such as \code{psobj$fit}. The default
 requires \code{raw_activity_matrix} coefficients.
-\code{proportion_matrix} is used only for the separate Unknown panel and for
-the explicit \code{denominator = "closed"} display.}
+The separate Unknown panel and the explicit \code{denominator = "closed"}
+display use \code{closed_allocation_proportion_matrix} (percentage units),
+falling back to \code{proportion_matrix} for older fits.}
 
 \item{showpathway}{Number of top Known pathways to keep individually when
 supplied explicitly. Calls omitting it display eight pathways unless
@@ -76,13 +77,18 @@ to \code{TRUE}; alternate displays already label items on their axes.}
 \item{denominator}{\code{"known"} (default) uses each sample's raw coefficient
 divided by the sum of ALL Known coefficients before averaging by group.
 Top-K is display only; unselected Known components form Other Known.
-Unknown and Background are excluded from this denominator. Zero or invalid
-Known totals remain not estimable; see the \code{ps_structure_coordinate}
-attribute. \code{"closed"} uses the saved \code{proportion_matrix}, whose rows need
-not sum to one. With \code{"known"}, \code{known_only_100} uses the same composition
-as \code{allpath}. With \code{"closed"}, \code{known_only_100} rescales the selected Known
-pathways to 100\% within each group. Unknown panels retain their saved
-proportions and Activity panels retain raw units.}
+Unknown and Background are excluded from this denominator. Group means
+use only samples with estimable Known Share. Captions report affected
+groups and their sample counts. See \code{ps_structure_coordinate} for each
+sample's Share and estimation status. \code{"closed"} uses the saved allocation;
+current fits include Background and Unallocated Residual in Other.
+Current closed allocation summaries exclude zero-input samples and
+report affected group counts, including in the separate Unknown panel.
+With \code{"known"}, \code{known_only_100} uses the same composition as \code{allpath}.
+With \code{"closed"}, \code{known_only_100} rescales the selected Known pathways to
+100\% within each group. The Known Share exclusions apply only to the three
+Known composition panels. Unknown panels use the saved allocation and
+Activity panels retain raw units when available.}
 
 \item{...}{No additional arguments are used.}
 

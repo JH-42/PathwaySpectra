@@ -1,6 +1,7 @@
 # Keep the selected comparison while the user previews several plots.
 .ps_qb_single <- function(psobj, meta, sample_column, group.by, fit_rds, tr, language,
-                          sample_test = "none", sample_fdr = FALSE) {
+                          sample_test = "none", sample_fdr = FALSE, group.2 = NULL,
+                          group.1 = NULL, paired_by = NULL, ask_pair = TRUE, pathway = NULL) {
   kinds <- c("activity_difference", "activity_samples", "share_difference", "share_samples",
              "gene_box", "gene_lollipop", "observed", "alpha")
   labels <- if (language == "zh") {
@@ -15,17 +16,21 @@
   labels <- c(labels, unname(.ps_qb_choices(language)[c("observed", "quadrants")]))
   previous <- list(test = sample_test, fdr = sample_fdr)
   paths <- sort(ps_pathways(psobj, "known"))
+  if (!is.null(pathway)) .ps_qb_check_choice(pathway, paths, "pathway", tr)
   palettes <- c(tr("ps_default"), "color4", "color5", "color7")
   tops <- list(activity_difference = 8, share_difference = 8, gene_box = 6, gene_lollipop = 10)
   saves <- c("save_plot", "resize_plot")
   actions <- c("same_groups", "new_groups", "exit")
   style <- "boxplot"
   color <- palettes[1L]
-  plot <- path <- comparison <- NULL
+  plot <- comparison <- NULL
+  path <- pathway
 
   repeat {
     if (is.null(comparison)) {
-      comparison <- .ps_qb_contrast(meta, sample_column, group.by, tr)
+      comparison <- .ps_qb_contrast(
+        meta, sample_column, group.by, tr, group.2, group.1, paired_by, ask_pair
+      )
       selected <- comparison$metadata
       fit <- .ps_qb_subset_fit(psobj, rownames(selected), tr)
       contrast <- comparison[-1L]
@@ -104,7 +109,11 @@
     }
     if (!length(action)) next
     if (action == "exit") break
-    if (action == "new_groups") group.by <- comparison <- NULL
+    if (action == "new_groups") {
+      comparison <- NULL
+      group.by <- group.2 <- group.1 <- paired_by <- NULL
+      ask_pair <- TRUE
+    }
   }
   invisible(NULL)
 }

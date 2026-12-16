@@ -58,6 +58,12 @@
 #'   Paired comparisons use signed-rank, paired t or paired limma tests.
 #' @param sample_fdr Show BH-adjusted q values instead of unadjusted P values
 #'   when testing. In single-plot mode these settings preselect a menu option.
+#' @param cc_rank_top_n Maximum number of certified pathways to show in the
+#'   condition cost ranking plot. The default is 8. Supply a positive integer.
+#' @param cc_rank_prefilter By default, calculate condition cost for all Known
+#'   pathways with an estimable mean Activity difference. To reduce runtime,
+#'   supply a positive integer to select that many pathways with the largest
+#'   absolute differences in mean Activity before computing condition cost.
 #' @return Invisibly, a list containing the output directory, fitted psobj,
 #'   aligned metadata, chosen pathway, plots and `fit_rds` path. A new fit
 #'   returns all selected samples. A batch run on a previously saved fit
@@ -65,7 +71,10 @@
 #'   goes to a separate directory beside the fit.
 #' @details The dialog saves the fit before asking which groups to compare.
 #'   Draw one plot at a time, select a batch of plots or finish after saving.
-#'   In single-plot mode, switch groups, pathways or colors without refitting.
+#'   In single-plot mode, supplied group and pairing arguments set the first
+#'   comparison. Passing `paired_by = NULL` explicitly chooses an unpaired
+#'   comparison. A supplied pathway is preselected. Switch groups, pathways or
+#'   colors without refitting.
 #'   Resize the plot window or enter the width and height in centimeters.
 #'   Each saved plot has a PNG, PDF, metadata snapshot and editable `replot.R`.
 #'
@@ -102,18 +111,28 @@
 #'     If alpha is unavailable, see
 #'     the saved table and `output_summary.txt` for the reason.
 #'   * `"cc"`: condition cost for one pathway, with gene, sample and
-#'     compensation plots. `"cc_rank"` compares condition costs for up to
-#'     eight pathways ranked by absolute mean Activity difference. These
-#'     options require additional fits and can take longer.
+#'     compensation plots.
+#'   * `"cc_rank"`: rank pathways by certified condition cost. The plot shows
+#'     the highest costs. `cc_rank.csv` lists every Known pathway, including
+#'     failures, unavailable contrasts and pathways outside an optional
+#'     prefilter. Only certified costs receive a rank. For example, use
+#'     `cc_rank_top_n = 5` to display five pathways, or add
+#'     `cc_rank_prefilter = 20` to compute costs for at most 20 candidates.
+#'     Both settings apply only to `"cc_rank"`, including in `"all"`.
 #'   * `"share"`: Known Share differences and the selected pathway's
 #'     distribution. `"genes"`: gene differences within the selected pathway.
 #'   * `"composition"`, `"unknown"`, `"gsea"` and `"phenotype"`: composition,
 #'     Unknown components, enrichment of the Unknown module with the highest
 #'     mean Activity across all included samples (requires
 #'     fgsea) and phenotype plots.
-#'   * `"stack"`, `"ledger"`, `"dumbbell"`, `"correlation"` and `"ecdf"`:
-#'     stacked bars, grouped bars, dumbbell plots, correlation heatmaps and
-#'     cumulative distributions of absolute pathway correlations.
+#'   * `"stack"`, `"ledger"` and `"dumbbell"`: stacked bars, grouped bars
+#'     and dumbbell plots.
+#'   * `"correlation"` and `"ecdf"`: Pearson correlations of Known pathway
+#'     Activity across both groups. The heatmap shows up to eight eligible
+#'     pathways with the largest absolute differences in mean Activity.
+#'     The cumulative distribution uses all finite absolute correlations.
+#'     Both CSV files include all pairs of retained pathways. Each filter
+#'     table lists every Known pathway and the reason for any exclusion.
 #'
 #'   With paired samples, quadrants are available only in batch mode. They
 #'   include only complete pairs and compare the two groups without adjusting
@@ -176,9 +195,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                           gene_id_type = NULL, gene_sets = NULL, output_dir = NULL,
                           allow_fractional_counts = FALSE, language = "auto",
                           plots = NULL, pathway = NULL, pptx = NULL, fit_rds = NULL,
-                          fit_samples = NULL, sample_test = NULL, sample_fdr = FALSE) {
+                          fit_samples = NULL, sample_test = NULL, sample_fdr = FALSE,
+                          cc_rank_top_n = 8L, cc_rank_prefilter = NULL) {
   language <- .ps_qb_language(language)
   tr <- .ps_qb_text(language)
+  if (any(plots %in% c("cc_rank", "all"))) {
+    .ps_qb_check_cc_limits(cc_rank_top_n, cc_rank_prefilter)
+  }
   ask_test <- is.null(sample_test)
   if (ask_test) sample_test <- "none"
   .ps_qb_check_choice(sample_test, c("none", "wilcoxon", "welch_t", "limma"), "sample_test", tr)
@@ -346,8 +369,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     mode <- .ps_qb_select_value(tr, "plot_mode", c("single", "batch", "finish"), "single")
   }
   if (mode == "single") {
-    .ps_qb_single(psobj, metadata_table, sample_column, group.by, fit_rds, tr, language,
-                  sample_test, sample_fdr)
+    .ps_qb_single(
+      psobj, metadata_table, sample_column, group.by, fit_rds, tr, language,
+      sample_test, sample_fdr, group.2 = group.2, group.1 = group.1,
+      paired_by = paired_by, ask_pair = missing(paired_by), pathway = pathway
+    )
   }
   if (mode != "batch") {
     return(invisible(list(output_dir = dirname(fit_rds), psobj = psobj, metadata = metadata_table,
@@ -377,6 +403,16 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     plots, pathway, pptx, use_dialogs, !is.null(paired_by), language, tr,
     n_samples = nrow(contrast_metadata)
   )
+  if ("cc_rank" %in% selection$plots) {
+    if (use_dialogs && is.null(plots)) {
+      .ps_qb_check_cc_limits(cc_rank_top_n, cc_rank_prefilter)
+      limits <- .ps_qb_cc_options(cc_rank_top_n, cc_rank_prefilter, language, tr)
+      cc_rank_top_n <- limits$top_n
+      cc_rank_prefilter <- limits$prefilter
+    }
+    rerun_options$cc_rank_top_n <- cc_rank_top_n
+    rerun_options["cc_rank_prefilter"] <- list(cc_rank_prefilter)
+  }
   if (any(selection$plots %in% c("basic", "share"))) {
     stats <- .ps_qb_sample_test(tr, !is.null(paired_by), nrow(contrast_metadata),
                                 sample_test, sample_fdr, ask = use_dialogs && ask_test)
@@ -406,11 +442,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     group.2 = group.2, group.1 = group.1, paired_by = paired_by,
     diff_stat = "mean", test = "none", top_n = 8
   ))
-  ranked <- attr(effects, "ps_plot_data", exact = TRUE)
+  displayed <- attr(effects, "ps_plot_data", exact = TRUE)
   known <- colnames(ps_known_coefficient_share(plot_fit))
   auto_pathway <- is.null(pathway)
   if (auto_pathway) {
-    pathway <- as.character(ranked$pathway[1L])
+    pathway <- as.character(displayed$pathway[1L])
     if (!length(pathway) || !pathway %in% known) pathway <- known[1L]
   }
   if (auto_pathway && selection$pick) {
@@ -423,7 +459,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   rerun_options$pptx <- selection$pptx
 
   output <- .ps_qb_render_plots(
-    plot_fit, contrast_metadata, effects, ranked, rerun_options, tr, report
+    plot_fit, contrast_metadata, effects, rerun_options, tr, report
   )
   if (is.null(prepared)) {
     fit_note <- tr("fit_used", fit_rds, metadata)
@@ -475,16 +511,22 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   available_groups <- unique(meta[[group.by]])
   available_groups <- available_groups[!is.na(available_groups) & nzchar(trimws(available_groups))]
   if (length(available_groups) < 2L) stop(tr("groups_small"), call. = FALSE)
-  if (is.null(group.2)) group.2 <- .ps_qb_select(tr, "reference_title", available_groups)
+  if (is.null(group.2)) {
+    if (!is.null(group.1)) .ps_qb_check_choice(group.1, available_groups, "group.1", tr)
+    group.2 <- .ps_qb_select(tr, "reference_title", setdiff(available_groups, group.1))
+  }
   .ps_qb_check_choice(group.2, available_groups, "group.2", tr)
   comparisons <- setdiff(available_groups, group.2)
   if (is.null(group.1)) group.1 <- .ps_qb_select(tr, "comparison_title", comparisons)
   .ps_qb_check_choice(group.1, comparisons, "group.1", tr)
 
   pair_columns <- setdiff(names(meta), c(sample_column, group.by))
-  if (ask_pair && is.null(paired_by) &&
-      .ps_qb_select_value(tr, "paired_title", c("no", "yes"), "no") == "yes") {
-    paired_by <- .ps_qb_select(tr, "pair_title", pair_columns)
+  if (ask_pair && is.null(paired_by)) {
+    if (!length(pair_columns)) {
+      message(tr("no_pair_columns"))
+    } else if (.ps_qb_select_value(tr, "paired_title", c("no", "yes"), "no") == "yes") {
+      paired_by <- .ps_qb_select(tr, "pair_title", pair_columns)
+    }
   }
   if (!is.null(paired_by)) .ps_qb_check_choice(paired_by, pair_columns, "paired_by", tr)
   contrast_metadata <- .ps_qb_comparison(
@@ -800,7 +842,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 # Pathway plots and source tables
 
-.ps_qb_render_plots <- function(psobj, metadata, effects, ranked, options, tr, report) {
+.ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report) {
   group.by <- options$group.by
   group.1 <- options$group.1
   group.2 <- options$group.2
@@ -834,15 +876,30 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       pathway_genes = member_genes$data
     ))
   }
+  contrasts <- attr(effects, "ps_data", exact = TRUE)
+  pair_keys <- intersect(options$plots, c("correlation", "ecdf"))
+  if (length(pair_keys)) {
+    correlations <- .ps_qb_attempt(paste(pair_keys, collapse = ", "), tr, report, {
+      activity <- psobj$analysis_activity[, ps_pathways(psobj, "known"), drop = FALSE]
+      input <- .ps_pcor_correlation_input(activity, NULL, NULL, "pearson", "pairwise.complete.obs", 3L)
+      values <- .ps_pcor_pathway_correlations(input, 3L)
+      values$filter <- input$filter
+      values
+    })
+  }
   for (key in setdiff(options$plots, "basic")) {
+    if (key %in% pair_keys && is.null(correlations)) next
     message(tr("exporting", key))
     item <- .ps_qb_attempt(key, tr, report, {
-      if (key %in% c("cc", "cc_rank")) {
+      if (key %in% pair_keys) {
+        .ps_qb_correlation(correlations, contrasts, key, language == "zh")
+      } else if (key %in% c("cc", "cc_rank")) {
         .ps_qb_cost(key, psobj, metadata, group.by, group.1, group.2,
-                    paired_by, pathway, ranked, language)
+                    paired_by, pathway, contrasts,
+                    language, options$cc_rank_top_n, options$cc_rank_prefilter)
       } else {
         .ps_qb_extra(key, psobj, metadata, group.by, group.1, group.2,
-                     paired_by, pathway, ranked, language,
+                     paired_by, pathway, language,
                      markers = if (test == "none") markers, sample_test = test, sample_fdr = fdr)
       }
     })
@@ -955,33 +1012,48 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   out
 }
 
-.ps_qb_correlation <- function(psobj, ranked, key, zh) {
-  known <- ps_pathways(psobj, "known")
-  ids <- utils::head(intersect(as.character(ranked$pathway), known), 8L)
-  if (length(ids) < 2L) {
-    return(list(notes = if (zh) "\u76f8\u5173\u56fe\u81f3\u5c11\u9700\u8981\u4e24\u6761\u5df2\u6392\u5e8f\u7684 Known \u901a\u8def\u3002" else
-      "Correlation plots need at least two ranked Known pathways."))
-  }
-  display <- if (key == "ecdf") "ecdf" else "matrix"
-  view <- ps_pathway_corr_plot(
-    psobj$analysis_activity[, ids, drop = FALSE],
-    method = "pearson", pair_display = display
-  )
+# Keep the largest finite contrast per pathway. Break ties in dictionary order.
+.ps_qb_activity_order <- function(contrasts, known) {
+  if (!length(contrasts$plot_delta)) return(numeric())
+  delta <- contrasts$plot_delta
+  delta[!is.finite(delta)] <- NA_real_
+  index <- match(contrasts$pathway, known)
+  ord <- order(-abs(delta), index, na.last = NA, method = "radix")
+  ord <- ord[!duplicated(index[ord])]
+  stats::setNames(delta[ord], known[index[ord]])
+}
+
+.ps_qb_correlation <- function(values, contrasts, key, zh) {
+  mat <- values$matrix
+  pairs <- values$pairs
+  ecdf <- key == "ecdf"
   notes <- character()
-  if (any(is.finite(view$pair_data$r))) {
-    title <- if (key == "ecdf") "Absolute Activity correlations" else "Activity correlations"
-    p <- view$plot + ggplot2::labs(title = title, subtitle = "Pearson correlation across both groups")
-    if (key == "correlation") {
-      p <- p + ggplot2::theme(legend.key.width = ggplot2::unit(0.3, "in"))
-    }
-  } else {
-    p <- NULL
+  p <- NULL
+  if (!any(is.finite(pairs$r))) {
     notes <- if (zh) "\u6ca1\u6709\u53ef\u4f30\u8ba1\u7684\u76f8\u5173\u7cfb\u6570\u3002\u6bcf\u5bf9\u901a\u8def\u81f3\u5c11\u9700\u8981\u4e09\u4e2a\u6709\u6548\u6837\u672c\u4e14\u53d6\u503c\u6709\u53d8\u5316\u3002" else
       "No finite correlations. Each pair needs at least three usable samples and variation in both pathways."
+  } else if (ecdf) {
+    p <- .ps_pcor_draw_pathway_corr(mat, pairs, "ecdf", NULL, theme_yting()) +
+      ggplot2::labs(title = "Absolute Activity correlations",
+                    subtitle = "Pearson correlations across both groups, all eligible Known pairs")
+  } else {
+    ranked <- .ps_qb_activity_order(contrasts, colnames(mat))
+    ids <- utils::head(names(ranked), 8L)
+    if (length(ids) < 2L) {
+      notes <- if (zh) "\u76f8\u5173\u56fe\u81f3\u5c11\u9700\u8981\u4e24\u6761\u5df2\u6392\u5e8f\u7684 Known \u901a\u8def\u3002" else
+        "Correlation heatmaps need at least two ranked Known pathways."
+    } else {
+      shown <- mat[ids, ids, drop = FALSE]
+      p <- .ps_pcor_draw_pathway_corr(shown, pairs, "matrix", NULL, theme_yting()) +
+        ggplot2::labs(title = "Activity correlations", subtitle = sprintf(
+          "Pearson correlations across both groups\nTop %d of %d eligible Known pathways by absolute mean Activity difference",
+          length(ids), ncol(mat))) +
+        ggplot2::theme(legend.key.width = ggplot2::unit(0.3, "in"))
+    }
   }
-  size <- if (key == "ecdf") c(5.2, 3.8) else c(6.5, 5.5)
-  out <- .ps_qb_view(key, p, view$pair_data, size, notes)
-  out$tables[[paste0(key, "_filter")]] <- view$pair_filter$pathways
+  size <- if (ecdf) c(5.2, 3.8) else c(6.5, 5.5)
+  out <- .ps_qb_view(key, p, pairs, size, notes)
+  out$tables[[paste0(key, "_filter")]] <- values$filter
   out
 }
 
@@ -1010,7 +1082,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 }
 
 .ps_qb_extra <- function(key, psobj, metadata, group.by, group.1, group.2,
-                         paired_by, pathway, ranked, language, markers = NULL,
+                         paired_by, pathway, language, markers = NULL,
                          sample_test = "none", sample_fdr = FALSE) {
   zh <- identical(language, "zh")
   paired <- !is.null(paired_by)
@@ -1019,9 +1091,6 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                          pathway, key == "quadrants", zh))
   }
   if (key == "gsea") return(.ps_qb_unknown_gsea(psobj, zh))
-  if (key %in% c("correlation", "ecdf")) {
-    return(.ps_qb_correlation(psobj, ranked, key, zh))
-  }
   if (key == "share") {
     effects <- ps_pathway_plot(
       psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
@@ -1104,7 +1173,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 # Keep the original sample axis for both the single target and ranked comparisons.
 .ps_qb_cost <- function(key, psobj, metadata, group.by, group.1, group.2,
-                        paired_by, pathway, ranked, language) {
+                        paired_by, pathway, ranked, language,
+                        top_n = 8L, prefilter = NULL) {
   key <- match.arg(key, c("cc", "cc_rank"))
   text <- function(en, zh) if (identical(language, "zh")) zh else en
   solve <- function(target) {
@@ -1115,7 +1185,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   known <- roles$component[roles$role == "known"]
 
   if (key == "cc_rank") {
-    return(.ps_qb_cc_rank(ranked, known, solve, text))
+    return(.ps_qb_cc_rank(ranked, known, solve, text, top_n, prefilter))
   }
   if (length(pathway) != 1L || !pathway %in% known) {
     stop(text("Select one fitted Known pathway for condition cost.",
@@ -1223,47 +1293,71 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   )
 }
 
-.ps_qb_cc_rank <- function(ranked, known, solve, text) {
-  candidates <- ranked[ranked$pathway %in% known & is.finite(ranked$plot_delta),
-                       c("pathway", "plot_delta"), drop = FALSE]
-  candidates$pathway <- as.character(candidates$pathway)
-  candidates <- candidates[order(abs(candidates$plot_delta), decreasing = TRUE,
-                                 method = "radix"), , drop = FALSE]
-  candidates <- utils::head(candidates[!duplicated(candidates$pathway), , drop = FALSE], 8L)
-  if (!nrow(candidates)) {
-    stop(text("No Known pathways have an Activity contrast for condition cost ranking.",
-              "\u6ca1\u6709\u53ef\u7528 Activity \u5dee\u503c\u7684 Known \u901a\u8def\u53ef\u4f9b condition cost \u6392\u5e8f\u3002"),
-         call. = FALSE)
+.ps_qb_check_cc_limits <- function(top_n, prefilter) {
+  if (!.ps_u_is_positive_integer(top_n) || !is.null(dim(top_n))) {
+    stop("cc_rank_top_n must be a positive integer.", call. = FALSE)
   }
+  if (!is.null(prefilter) &&
+      (!.ps_u_is_positive_integer(prefilter) || !is.null(dim(prefilter)))) {
+    stop("cc_rank_prefilter must be NULL or a positive integer.", call. = FALSE)
+  }
+}
 
-  # Keep each target's summary so the next solver call need not keep its matrices.
-  summaries <- lapply(candidates$pathway, function(pathway) {
-    result <- tryCatch(solve(pathway), error = identity)
-    .ps_qb_cc_summary(result, pathway)
-  })
-  ranks <- do.call(rbind, summaries)
-  ranks$activity_mean_difference <- candidates$plot_delta
-  ranks$activity_selection_rank <- seq_len(nrow(ranks))
-  good <- which(ranks$condition_status == "ok" & is.finite(ranks$condition_cost))
-  good <- good[order(ranks$condition_cost[good], decreasing = TRUE, method = "radix")]
-  ranks$cc_rank <- NA_integer_
-  ranks$cc_rank[good] <- seq_along(good)
-  ranks <- ranks[c(good, setdiff(seq_len(nrow(ranks)), good)), , drop = FALSE]
+.ps_qb_cc_rank <- function(ranked, known, solve, text, top_n = 8L, prefilter = NULL) {
+  known <- unique(as.character(known))
+  activity <- .ps_qb_activity_order(ranked, known)
+  eligible <- names(activity)
+  selected <- if (is.null(prefilter)) eligible else utils::head(eligible, prefilter)
+  delta <- unname(activity[known])
+  ranks <- data.frame(
+    pathway = known, condition_status = ifelse(is.na(delta), "not_evaluable", "not_selected"),
+    condition_reason = ifelse(is.na(delta), "No finite Activity contrast", "Outside Activity prefilter"),
+    condition_cost = NA_real_, numerical_lower = NA_real_, numerical_upper = NA_real_,
+    activity_mean_difference = delta, activity_selection_rank = match(known, eligible)
+  )
+
+  # Keep only the summary of each solve. Write the results back in one pass.
+  if (length(selected)) {
+    summaries <- lapply(selected, function(target) {
+      result <- tryCatch(solve(target), error = identity)
+      .ps_qb_cc_summary(result, target)
+    })
+    costs <- do.call(rbind, summaries)
+    ranks[match(selected, known), names(costs)] <- costs
+  }
+  missing_cost <- ranks$condition_status == "ok" & !is.finite(ranks$condition_cost)
+  ranks$condition_status[missing_cost] <- "not_evaluable"
+  ranks$condition_reason[missing_cost] <- "No finite condition cost"
+  certified <- ranks$condition_status == "ok"
+  score <- ranks$condition_cost
+  score[!certified] <- NA_real_
+  ranks$cc_rank <- rank(-score, ties.method = "first", na.last = "keep")
+  ranks <- ranks[order(ranks$cc_rank, ranks$activity_selection_rank), , drop = FALSE]
+  n_certified <- sum(certified)
+  plotted <- utils::head(ranks, min(top_n, n_certified))
+  counts <- sprintf("%d Known | %d attempted | %d certified | %d shown",
+                    nrow(ranks), length(selected), n_certified, nrow(plotted))
   plots <- NULL
-  if (length(good)) {
-    plotted <- ranks[!is.na(ranks$cc_rank), , drop = FALSE]
+  if (n_certified) {
+    title <- if (is.null(prefilter)) "Known pathways ranked by condition cost" else
+      "Condition cost after screening by absolute mean Activity difference"
     plots <- list(cc_rank = .ps_qb_cc_plot(
-      plotted$pathway, plotted$condition_cost, "Condition cost for selected Known pathways",
-      "Condition cost (change in residual sum of squares)",
-      sprintf("Largest absolute mean Activity differences | %d of %d certified",
-              nrow(plotted), nrow(ranks)),
+      plotted$pathway, plotted$condition_cost, title,
+      "Condition cost (change in residual sum of squares)", counts,
       labels = .ps_ph_short_component_names(plotted$pathway)
     ))
   }
-  note <- sprintf(text(
-    "Condition cost was certified for %d of %d selected Known pathways. See cc_rank.csv.",
-    "\u5165\u9009\u7684 %2$d \u6761 Known \u901a\u8def\u4e2d\uff0c\u6709 %1$d \u6761\u7684 condition cost \u83b7\u5f97\u6570\u503c\u8ba4\u8bc1\u3002\u8bf7\u67e5\u770b cc_rank.csv\u3002"
-  ), length(good), nrow(ranks))
+  note <- text(
+    paste0("cc_rank.csv: ", counts),
+    sprintf("cc_rank.csv: Known \u901a\u8def %d \u6761 | \u5c1d\u8bd5\u8ba1\u7b97 %d | \u8ba4\u8bc1\u901a\u8fc7 %d | \u5c55\u793a %d",
+            nrow(ranks), length(selected), n_certified, nrow(plotted))
+  )
+  if (!is.null(prefilter)) {
+    note <- c(note, sprintf(text(
+      "Activity prefilter: up to %d pathways by absolute mean difference.",
+      "\u6309 Activity \u5747\u503c\u5dee\u7684\u7edd\u5bf9\u503c\u9884\u7b5b\u524d %d \u6761\u901a\u8def\u3002"
+    ), prefilter))
+  }
   list(plots = plots, tables = list(cc_rank = ranks),
        sizes = if (is.null(plots)) NULL else lapply(plots, .ps_qb_cc_size),
        objects = NULL, notes = note)

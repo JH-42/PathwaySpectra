@@ -1,6 +1,6 @@
 Package: PathwaySpectra
 Title: Allocation-Aware Pathway Decomposition and Comparative Analysis
-Version: 1.0.0
+Version: 1.0.0.1
 Authors@R: person("Junhao", "Wang", email = "junhao.wang.research@gmail.com",
         role = c("aut", "cre"))
 Description: Fits known pathways, data-derived modules and a background component

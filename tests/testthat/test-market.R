@@ -62,6 +62,55 @@ test_that("saved coordinates use the standard quadrant boundary band", {
     c("Double Down", "Clean Cut", "Cash Drag", "Value Trap"))
 })
 
+test_that("quadrant highlights override automatic colors and yield to explicit colors", {
+  points <- data.frame(
+    name = c("A", "B", "C"), category = c("focus", "other", "other"),
+    dx = c(0.2, 0.3, 0.4), alpha = c(0.4, 0.6, 0.8)
+  )
+  render <- function(...) {
+    ps_render_market(points, "dx", "alpha", item = "name", view = "quadrant", ...)
+  }
+  focus <- yting_palette("accent")[["focus"]]
+  quadrant <- yting_palette("quadrant")[["Double Down"]]
+  grey <- yting_palette("grey")[[3]]
+  highlighted <- render(highlight = "A")
+  point_layer <- which(vapply(highlighted$layers,
+    function(layer) inherits(layer$geom, "GeomPoint"), logical(1)))
+  drawn <- ggplot2::ggplot_build(highlighted)$data[[point_layer]]
+
+  expect_identical(drawn$colour, c(focus, quadrant, quadrant))
+  expect_identical(highlighted$data$.ps_market_label, c("A", NA_character_, NA_character_))
+  expect_identical(render(highlight = "A", colors = c(A = "#123456"))$data$.ps_market_color,
+    c("#123456", grey, grey))
+  grouped <- render(highlight = "A", color_by = "category",
+    colors = c(focus = "#123456", A = "#ABCDEF"))
+  expect_identical(grouped$data$.ps_market_color, c("#123456", grey, grey))
+  expect_identical(render(highlight = "A", color_by = "category")$data$.ps_market_color,
+    c(focus, grey, grey))
+})
+
+test_that("quadrant tolerances set both classification and shaded boundaries", {
+  points <- data.frame(dx = c(-0.2, 0, 0.3, -0.3, 0.3, Inf),
+    alpha = c(0.7, 0.3, 0, 0.7, 0.05, 0.2))
+  custom <- ps_render_market(points, "dx", "alpha", view = "quadrant",
+    x_tolerance = 0.2, y_tolerance = 0)
+  expect_identical(custom$data$.ps_market_quadrant,
+    c(rep("Boundary band", 3L), "Clean Cut", "Double Down"))
+  expect_identical(custom$data$.ps_market_x, points$dx[1:5])
+  expect_identical(custom$data$.ps_market_y, points$alpha[1:5])
+
+  rect_layers <- which(vapply(custom$layers,
+    function(layer) inherits(layer$geom, "GeomRect"), logical(1)))
+  bands <- tail(ggplot2::ggplot_build(custom)$data[rect_layers], 2L)
+  expect_identical(c(bands[[1L]]$xmin, bands[[1L]]$xmax), c(-0.2, 0.2))
+  expect_identical(c(bands[[2L]]$ymin, bands[[2L]]$ymax), c(0, 0))
+
+  error <- tryCatch(ps_render_market(points, "dx", "alpha", view = "quadrant",
+    y_tolerance = Inf), error = identity)
+  expect_s3_class(error, "simpleError")
+  expect_match(conditionMessage(error), "must be one non-negative finite number", fixed = TRUE)
+})
+
 
 test_that("changing sparse support reevaluates sparse market coordinates", {
   points <- data.frame(

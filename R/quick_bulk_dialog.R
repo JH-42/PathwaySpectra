@@ -236,7 +236,7 @@
     quadrants = "\u5360\u6bd4\u4e0e\u8d85\u989d\u56de\u62a5\u56db\u8c61\u9650\uff08\u03b1\uff09",
     observed = "\u5360\u6bd4\u4e0e\u6d3b\u6027\u56db\u8c61\u9650\uff08\u03b4\uff09",
     cc = "\u5355\u6761\u901a\u8def CC\uff08\u57fa\u56e0\u3001\u6837\u672c\u548c\u8865\u507f\uff0c\u9700\u53e6\u7b97\uff09",
-    cc_rank = "\u6309 Activity \u5747\u5dee\u7edd\u5bf9\u503c\u53d6\u524d 8 \u6761\u6bd4\u8f83 CC\uff08\u8f83\u6162\uff09",
+    cc_rank = "\u6bd4\u8f83\u591a\u6761\u901a\u8def\u7684\u6761\u4ef6\u4ee3\u4ef7\uff08CC\uff09",
     share = "\u5df2\u77e5\u901a\u8def Share \u5dee\u5f02\u548c\u5355\u6761\u901a\u8def\u5206\u5e03",
     genes = "\u901a\u8def\u5185\u57fa\u56e0\u5dee\u5f02\u6392\u884c",
     composition = "\u901a\u8def\u7ec4\u6210",
@@ -246,14 +246,14 @@
     stack = "Share \u5806\u53e0\u56fe",
     ledger = "Share \u5206\u7ec4\u6761\u5f62\u56fe",
     dumbbell = "Share \u54d1\u94c3\u56fe",
-    correlation = "\u901a\u8def\u76f8\u5173\u6027\u70ed\u56fe",
-    ecdf = "\u901a\u8def\u95f4\u7edd\u5bf9\u76f8\u5173\u7cfb\u6570\u7684\u7d2f\u79ef\u5206\u5e03"
+    correlation = "\u901a\u8def\u76f8\u5173\u6027\u70ed\u56fe\uff08\u56fe\u793a\u524d 8 \u6761\uff0c\u8868\u683c\u4fdd\u7559\u5168\u90e8\u901a\u8def\u5bf9\uff09",
+    ecdf = "\u5168\u90e8\u6709\u6548\u901a\u8def\u5bf9\u7684\u7edd\u5bf9\u76f8\u5173\u7cfb\u6570\u7d2f\u79ef\u5206\u5e03"
   ) else c(
     basic = "Activity differences, distribution and genes",
     quadrants = "Share and excess return quadrants (\u03b1)",
     observed = "Share and Activity quadrants (\u03b4)",
     cc = "One pathway: genes, samples and compensation (extra fit)",
-    cc_rank = "Compare CC for the top 8 by absolute mean difference (slow)",
+    cc_rank = "Compare pathways by condition cost (CC)",
     share = "Known Share differences and pathway distribution",
     genes = "Rank gene differences in one pathway",
     composition = "Composition",
@@ -263,8 +263,8 @@
     stack = "Share: stacked bars",
     ledger = "Share: grouped bars",
     dumbbell = "Share: dumbbell",
-    correlation = "Pathway correlation heatmap",
-    ecdf = "Cumulative distribution of absolute pathway correlations"
+    correlation = "Correlation heatmap (top 8 pathways, all pairs in CSV)",
+    ecdf = "Cumulative distribution of absolute correlations for all valid pairs"
   )
   labels
 }
@@ -418,6 +418,89 @@
        pick = selected[["pick"]] && .ps_qb_uses_target(plots))
 }
 
+# Rank by condition cost after an optional Activity screen.
+.ps_qb_cc_options <- function(cc_rank_top_n, cc_rank_prefilter, language, tr) {
+  title <- .ps_qb_choices(language)[["cc_rank"]]
+  if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+    result <- tryCatch(
+      .ps_qb_tk_cc(title, cc_rank_top_n, cc_rank_prefilter, tr),
+      error = function(e) NULL
+    )
+    if (identical(result, FALSE)) stop(tr("cancelled"), call. = FALSE)
+    if (!is.null(result)) return(result)
+  }
+  message(title, "\n", tr("cc_scope"))
+  filter <- .ps_qb_console_cc(tr("cc_console_filter"), cc_rank_prefilter, tr, allow_all = TRUE)
+  top <- .ps_qb_console_cc(tr("cc_show"), cc_rank_top_n, tr)
+  list(top_n = top, prefilter = filter)
+}
+
+.ps_qb_cc_number <- function(value) {
+  value <- trimws(value)
+  if (!grepl("^[0-9]+$", value)) return(NA_integer_)
+  n <- suppressWarnings(as.integer(value))
+  if (is.na(n) || n < 1L) NA_integer_ else n
+}
+
+.ps_qb_console_cc <- function(label, default, tr, allow_all = FALSE, read = readline) {
+  hint <- if (is.null(default)) tr("cc_all") else default
+  repeat {
+    value <- trimws(read(tr("cc_prompt", label, hint)))
+    if (value == "") return(default)
+    if (value == "0") stop(tr("cancelled"), call. = FALSE)
+    if (allow_all && tolower(value) %in% c("all", "\u5168\u90e8")) return(NULL)
+    n <- .ps_qb_cc_number(value)
+    if (!is.na(n)) return(n)
+    message(tr("cc_invalid"))
+  }
+}
+
+.ps_qb_tk_cc <- function(title, top_n, prefilter, tr) {
+  window <- tcltk::tktoplevel()
+  on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
+  tcltk::tkwm.title(window, title)
+  answer <- FALSE
+  cancel <- function() tcltk::tkdestroy(window)
+  enabled <- tcltk::tclVar(if (is.null(prefilter)) "0" else "1")
+  limit <- tcltk::tclVar(if (is.null(prefilter)) "" else as.character(prefilter))
+  shown <- tcltk::tclVar(as.character(top_n))
+  screening <- function() tcltk::tclvalue(enabled) == "1"
+
+  body <- tcltk::ttkframe(window, padding = 12)
+  tcltk::tkpack(body)
+  tcltk::tkgrid(tcltk::ttklabel(body, text = tr("cc_scope")), columnspan = 2, sticky = "w", pady = 4)
+  candidates <- tcltk::ttkentry(body, width = 7, textvariable = limit)
+  toggle <- function() {
+    tcltk::tkconfigure(candidates, state = if (screening()) "normal" else "disabled")
+    if (screening()) tcltk::tkfocus(candidates)
+  }
+  check <- tcltk::ttkcheckbutton(body, text = tr("cc_filter"), variable = enabled, command = toggle)
+  tcltk::tkgrid(check, candidates, sticky = "w", pady = 4)
+  toggle()
+  display <- tcltk::ttkentry(body, width = 7, textvariable = shown)
+  tcltk::tkgrid(tcltk::ttklabel(body, text = tr("cc_show")), display, sticky = "w", pady = 4)
+  warning <- tcltk::ttklabel(body, text = "", foreground = "#A01D24")
+  tcltk::tkgrid(warning, columnspan = 2, sticky = "w")
+
+  accept <- function() {
+    n <- .ps_qb_cc_number(tcltk::tclvalue(shown))
+    k <- if (screening()) .ps_qb_cc_number(tcltk::tclvalue(limit))
+    if (anyNA(k) || is.na(n)) {
+      tcltk::tkconfigure(warning, text = tr("cc_invalid"))
+      tcltk::tkfocus(if (anyNA(k)) candidates else display)
+      return(invisible(NULL))
+    }
+    answer <<- list(top_n = n, prefilter = k)
+    tcltk::tkdestroy(window)
+  }
+  bar <- tcltk::ttkframe(body)
+  tcltk::tkgrid(bar, columnspan = 2, sticky = "e")
+  tcltk::tkgrid(tcltk::ttkbutton(bar, text = tr("cancel"), command = cancel),
+                tcltk::ttkbutton(bar, text = tr("ok"), command = accept), padx = 4)
+  .ps_qb_tk_wait(window, display, accept, cancel)
+  answer
+}
+
 # Both plotting modes offer the same tests for the selected two groups.
 .ps_qb_sample_test <- function(tr, paired, n, test = "none", fdr = FALSE,
                                ask = TRUE, allow_cancel = FALSE) {
@@ -444,6 +527,17 @@
 # English and Chinese messages
 
 .ps_qb_copy <- list(
+  cc_scope = c(
+    "By default, calculate CC for all known pathways. The CSV lists every known pathway.",
+    "\u9ed8\u8ba4\u8ba1\u7b97\u5168\u90e8\u5df2\u77e5\u901a\u8def\u7684 CC\u3002CSV \u4fdd\u7559\u5168\u90e8\u5df2\u77e5\u901a\u8def\u3002"
+  ),
+  cc_filter = c("Calculate CC for the top N by absolute mean Activity difference: ",
+                "\u6309 Activity \u5747\u503c\u5dee\u7684\u7edd\u5bf9\u503c\u7b5b\u9009\uff0c\u8ba1\u7b97\u524d\u51e0\u6761\uff1a"),
+  cc_show = c("Number of top CC pathways to plot", "\u56fe\u4e2d\u6309 CC \u4ece\u9ad8\u5230\u4f4e\u663e\u793a\u524d\u51e0\u6761"),
+  cc_console_filter = c("Top N by absolute mean Activity difference, or all", "\u6309 Activity \u5747\u503c\u5dee\u7edd\u5bf9\u503c\u53d6\u524d\u51e0\u6761\uff08\u8f93\u5165 all \u8ba1\u7b97\u5168\u90e8\uff09"),
+  cc_all = c("all", "\u5168\u90e8"),
+  cc_prompt = c("%s [%s, 0 to cancel]: ", "%s [\u9ed8\u8ba4 %s\uff0c0 \u53d6\u6d88]\uff1a"),
+  cc_invalid = c("Enter a positive whole number.", "\u8bf7\u8f93\u5165\u6b63\u6574\u6570\u3002"),
   sample_test_title = c("Statistics for sample and gene distributions", "\u9009\u62e9\u6837\u672c\u4e0e\u57fa\u56e0\u5206\u5e03\u56fe\u7684\u7edf\u8ba1\u6807\u6ce8"),
   no_test = c("No test", "\u4e0d\u68c0\u9a8c"),
   signed_rank = c("Wilcoxon signed-rank", "Wilcoxon \u7b26\u53f7\u79e9\u68c0\u9a8c"),
@@ -598,6 +692,10 @@
   reference_title = c("Reference group", "\u5bf9\u7167\u7ec4"),
   comparison_title = c("Comparison group", "\u6bd4\u8f83\u7ec4"),
   paired_title = c("Paired samples?", "\u6837\u672c\u662f\u5426\u914d\u5bf9\uff1f"),
+  no_pair_columns = c(
+    "No pairing column is available. The comparison will use independent groups.",
+    "\u6837\u672c\u8868\u65e0\u53ef\u7528\u7684\u914d\u5bf9\u5217\uff0c\u5c06\u6309\u72ec\u7acb\u7ec4\u6bd4\u8f83\u3002"
+  ),
   pair_title = c("Pair ID column", "\u914d\u5bf9\u6807\u8bc6\u5217"),
   units_title = c("Expression units", "\u8868\u8fbe\u503c\u5355\u4f4d"),
   fractional_title = c("Allow fractional counts?", "\u5141\u8bb8\u5c0f\u6570\u8ba1\u6570\uff1f"),

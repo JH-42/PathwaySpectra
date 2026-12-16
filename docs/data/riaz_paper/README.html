@@ -10,7 +10,7 @@
 <nav><a href="../../docs/en/13-real-data-workflow.html#riaz-paper">English case</a><a href="../../docs/zh/13-real-data-workflow.html#riaz-paper">中文案例</a></nav>
 <main>
 <h1>Riaz pretreatment response in Fig. 5c</h1>
-<p>The comparison includes one pretreatment melanoma biopsy per patient, with 10 responders (CR/PR) and 39 nonresponders (SD/PD). Get the matrix, sample table and dictionary from the <a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">paper input downloads</a>. Run the analysis in PathwaySpectra 1.0.0 and use the paper source table below to check the result.</p>
+<p>The comparison includes one pretreatment melanoma biopsy per patient, with 10 responders (CR/PR) and 39 nonresponders (SD/PD). Get the matrix, sample table and dictionary from the <a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">paper input downloads</a>. Run the analysis in PathwaySpectra and use the paper source table below to check the result.</p>
 <ul>
 <li><a href="fig5c_riaz_hallmark50.csv" download>fig5c_riaz_hallmark50.csv</a> contains the 50 Riaz rows of <em>Source_Data_Fig5.xlsx</em>, worksheet <em>Fig5c</em>, cells A52:K101. ΔShare is measured in percentage points. The observed association is the load-adjusted Cliff’s δ.</li>
 <li><code>exp_TPM.rds</code> is the paper’s 56,269-gene × 49-biopsy linear TPM matrix. The paper converted FPKM to TPM within each sample and fitted log₂(TPM + 1).</li>
@@ -21,7 +21,7 @@
 <h2 lang="zh">论文 Fig. 5c 中的 Riaz 治疗前应答</h2>
 <p lang="zh">比较纳入 49 名患者，每人一份治疗前黑色素瘤活检。应答者 10 名（CR/PR），未应答者 39 名（SD/PD）。上面的 CSV 对应论文源表 Fig5c 的 A52:K101，共 50 条 Hallmark 通路。ΔShare 以百分点计，观测关联使用负载校正后的 Cliff’s δ。</p>
 <p lang="zh">TPM 文件是论文拟合用的 56,269 个基因 × 49 个样本的线性矩阵。论文按样本将 FPKM 换算成 TPM，再拟合 log₂(TPM + 1)。样本表按 <code>analysis_id</code>（SRR 编号）与 TPM 矩阵的列对齐。既往伊匹木单抗治疗状态和亚型取自<a href="https://github.com/riazn/bms038_analysis/blob/137111c38a32f8626ee6a436e14ac667bd31b1e7/data/bms038_clinical_data.csv">研究作者的临床表</a>（<code>Cohort</code> 和 <code>SubtypeEZ</code>），按患者匹配。5 份活检未记录亚型。CYT 评分沿用 Riaz 治疗前样本表。Hallmark 文件保留论文当时使用的集合成员。输入文件统一从<a href="../../PUBLIC_DATA_INPUTS.html#riaz-paper">论文输入下载区</a>获取。</p>
-<p lang="zh"><a href="../../scripts/run_riaz_paper.R">用 PathwaySpectra 1.0.0 拟合 TPM 并计算 α</a>。用上方 CSV 核对论文结果，或用<a href="../../scripts/render_riaz_paper.R">绘图脚本</a>从实跑输出生成两张图。</p>
+<p lang="zh"><a href="../../scripts/run_riaz_paper.R">用 PathwaySpectra 拟合 TPM 并计算 α</a>。用上方 CSV 核对论文结果，或用<a href="../../scripts/render_riaz_paper.R">绘图脚本</a>从实跑输出生成两张图。</p>
 <p><a href="https://doi.org/10.1016/j.cell.2017.09.028">Riaz et al. (2017)</a> · <a href="https://www.gsea-msigdb.org/gsea/msigdb/">MSigDB Hallmark collection</a> · <a href="https://www.gsea-msigdb.org/gsea/license_terms_list.jsp">MSigDB terms</a></p>
 </main>
 </body>

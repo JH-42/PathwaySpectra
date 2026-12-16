@@ -25,7 +25,9 @@ ps_render_market(
   xlab = x,
   ylab = y,
   title = NULL,
-  view = c("market", "quadrant")
+  view = c("market", "quadrant"),
+  x_tolerance = 0.01,
+  y_tolerance = 0.01
 )
 }
 \arguments{
@@ -66,10 +68,18 @@ as readable labels. Quadrant view labels the y axis as alpha by default.}
 
 \item{title}{Optional plot title.}
 
-\item{view}{\code{"market"} (default) draws the supplied coordinates and market expectations. \code{"quadrant"} draws the supplied signed alpha column as \code{y},
-shades the four quadrants and defaults to sizing points by absolute alpha.
+\item{view}{\code{"market"} (default) draws the supplied coordinates and market
+expectations. \code{"quadrant"} draws the supplied signed alpha column as
+\code{y}, shades the quadrants and defaults to sizing points by absolute alpha.
 Omit \code{expected} and \code{curve} in quadrant view. Explicit size and colors
-follow the same column and color mapping rules as market view.}
+follow the same column and color mapping rules as market view. When
+both \code{colors} and \code{color_by} are omitted, quadrant colors are used and
+\code{highlight} takes priority over them.}
+
+\item{x_tolerance, y_tolerance}{Non-negative, finite boundary half-widths
+in the units of \code{x} and \code{y} for quadrant view. Both default to 0.01.
+Points within or on either band are classified as boundary points.
+Supply the original tolerances when redrawing custom boundary bands.}
 }
 \value{
 A ggplot. Its data retain supplied columns plus \verb{.ps_market_*}

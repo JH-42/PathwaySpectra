@@ -57,6 +57,103 @@ test_that("single-plot cancellation keeps the comparison and saved statistics re
   expect_true(any(is.finite(saved$p_value)))
 })
 
+test_that("single plots use the initial comparison and allow a new one", {
+  run <- quick_bulk_test_inputs("log2")
+  ids <- colnames(run$input)
+  meta <- data.frame(
+    "Study ID" = ids, Group = rep(c("Pre", "Post"), each = 3L),
+    Subject = c(1, 2, 3, 1, 2, 4), check.names = FALSE
+  )
+  utils::write.table(meta, run$args$metadata, sep = "\t", row.names = FALSE)
+  run$args$plots <- character()
+  fit <- suppressMessages(do.call(ps_quick_bulk, run$args))
+
+  quick_bulk <- ps_quick_bulk
+  environment(quick_bulk) <- list2env(
+    list(interactive = function() TRUE), parent = environment(quick_bulk)
+  )
+  call <- list(
+    fit_rds = fit$fit_rds, metadata = run$args$metadata, group.2 = "Post",
+    group.1 = "Pre", paired_by = "Subject", pathway = "B", language = "en"
+  )
+  menus <- character()
+  previews <- list()
+  preselected <- character()
+  draw <- .ps_qb_single_plot
+  testthat::local_mocked_bindings(
+    .ps_qb_select = function(tr, key, choices, preselect = NULL, allow_cancel = FALSE) {
+      menus <<- c(menus, key)
+      if (key == "single_path") preselected <<- c(preselected, preselect)
+      switch(key,
+        group_title = "Group",
+        reference_title = "Pre",
+        comparison_title = "Post",
+        single_title = if (sum(menus == "single_title") <= 2L) choices[2L] else character(),
+        single_path = if (length(previews) || is.null(preselect)) "A" else preselect,
+        preview_title = if (length(previews) == 1L) tr("save_plot") else tr("exit"),
+        next_title = tr("new_groups"),
+        choices[1L]
+      )
+    },
+    .ps_qb_single_plot = function(psobj, meta, contrast, kind, path, ...) {
+      view <- draw(psobj, meta, contrast, kind, path, ...)
+      previews[[length(previews) + 1L]] <<- list(
+        contrast = contrast, path = path, samples = rownames(meta), view = view
+      )
+      view
+    },
+    .package = "PathwaySpectra"
+  )
+
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  suppressMessages(do.call(quick_bulk, call))
+  expect_length(previews, 2L)
+  expect_identical(
+    menus[menus %in% c("group_title", "reference_title", "comparison_title", "paired_title")],
+    c("group_title", "group_title", "reference_title", "comparison_title", "paired_title")
+  )
+  expect_identical(preselected, c("B", "B"))
+  expect_identical(previews[[1L]]$contrast, list(
+    group.by = "Group", group.2 = "Post", group.1 = "Pre", paired_by = "Subject"
+  ))
+  expect_identical(previews[[1L]]$path, "B")
+  expect_identical(previews[[1L]]$samples, ids[c(1, 2, 4, 5)])
+  expect_identical(previews[[2L]]$contrast, list(
+    group.by = "Group", group.2 = "Pre", group.1 = "Post", paired_by = NULL
+  ))
+  expect_identical(previews[[2L]]$path, "A")
+  expect_identical(previews[[2L]]$samples, ids)
+
+  folder <- list.files(fit$output_dir, "^PS_plot_activity_samples_", full.names = TRUE)
+  expect_length(folder, 1L)
+  replay <- new.env()
+  source(file.path(folder, "replot.R"), local = replay, encoding = "UTF-8")
+  expect_equal(replay$p$data, previews[[1L]]$view$p$data)
+  expect_equal(attr(replay$p, "ps_data"), attr(previews[[1L]]$view$p, "ps_data"))
+})
+
+test_that("the reference menu excludes an explicit comparison group", {
+  meta <- data.frame(
+    Sample = letters[1:6], Group = rep(c("Post", "Other", "Pre"), each = 2L)
+  )
+  testthat::local_mocked_bindings(
+    .ps_qb_select = function(tr, key, choices, ...) {
+      expect_identical(key, "reference_title")
+      expect_identical(choices, c("Other", "Pre"))
+      "Pre"
+    },
+    .package = "PathwaySpectra"
+  )
+  expect_message(
+    comparison <- .ps_qb_contrast(meta, "Sample", "Group", .ps_qb_text("en"), group.1 = "Post"),
+    "No pairing column is available"
+  )
+  expect_identical(comparison$group.1, "Post")
+  expect_identical(comparison$group.2, "Pre")
+  expect_null(comparison$paired_by)
+})
+
 test_that("quadrants require a Known coordinate and explain sparse alpha", {
   coords <- data.frame(role = c("known", "unknown"), dShare = 1, plot_y = c(NA, 1),
                        alpha_status = c("too_sparse", "ok"), sparse_threshold = 10)

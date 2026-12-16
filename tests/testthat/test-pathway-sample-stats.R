@@ -37,6 +37,20 @@ test_that("a single pathway uses the full evaluable Known family for BH", {
   expect_identical(unique(attr(constant, "ps_data")$test_status), "not_evaluable")
 })
 
+test_that("top_n limits delta panels without truncating the pathway table", {
+  args <- pathway_sample_fixture()
+  args$test <- "wilcoxon"
+  args$use_fdr <- TRUE
+  one <- do.call(ps_pathway_plot, c(args, list(top_n = 1L)))
+  all_known <- do.call(ps_pathway_plot, args)
+  tab <- attr(one, "ps_data")
+
+  expect_identical(levels(attr(one, "ps_plot_data")$pathway), "A")
+  expect_identical(tab, attr(all_known, "ps_data"))
+  expect_setequal(tab$pathway, c("A", "B", "C"))
+  expect_identical(unique(tab$n_family), 2L)
+})
+
 test_that("Wilcoxon tests account for sample size, ties and paired differences", {
   args <- pathway_sample_fixture()
   ids <- c(1, 2, 5, 6)

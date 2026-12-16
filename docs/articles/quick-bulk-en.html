@@ -19,7 +19,7 @@ summary{color:var(--ink)}details{margin:.75rem 0}aside{margin-top:1rem;padding:.
 .shots img{display:block;border:1px solid var(--line)}figcaption{font-size:.9rem;margin-top:.35rem}
 #reuse-fit{border-top:1px solid var(--line);padding-top:1.2rem}
 </style>
-</head>
+<link rel="stylesheet" href="../assets/image-zoom.css"><script defer src="../assets/image-zoom.js"></script></head>
 <body>
 <nav><a href="home-en.html">Tutorial home</a><a class="tutorial-link" href="../docs/en/index.html"><span>Tutorials</span></a><a href="../docs/en/01-installation.html">Installation</a><a href="#reuse-fit"><strong>Change groups or plots</strong></a><small><a href="quick-bulk-zh.html">中文</a></small></nav>
 <main>
@@ -50,9 +50,9 @@ ps_quick_bulk(language = "en")</code></pre>
 <details>
 <summary>See the dialogs</summary>
 <div class="shots">
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/01-expression.png"><img src="../assets/quick-bulk/en/01-expression.png" alt="Selecting the expression matrix in the Expression file dialog" width="510" height="387" loading="lazy"></a><figcaption>Select the expression matrix</figcaption></figure>
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/03-sample-column.png"><img src="../assets/quick-bulk/en/03-sample-column.png" alt="Selecting sample_id in the English sample ID column dialog" width="271" height="258" loading="lazy"></a><figcaption>Select sample_id for sample IDs</figcaption></figure>
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/05-reference.png"><img src="../assets/quick-bulk/en/05-reference.png" alt="Selecting d0 in the English reference group dialog" width="271" height="168" loading="lazy"></a><figcaption>Select d0 as the reference</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/01-expression.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/en/01-expression.png" alt="Selecting the expression matrix in the Expression file dialog" width="510" height="387" loading="lazy"></a><figcaption>Select the expression matrix</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/03-sample-column.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/en/03-sample-column.png" alt="Selecting sample_id in the English sample ID column dialog" width="271" height="258" loading="lazy"></a><figcaption>Select sample_id for sample IDs</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/en/05-reference.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/en/05-reference.png" alt="Selecting d0 in the English reference group dialog" width="271" height="168" loading="lazy"></a><figcaption>Select d0 as the reference</figcaption></figure>
 </div>
 </details>
 <aside id="open-the-results-folder">Before plotting, PathwaySpectra saves <code>ps_result.rds</code>, <code>aligned_metadata.csv</code>, <code>Activity.csv</code> and <code>known_share_percent.csv</code> for all checked samples in <code>PS_results_*</code> beside the expression file. For example, open <code>PS_plot_activity_difference_20261214_153012/plot.png</code> for a single plot or <code>PS_plots_*/pathway_effects.png</code> for the first recommended batch plot.</aside>
@@ -148,18 +148,20 @@ ps_quick_bulk(language = "en")</code></pre>
 <tr><td>Known Share differences and distributions across samples or pairs</td><td><code>known_share_difference</code>, <code>known_share_samples</code></td></tr>
 <tr><td>Expression differences for genes in the selected pathway</td><td><code>gene_difference</code></td></tr>
 <tr><td>CC for one pathway by gene, sample and compensating component</td><td><code>cc_genes</code>, <code>cc_samples</code>, <code>cc_components</code></td></tr>
-<tr><td>CC for up to eight pathways selected by absolute difference in mean Activity</td><td><code>cc_rank</code></td></tr>
+<tr><td>Known pathways ranked by CC (top 8 shown by default)</td><td><code>cc_rank</code></td></tr>
 <tr><td>Overall composition and Unknown module proportions by group</td><td><code>composition</code>, <code>unknown</code></td></tr>
 <tr><td>Known Share as stacked bars, grouped bars and a dumbbell plot</td><td><code>share_stack</code>, <code>share_ledger</code>, <code>share_dumbbell</code></td></tr>
 <tr><td>Association between Activity and group membership</td><td><code>phenotype</code></td></tr>
-<tr><td>Activity correlations across both groups and the cumulative distribution of their absolute values</td><td><code>correlation</code>, <code>ecdf</code></td></tr>
+<tr><td>Activity correlations across both groups. The heatmap shows the eight eligible Known pathways with the largest absolute differences in mean Activity between groups. Both CSVs include all valid Known pathway pairs. The ECDF uses all their absolute correlations.</td><td><code>correlation</code>, <code>ecdf</code></td></tr>
 <tr><td>GSEA for the Unknown module with the highest mean Activity across all included samples. The analysis ranks genes by their loadings in this module and uses <code>fgsea</code> to test for enrichment without comparing groups.</td><td><code>unknown_gsea</code>, <code>unknown_gsea_ranks</code></td></tr>
 </tbody>
 </table>
 </details>
 <details id="four-concepts">
 <summary>Which plots show Share and CC?</summary>
-<p>Select Known Share differences to see whether a pathway gained Share as its Activity rose. The CC option for one pathway shows which genes contributed most to its condition cost. To compare pathways first, choose Compare CC (<code>cc_rank</code>). This compares up to eight pathways with the largest absolute differences in mean Activity. The extra fitting step takes time.</p>
+<p>Select Known Share differences to see whether a pathway gained Share as its Activity rose. The CC option for one pathway shows which genes contributed most to its condition cost.</p>
+<p>Select <strong>Compare pathways by condition cost (CC)</strong> to calculate CC for all known pathways. The plot shows the top 8 by default. You can change how many to show. For large gene set collections, you can first select pathways with the largest absolute differences in mean Activity between groups. CC ranks then apply only to that subset. <code>cc_rank.csv</code> lists every known pathway. Unselected pathways and those that fail numerical certification have no CC rank.</p>
+<p>In <code>ps_quick_bulk()</code>, set <code>plots = "cc_rank"</code> and <code>cc_rank_top_n = 10</code> to plot the top 10. Add <code>cc_rank_prefilter = 20</code> to compare only the 20 pathways selected by Activity.</p>
 <p><a href="../docs/en/28-explicit-groups-and-cost.html">Activity, Share, CC and α</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-guide">Known Share</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-denominators">Share denominators</a> · <a href="../docs/en/29-condition-cost.html#using-condition-cost">Condition cost</a> · <a href="../docs/en/24-alpha.html#using-alpha">How to use α</a> · <a href="../docs/en/18-plotting.html">Plotting in R</a></p>
 </details>
 <details>

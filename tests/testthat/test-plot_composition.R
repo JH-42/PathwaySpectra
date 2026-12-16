@@ -78,3 +78,175 @@ test_that("composition identifies samples missing from metadata", {
     "metadata must contain every plotted sample. Missing: b.", fixed = TRUE
   )
 })
+
+test_that("composition uses the current closed allocation in percentage units", {
+  fit <- list(
+    raw_activity_matrix = rbind(
+      a = c(A = 8, B = 2, Unknown_Core_001 = 4, Background_noncore = 2),
+      b = c(A = 2, B = 8, Unknown_Core_001 = 9, Background_noncore = 1)
+    ),
+    closed_allocation_proportion_matrix = rbind(
+      b = c(Unallocated_Residual = 30, Unknown_Core_001 = 40, B = 6, A = 4, Background_noncore = 20),
+      a = c(Unallocated_Residual = 59.75, Unknown_Core_001 = 0.25, B = 2, A = 8, Background_noncore = 30)
+    ),
+    known_gene_sets = list(A = "a", B = "b"),
+    unknown_core = list(Unknown_Core_001 = "u")
+  )
+  meta <- data.frame(Sample = c("b", "a"), group = c("treated", "control"))
+  known <- ps_share_stack_plot(fit, meta = meta, group.by = "group")
+  closed <- ps_share_stack_plot(fit, meta = meta, group.by = "group", denominator = "closed")
+  allocation <- closed$allpath$data
+  percent_by <- function(data, key) setNames(data$Percentage, as.character(data[[key]]))
+
+  expect_equal(percent_by(known$unknown$data, "Group")[c("control", "treated")],
+               c(control = 0.25, treated = 40))
+  expect_equal(percent_by(closed$unknown$data, "Group")[c("control", "treated")],
+               c(control = 0.25, treated = 40))
+  expect_identical(closed$unknown$labels$y, "Unknown module proportion (%)")
+  expect_equal(percent_by(allocation[allocation$Group == "control", ], "Category")[c("A", "B", "Other", "Unknown")],
+               c(A = 8, B = 2, Other = 89.75, Unknown = 0.25))
+  expect_setequal(as.character(closed$known_only$data$Category), c("A", "B"))
+  expect_equal(unname(attr(known, "ps_structure_coordinate")$sample_share_percent["a", ]), c(80, 20))
+  expect_error(ps_share_stack_plot(list(raw_activity_matrix = fit$raw_activity_matrix,
+    closed_allocation_proportion_matrix = t(fit$closed_allocation_proportion_matrix)),
+    denominator = "closed"), "sample IDs must match")
+})
+
+test_that("Known Share reports excluded samples and retains group status", {
+  fit <- list(raw_activity_matrix = rbind(
+    a = c(A = 3, B = 1), b = c(A = 0, B = 0), c = c(A = NA, B = 1),
+    d = c(A = 1e-18, B = 1e-18)
+  ))
+  meta <- data.frame(Sample = c("d", "b", "c", "a"), group = c("mixed", "mixed", "missing", "mixed"))
+  plots <- ps_share_stack_plot(fit, meta = meta, group.by = "group")
+  structure <- attr(plots, "ps_structure_coordinate")
+  means <- plots$allpath$data
+
+  expect_equal(means$Percentage[means$Group == "mixed"], c(62.5, 37.5))
+  expect_equal(means$Percentage[means$Group == "missing"], rep(NA_real_, 2))
+  expect_identical(structure$unit_status$status,
+                   c("ESTIMABLE", "NOT_ESTIMABLE", "NOT_ESTIMABLE", "TINY_POSITIVE"))
+  expect_identical(structure$unit_status$reason[2:3], c("ZERO_KNOWN_TOTAL", "NONFINITE_KNOWN_VALUE"))
+  expect_equal(structure$group_support$included, c(2L, 0L))
+  expect_match(plots$known_only_100$labels$caption, "mixed 2/3; missing 0/1", fixed = TRUE)
+  expect_identical(plots$allpath$scales$get_scales("x")$limits, c("mixed", "missing"))
+  expect_null(plots$allpath_bar_err$labels$caption)
+})
+
+test_that("closed allocation distinguishes zero input from valid zero Unknown", {
+  activity <- rbind(a = c(A = 1, Unknown_Core_001 = 1), b = c(0, 0), c = c(0, 0), d = c(0, 0))
+  proportions <- cbind(50 * activity, Unallocated_Residual = c(0, 0, 100, 0))
+  fit <- structure(list(raw_activity_matrix = activity,
+    closed_allocation_proportion_matrix = proportions[c(4, 2, 3, 1), ],
+    component_roles = data.frame(component = colnames(proportions),
+                                 role = c("known", "unknown", "unallocated"))),
+    class = c("ps_bulk_projection", "list"))
+  meta <- data.frame(group = c("mixed", "mixed", "residual", "unavailable"), row.names = rownames(activity))
+  known <- ps_share_stack_plot(fit, meta = meta, group.by = "group")
+  closed <- ps_share_stack_plot(fit, meta = meta, group.by = "group", denominator = "closed")
+  unknown <- setNames(closed$unknown$data$Percentage, as.character(closed$unknown$data$Group))
+  composition <- closed$allpath$data
+
+  expect_equal(unknown[c("mixed", "residual", "unavailable")], c(mixed = 50, residual = 0, unavailable = NA))
+  expect_equal(known$unknown$data$Percentage, unname(unknown[as.character(known$unknown$data$Group)]))
+  expect_equal(composition$Percentage[composition$Group == "mixed" & composition$Category == "Unknown"], 50)
+  expect_equal(composition$Percentage[composition$Group == "residual" & composition$Category == "Other"], 100)
+  expect_equal(composition$Percentage[composition$Group == "unavailable"], rep(NA_real_, 3))
+  expect_match(known$unknown$labels$caption, "mixed 1/2; unavailable 0/1", fixed = TRUE)
+  expect_identical(closed$allpath$labels$caption, closed$unknown$labels$caption)
+  expect_equal(known$allpath$data$Percentage[known$allpath$data$Group == "mixed"], 100)
+  expect_equal(closed$allpath_bar_err$data$mean_prop[closed$allpath_bar_err$data$Group == "mixed" &
+    closed$allpath_bar_err$data$Category == "Unknown"], 0.5)
+})
+
+test_that("all-invalid Known Share stays missing across displays", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  fit <- list(raw_activity_matrix = rbind(a = c(A = 0, B = 0), b = c(A = NA, B = 1)))
+  meta <- data.frame(group = c("control", "treated"), row.names = c("a", "b"))
+  for (display in c("stack", "ledger", "dumbbell")) {
+    plots <- ps_share_stack_plot(fit, meta = meta, group.by = "group",
+                                 group.1 = "treated", group.2 = "control", display = display)
+    coordinate <- attr(plots, "ps_structure_coordinate")
+    panels <- plots[c("allpath", "known_only", "known_only_100")]
+
+    expect_equal(coordinate$unit_status$estimable, c(FALSE, FALSE))
+    expect_equal(coordinate$group_support$included, c(0L, 0L))
+    expect_equal(plots$allpath$data$Percentage, rep(NA_real_, 2))
+    expect_identical(plots$allpath$labels$caption,
+      "Known Share used only estimable samples (included/total): control 0/1; treated 0/1.")
+    expect_identical(attr(plots$allpath, "ps_contrast"),
+                     if (display == "dumbbell") "treated - control" else NULL)
+    expect_equal(vapply(panels, function(p) p$layers[[1L]]$aes_params$label, character(1)),
+                 setNames(rep("Known Share could not be estimated.", 3L), names(panels)))
+    expect_no_warning(lapply(panels, ggplot2::ggplotGrob))
+    expect_null(plots$unknown$labels$caption)
+    expect_null(plots$allpath_bar_err$labels$caption)
+  }
+})
+
+test_that("saved proportion differences retain current and legacy units", {
+  proportions <- rbind(b = c(A = 12, Unknown_Module_1 = 10), a = c(A = 2, Unknown_Module_1 = 8))
+  meta <- data.frame(group = c("control", "treated"), row.names = c("a", "b"))
+  current_fit <- list(closed_allocation_proportion_matrix = proportions,
+                      proportion_matrix = proportions / 100)
+  legacy_fit <- list(proportion_matrix = proportions / 100)
+  current <- ps_diff_plot(current_fit, meta, use = "proportion", within_known = FALSE,
+                          pathways = "A", group.by = "group", reference.group = "control")
+  legacy <- ps_diff_plot(legacy_fit, meta, use = "proportion", within_known = FALSE,
+                         pathways = "A", group.by = "group", reference.group = "control")
+  legacy_plots <- suppressMessages(ps_share_stack_plot(legacy_fit, denominator = "closed"))
+
+  expect_equal(current$raw$Delta, c(10, 0))
+  expect_identical(current$plot$labels$y, "Closed allocation difference (pp)")
+  expect_equal(legacy$raw$Delta, c(0.1, 0))
+  expect_identical(legacy$plot$labels$y, "Saved proportion difference")
+  expect_equal(legacy_plots$unknown$data$Percentage, 9)
+
+  current_fit$closed_allocation_proportion_matrix <- rbind(proportions, zero = c(0, 0))
+  meta <- rbind(meta, data.frame(group = "control", row.names = "zero"))
+  with_zero <- ps_diff_plot(current_fit, meta, use = "proportion", within_known = FALSE,
+                            pathways = "A", group.by = "group", reference.group = "control")
+  expect_equal(with_zero$raw$Delta, c(10, 0, NA))
+})
+
+test_that("pathway correlations retain the upper triangle and pair order", {
+  x <- cbind(A = c(1, 1, 3, 7), B = c(3, 4, 1, 7), C = 4:1)
+  for (method in c("pearson", "spearman", "kendall")) {
+    expected <- stats::cor(x, method = method)
+    result <- ps_pathway_corr_plot(x, method = method)
+    expect_equal(result$pair_correlation_matrix, expected)
+    expect_identical(result$pair_data$pathway1, c("A", "A", "B"))
+    expect_identical(result$pair_data$pathway2, c("B", "C", "C"))
+    expect_equal(result$pair_data$r, expected[upper.tri(expected)])
+    expect_identical(result$pair_data$n_complete, rep(4L, 3))
+  }
+  expected[1, 2] <- expected[2, 1] <- NA_real_
+  saved <- ps_pathway_corr_plot(pair_matrix = expected)
+  expect_identical(saved$pair_correlation_matrix, expected)
+  expect_identical(saved$pair_data$status,
+                   c("nonfinite_provided_correlation", "provided", "provided"))
+  expect_identical(saved$pair_data$n_complete, rep(NA_integer_, 3))
+})
+
+test_that("each pair uses its own finite samples and ranks", {
+  x <- cbind(
+    A = c(1, 1, 1, 3, 4, 5),
+    B = c(3, 2, 1, NA, NA, NA),
+    C = c(1, Inf, NA, 5, 3, 2)
+  )
+  for (method in c("pearson", "spearman", "kendall")) {
+    result <- ps_pathway_corr_plot(x, method = method)
+    pairs <- result$pair_data
+    expected <- stats::cor(x[c(1, 4:6), "A"], x[c(1, 4:6), "C"], method = method)
+    expect_equal(pairs$r, c(NA, expected, NA))
+    expect_identical(pairs$n_complete, c(3L, 4L, 1L))
+    expect_identical(pairs$status,
+                     c("constant_within_pair", "computed", "insufficient_pair_samples"))
+  }
+  empty <- ps_pathway_corr_plot(x, pair_use = "complete.obs")
+  single <- ps_pathway_corr_plot(x, pair_min_n = 5)
+  expect_identical(dim(empty$pair_correlation_matrix), c(0L, 0L))
+  expect_identical(dim(single$pair_correlation_matrix), c(1L, 1L))
+  expect_identical(single$pair_data, empty$pair_data)
+})

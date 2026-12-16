@@ -39,8 +39,9 @@ and \code{high}. Discrete catalog selectors are unavailable.}
 \code{use_fdr}, \code{p_threshold}, \code{show_nonsignificant}, and \code{title}. By default,
 the display includes all components and stars use raw p values. Set
 \code{use_fdr = TRUE} for BH q values. With \code{show_nonsignificant = FALSE},
-the threshold filters tested associations, while finite descriptive
-associations stay visible. Use \code{top_n} to limit the number of components.}
+the display keeps a component if any association has a P or q value
+below \code{p_threshold} (default 0.05) or is finite and descriptive only.
+All cells for retained components are shown. Use \code{top_n} to limit their number.}
 }
 \value{
 A heatmap, a complete association table, or \code{list(plot, table)}.

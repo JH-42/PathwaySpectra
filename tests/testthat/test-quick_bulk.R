@@ -258,7 +258,9 @@ test_that("quick bulk saves selected CC plots and reruns the saved choices", {
   run <- quick_bulk_test_inputs("cpm_tpm")
   run$args$paired_by <- "Subject"
   run$args$pathway <- "A"
-  run$args$plots <- c("cc", "gsea")
+  run$args$plots <- c("cc", "cc_rank", "gsea")
+  run$args$cc_rank_top_n <- 1L
+  run$args$cc_rank_prefilter <- 2L
   run$args$pptx <- FALSE
   fit_bulk <- ps_fit_bulk
   testthat::local_mocked_bindings(
@@ -268,7 +270,11 @@ test_that("quick bulk saves selected CC plots and reruns the saved choices", {
   )
   result <- suppressMessages(do.call(ps_quick_bulk, run$args))
   files <- list.files(result$output_dir)
-  expect_named(result$plots, c("cc_genes", "cc_samples", "cc_components"))
+  expect_named(result$plots, c("cc_genes", "cc_samples", "cc_components", "cc_rank"))
+  ranks <- read.csv(file.path(result$output_dir, "cc_rank.csv"), check.names = FALSE)
+  expect_setequal(ranks$pathway, names(run$args$gene_sets))
+  expect_equal(sum(ranks$condition_status == "not_selected"), 1L)
+  expect_identical(as.character(result$plots$cc_rank$data$id), ranks$pathway[1L])
   expect_setequal(sub("\\.png$", "", grep("\\.png$", files, value = TRUE)), names(result$plots))
   expect_setequal(sub("\\.pdf$", "", grep("\\.pdf$", files, value = TRUE)), names(result$plots))
   expect_length(grep("\\.pptx$", files), 0L)
@@ -310,33 +316,85 @@ test_that("quick bulk saves selected CC plots and reruns the saved choices", {
   record <- file.path(result$output_dir, "run_record.R")
   replay <- suppressMessages(source(record, local = record_env, encoding = "UTF-8")$value)
   expect_identical(record_env$choices$plots, run$args$plots)
+  expect_equal(record_env$choices$cc_rank_top_n, 1L)
+  expect_equal(record_env$choices$cc_rank_prefilter, 2L)
   expect_false(record_env$choices$pptx)
   expect_identical(replay$pathway, result$pathway)
   expect_identical(names(replay$plots), names(result$plots))
   expect_equal(readRDS(file.path(replay$output_dir, "cc_result.rds"))$delta_point, cc$delta_point)
 })
 
-test_that("CC ranking keeps only the selected Known pathways and marks failed targets", {
+test_that("CC ranks all Known pathways before limiting the plot", {
+  known <- LETTERS[1:14]
   ranked <- data.frame(
-    pathway = factor(c("Unknown", LETTERS[1:10], "A")),
-    plot_delta = c(20, 10, -10, 9:2, 1)
+    pathway = factor(c("Unknown", LETTERS[1:12], "A", "M")),
+    plot_delta = c(20, 12, -11, 10:1, 0.5, NA)
   )
   called <- character()
   solve <- function(pathway) {
     called <<- c(called, pathway)
     if (pathway == "C") stop("solver error")
     list(status = if (pathway == "B") "unresolved" else "ok",
-         reason = "", delta_point = match(pathway, LETTERS),
-         delta_interval = c(lower = 0, upper = 10))
+         reason = "", delta_point = if (pathway == "D") NA_real_ else match(pathway, known),
+         delta_interval = c(lower = 0, upper = 14))
   }
-  ranked_cost <- .ps_qb_cc_rank(ranked, LETTERS, solve, function(en, zh) en)
-  costs <- ranked_cost$tables$cc_rank
-  expect_identical(called, LETTERS[1:8])
-  expect_identical(costs$pathway, c("H", "G", "F", "E", "D", "A", "B", "C"))
-  expect_identical(costs$activity_selection_rank, c(8L, 7L, 6L, 5L, 4L, 1L, 2L, 3L))
-  expect_identical(costs$condition_status[7:8], c("unresolved", "error"))
-  expect_identical(costs$cc_rank, c(1:6, NA_integer_, NA_integer_))
-  expect_setequal(as.character(ranked_cost$plots$cc_rank$data$id), costs$pathway[1:6])
+  text <- function(en, zh) en
+  result <- .ps_qb_cc_rank(ranked, known, solve, text)
+  costs <- result$tables$cc_rank
+  expect_identical(called, LETTERS[1:12])
+  expect_setequal(costs$pathway, known)
+  expect_identical(costs$pathway[1:9], c(LETTERS[12:5], "A"))
+  expect_identical(costs$activity_selection_rank[1:9], c(12:5, 1L))
+  expect_identical(costs$cc_rank, c(1:9, rep(NA_integer_, 5)))
+  expect_identical(costs$condition_status[match(c("B", "C", "M", "N"), costs$pathway)],
+                   c("unresolved", "error", "not_evaluable", "not_evaluable"))
+  expect_identical(as.character(result$plots$cc_rank$data$id), LETTERS[12:5])
+
+  called <- character()
+  filtered <- .ps_qb_cc_rank(ranked, known, solve, text, top_n = 2L, prefilter = 6L)
+  costs <- filtered$tables$cc_rank
+  expect_identical(called, LETTERS[1:6])
+  expect_setequal(costs$pathway, known)
+  expect_identical(costs$pathway[!is.na(costs$cc_rank)], c("F", "E", "A"))
+  expect_setequal(costs$pathway[costs$condition_status == "not_selected"], LETTERS[7:12])
+  expect_identical(as.character(filtered$plots$cc_rank$data$id), c("F", "E"))
+})
+
+test_that("CC ranking requires positive whole numbers for display and prefiltering", {
+  for (bad in list(0, -1, 1.5, Inf, NA_integer_, c(1, 2), "2")) {
+    expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_top_n = bad), "cc_rank_top_n")
+    expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_prefilter = bad), "cc_rank_prefilter")
+  }
+  expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_top_n = NULL), "cc_rank_top_n")
+})
+
+test_that("quick bulk exports all Known correlations and limits only the heatmap", {
+  run <- quick_bulk_test_inputs("cpm_tpm")
+  known <- LETTERS[1:10]
+  run$args$gene_sets <- setNames(lapply(0:9, \(i) paste0("g", 4 * i + 1:8)), known)
+  run$args$plots <- c("correlation", "ecdf")
+  run$args$pptx <- FALSE
+  result <- suppressMessages(do.call(ps_quick_bulk, run$args))
+
+  read_table <- function(name) utils::read.csv(file.path(result$output_dir, name))
+  pairs <- read_table("correlation.csv")
+  filter <- read_table("correlation_filter.csv")
+  expect_identical(pairs, read_table("ecdf.csv"))
+  expect_identical(filter, read_table("ecdf_filter.csv"))
+  expect_setequal(filter$pathway, known)
+  expect_equal(nrow(pairs), choose(length(known), 2))
+
+  x <- result$psobj$analysis_activity[, known]
+  r <- stats::cor(x)
+  expect_equal(sort(pairs$r), sort(r[upper.tri(r)]))
+  expect_equal(sort(result$plots$ecdf$data$abs_r), sort(abs(pairs$r)))
+
+  post <- result$metadata$Group == "Post"
+  delta <- colMeans(x[post, ]) - colMeans(x[!post, ])
+  top <- names(sort(abs(delta), decreasing = TRUE))[1:8]
+  heatmap <- result$plots$correlation$data
+  expect_identical(levels(heatmap$pathway1), top)
+  expect_equal(heatmap$r, as.vector(r[top, top]))
 })
 
 test_that("quick bulk reuses a saved fit with new groups and a replayable sample snapshot", {

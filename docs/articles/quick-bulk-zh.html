@@ -19,7 +19,7 @@ summary{color:var(--ink)}details{margin:.75rem 0}aside{margin-top:1rem;padding:.
 .shots img{display:block;border:1px solid var(--line)}figcaption{font-size:.9rem;margin-top:.35rem}
 #reuse-fit{border-top:1px solid var(--line);padding-top:1.2rem}
 </style>
-</head>
+<link rel="stylesheet" href="../assets/image-zoom.css"><script defer src="../assets/image-zoom.js"></script></head>
 <body>
 <nav><a href="home-zh.html">教程首页</a><a class="tutorial-link" href="../docs/zh/index.html"><span>教程目录</span></a><a href="../docs/zh/01-installation.html">安装指南</a><a href="#reuse-fit"><strong>已有结果？重新分组或换图</strong></a><small><a href="quick-bulk-en.html">English</a></small></nav>
 <main>
@@ -51,9 +51,9 @@ ps_quick_bulk(language = "zh")</code></pre>
 <details>
 <summary>对照弹窗截图</summary>
 <div class="shots">
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/01-expression.png"><img src="../assets/quick-bulk/zh/01-expression.png" alt="在中文文件选择窗口中选择表达矩阵" width="510" height="387" loading="lazy"></a><figcaption>选择表达矩阵</figcaption></figure>
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/03-sample-column.png"><img src="../assets/quick-bulk/zh/03-sample-column.png" alt="在中文样本 ID 列窗口中选择 sample_id" width="271" height="258" loading="lazy"></a><figcaption>样本 ID 列选 sample_id</figcaption></figure>
-<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/05-reference.png"><img src="../assets/quick-bulk/zh/05-reference.png" alt="在中文对照组窗口中选择 d0" width="271" height="168" loading="lazy"></a><figcaption>对照组选 d0</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/01-expression.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/zh/01-expression.png" alt="在中文文件选择窗口中选择表达矩阵" width="510" height="387" loading="lazy"></a><figcaption>选择表达矩阵</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/03-sample-column.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/zh/03-sample-column.png" alt="在中文样本 ID 列窗口中选择 sample_id" width="271" height="258" loading="lazy"></a><figcaption>样本 ID 列选 sample_id</figcaption></figure>
+<figure class="quick-bulk-dialog"><a href="../assets/quick-bulk/zh/05-reference.png" data-image-zoom aria-haspopup="dialog"><img src="../assets/quick-bulk/zh/05-reference.png" alt="在中文对照组窗口中选择 d0" width="271" height="168" loading="lazy"></a><figcaption>对照组选 d0</figcaption></figure>
 </div>
 </details>
 <aside id="打开结果文件夹">作图前，程序会在表达矩阵旁的 <code>PS_results_*</code> 保存全部勾选样本的 <code>ps_result.rds</code>、<code>aligned_metadata.csv</code>、<code>Activity.csv</code> 和 <code>known_share_percent.csv</code>。打开这个文件夹即可查看图片。单图路径示例为 <code>PS_plot_activity_difference_20261214_153012/plot.png</code>，批量推荐图先看 <code>PS_plots_*/pathway_effects.png</code>。</aside>
@@ -149,18 +149,20 @@ ps_quick_bulk(language = "zh")</code></pre>
 <tr><td>Known Share 的组间差异及逐样本或配对分布</td><td><code>known_share_difference</code>、<code>known_share_samples</code></td></tr>
 <tr><td>所选通路的成员基因表达差异</td><td><code>gene_difference</code></td></tr>
 <tr><td>单条通路的 CC，按基因、样本和补偿成分查看</td><td><code>cc_genes</code>、<code>cc_samples</code>、<code>cc_components</code></td></tr>
-<tr><td>按 Activity 均值差绝对值选出最多 8 条通路，比较 CC</td><td><code>cc_rank</code></td></tr>
+<tr><td>按 CC 排列已知通路，默认展示前 8 条</td><td><code>cc_rank</code></td></tr>
 <tr><td>各组的整体组成和 Unknown 模块占比</td><td><code>composition</code>、<code>unknown</code></td></tr>
 <tr><td>Known Share 的堆叠图、分组条形图和哑铃图</td><td><code>share_stack</code>、<code>share_ledger</code>、<code>share_dumbbell</code></td></tr>
 <tr><td>Activity 与分组的关联</td><td><code>phenotype</code></td></tr>
-<tr><td>两组合并后的通路 Activity 相关性热图及相关系数绝对值的累积分布</td><td><code>correlation</code>、<code>ecdf</code></td></tr>
+<tr><td>合并两组样本，计算 Known 通路之间的 Activity 相关性。热图按两组平均 Activity 差的绝对值展示前 8 条可用通路。两份 CSV 都保留全部有效通路对，累积分布图（ECDF）展示所有有效相关系数的绝对值分布。</td><td><code>correlation</code>、<code>ecdf</code></td></tr>
 <tr><td>Unknown 模块的 GSEA 注释。只选全部入选样本中平均 Activity 最高的一个模块，按基因载荷排序，用 <code>fgsea</code> 做富集分析，不比较两组。</td><td><code>unknown_gsea</code>、<code>unknown_gsea_ranks</code></td></tr>
 </tbody>
 </table>
 </details>
 <details id="四个概念">
 <summary>想看 Share 或 CC，怎么选图？</summary>
-<p>想看 Activity 升高的通路是否也占了更大比例，可以加选「已知通路 Share 差异」。想找出对 CC 贡献最大的基因，勾选「单条通路 CC」。若想先挑通路，勾选「比较 CC」（<code>cc_rank</code>），按 Activity 均值差的绝对值最多取前 8 条。计算 CC 需要额外拟合，耗时稍长。</p>
+<p>想看 Activity 升高的通路是否也占了更大比例，可以加选「已知通路 Share 差异」。想找出对 CC 贡献最大的基因，勾选「单条通路 CC」。</p>
+<p>勾选「比较多条通路的条件代价（CC）」后，默认计算全部已知通路，图中显示 CC 最高的 8 条。你可以改显示条数。通路较多时，可按两组 Activity 均值差的绝对值预选前几条，CC 只在入选通路中排名。<code>cc_rank.csv</code> 保留全部已知通路，未入选或未通过数值认证的通路没有 CC 名次。</p>
+<p>用 R 时，在 <code>ps_quick_bulk()</code> 中设置 <code>plots = "cc_rank"</code> 和 <code>cc_rank_top_n = 10</code> 可显示前 10 条。要先筛选 20 条再比较，加上 <code>cc_rank_prefilter = 20</code>。</p>
 <p><a href="../docs/zh/28-explicit-groups-and-cost.html">Activity、Share、CC 和 α</a> · <a href="../docs/zh/25-choosing-plots-and-share.html#share-guide">已知通路 Share</a> · <a href="../docs/zh/25-choosing-plots-and-share.html#share-denominators">Share 的分母</a> · <a href="../docs/zh/29-condition-cost.html#using-condition-cost">条件代价 CC</a> · <a href="../docs/zh/24-alpha.html#using-alpha">α 的用法</a> · <a href="../docs/zh/18-plotting.html">用 R 作图</a></p>
 </details>
 <details>

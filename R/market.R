@@ -576,10 +576,17 @@ ps_alpha_from_coordinates <- function(
 #' @param xlab,ylab Axis labels. Market view formats the supplied column names
 #'   as readable labels. Quadrant view labels the y axis as alpha by default.
 #' @param title Optional plot title.
-#' @param view `"market"` (default) draws the supplied coordinates and market expectations. `"quadrant"` draws the supplied signed alpha column as `y`,
-#'   shades the four quadrants and defaults to sizing points by absolute alpha.
+#' @param view `"market"` (default) draws the supplied coordinates and market
+#'   expectations. `"quadrant"` draws the supplied signed alpha column as
+#'   `y`, shades the quadrants and defaults to sizing points by absolute alpha.
 #'   Omit `expected` and `curve` in quadrant view. Explicit size and colors
-#'   follow the same column and color mapping rules as market view.
+#'   follow the same column and color mapping rules as market view. When
+#'   both `colors` and `color_by` are omitted, quadrant colors are used and
+#'   `highlight` takes priority over them.
+#' @param x_tolerance,y_tolerance Non-negative, finite boundary half-widths
+#'   in the units of `x` and `y` for quadrant view. Both default to 0.01.
+#'   Points within or on either band are classified as boundary points.
+#'   Supply the original tolerances when redrawing custom boundary bands.
 #' @return A ggplot. Its data retain supplied columns plus `.ps_market_*`
 #'   display columns, restricted to rows with finite x and y.
 #' @examples
@@ -595,7 +602,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
                              show_curve = TRUE, show_band = FALSE, show_residuals = TRUE,
                              label_size = 2.5, plot_theme = theme_yting(),
                              xlab = x, ylab = y, title = NULL,
-                             view = c("market", "quadrant")) {
+                             view = c("market", "quadrant"),
+                             x_tolerance = 0.01, y_tolerance = 0.01) {
   view <- match.arg(view)
   cols <- c(x, y, expected, item, color_by, size, shape)
   if (!is.data.frame(data) || !all(cols %in% names(data))) {
@@ -629,14 +637,16 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   if (view == "quadrant") {
     quadrant_labels <- c(Q1 = "Double Down", Q2 = "Clean Cut", Q3 = "Cash Drag",
       Q4 = "Value Trap", boundary = "Boundary band")
-    quadrant <- .ps_aq_label_quadrants(d$.ps_market_x, d$.ps_market_y)
+    quadrant <- .ps_aq_label_quadrants(d$.ps_market_x, d$.ps_market_y,
+      x_tol = x_tolerance, y_tol = y_tolerance)
     d$.ps_market_quadrant <- unname(quadrant_labels[quadrant])
-    if (is.null(colors) && is.null(color_by)) {
-      colors <- yting_palette("quadrant")
-      color_by <- ".ps_market_quadrant"
-    }
+    quadrant_colors <- yting_palette("quadrant")
   }
   d$.ps_market_color <- rep(yting_palette("grey")[[3]], nrow(d))
+  if (view == "quadrant" && is.null(colors) && is.null(color_by)) {
+    use_quadrant <- d$.ps_market_quadrant %in% names(quadrant_colors)
+    d$.ps_market_color[use_quadrant] <- quadrant_colors[d$.ps_market_quadrant[use_quadrant]]
+  }
   if (!is.null(item)) {
     d$.ps_market_color[d[[item]] %in% highlight] <- yting_palette("accent")[["focus"]]
     d$.ps_market_label <- ifelse(d[[item]] %in% c(labels, highlight), as.character(d[[item]]), NA_character_)
@@ -694,9 +704,9 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
     ggplot2::scale_y_continuous(labels = .ps_ph_format_number) +
     ggplot2::labs(x = xlab, y = ylab, title = title) + plot_theme
   if (view == "quadrant") {
-    corners <- c(Q1 = "Double Down", Q2 = "Clean Cut", Q3 = "Cash Drag", Q4 = "Value Trap")
-    palette <- stats::setNames(yting_palette("quadrant")[corners], names(corners))
-    p$layers <- c(.ps_pm_quadrant_background(palette, .01, .01), p$layers)
+    corners <- quadrant_labels[c("Q1", "Q2", "Q3", "Q4")]
+    palette <- stats::setNames(quadrant_colors[corners], names(corners))
+    p$layers <- c(.ps_pm_quadrant_background(palette, x_tolerance, y_tolerance), p$layers)
     p <- p + ggplot2::annotate(
       "text", x = c(Inf, -Inf, -Inf, Inf), y = c(Inf, Inf, -Inf, -Inf),
       label = unname(corners), hjust = c(1.06, -.06, -.06, 1.06),

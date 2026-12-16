@@ -8,8 +8,9 @@
 #'
 #' @param result A fitted result list, such as `psobj$fit`. The default
 #'   requires `raw_activity_matrix` coefficients.
-#'   `proportion_matrix` is used only for the separate Unknown panel and for
-#'   the explicit `denominator = "closed"` display.
+#'   The separate Unknown panel and the explicit `denominator = "closed"`
+#'   display use `closed_allocation_proportion_matrix` (percentage units),
+#'   falling back to `proportion_matrix` for older fits.
 #' @param showpathway Number of top Known pathways to keep individually when
 #'   supplied explicitly. Calls omitting it display eight pathways unless
 #'   `n_top` is supplied.
@@ -50,13 +51,18 @@
 #' @param denominator `"known"` (default) uses each sample's raw coefficient
 #'   divided by the sum of ALL Known coefficients before averaging by group.
 #'   Top-K is display only; unselected Known components form Other Known.
-#'   Unknown and Background are excluded from this denominator. Zero or invalid
-#'   Known totals remain not estimable; see the `ps_structure_coordinate`
-#'   attribute. `"closed"` uses the saved `proportion_matrix`, whose rows need
-#'   not sum to one. With `"known"`, `known_only_100` uses the same composition
-#'   as `allpath`. With `"closed"`, `known_only_100` rescales the selected Known
-#'   pathways to 100% within each group. Unknown panels retain their saved
-#'   proportions and Activity panels retain raw units.
+#'   Unknown and Background are excluded from this denominator. Group means
+#'   use only samples with estimable Known Share. Captions report affected
+#'   groups and their sample counts. See `ps_structure_coordinate` for each
+#'   sample's Share and estimation status. `"closed"` uses the saved allocation;
+#'   current fits include Background and Unallocated Residual in Other.
+#'   Current closed allocation summaries exclude zero-input samples and
+#'   report affected group counts, including in the separate Unknown panel.
+#'   With `"known"`, `known_only_100` uses the same composition as `allpath`.
+#'   With `"closed"`, `known_only_100` rescales the selected Known pathways to
+#'   100% within each group. The Known Share exclusions apply only to the three
+#'   Known composition panels. Unknown panels use the saved allocation and
+#'   Activity panels retain raw units when available.
 #' @details For `allpath_bar_err`, each sample contributes the mean of its
 #'   member values in each category. Group means and SEM use these sample-level
 #'   means. Missing member values propagate to the category summary.
@@ -114,35 +120,56 @@ ps_share_stack_plot <- function(result,
   if (!is.list(result)) {
     stop("result must be a fitted result list, such as psobj$fit.", call. = FALSE)
   }
-  if (denominator == "closed" && is.null(result$proportion_matrix)) {
-    stop("The fitted result needs proportion_matrix for denominator = 'closed'.",
+  activity <- result$raw_activity_matrix
+  saved_pm <- .ps_pcom_saved_proportions(result)
+  saved_is_percent <- !is.null(result[["closed_allocation_proportion_matrix"]])
+  saved_field <- if (saved_is_percent) "closed_allocation_proportion_matrix" else "proportion_matrix"
+  if (denominator == "known" && is.null(activity)) {
+    stop("The fitted result needs raw_activity_matrix to plot Known Share. Supply result = psobj$fit.",
          call. = FALSE)
   }
-
-  share_bundle <- NULL
-  share_roles <- NULL
-  pm <- result$proportion_matrix
-  saved_pm <- pm
-  if (denominator == "known") {
-    H <- result$raw_activity_matrix
-    if (is.null(H)) {
-      stop("The fitted result needs raw_activity_matrix to plot Known Share. Supply result = psobj$fit.",
+  if (denominator == "closed" && is.null(saved_pm)) {
+    stop("The fitted result needs closed_allocation_proportion_matrix or proportion_matrix for denominator = 'closed'.",
+         call. = FALSE)
+  }
+  if (!is.null(saved_pm) && (saved_is_percent || denominator == "known")) {
+    saved_pm <- as.matrix(saved_pm)
+    sample_ids <- rownames(saved_pm)
+    components <- colnames(saved_pm)
+    if (!is.numeric(saved_pm) || is.null(sample_ids) || is.null(components) ||
+        anyNA(sample_ids) || anyNA(components) ||
+        any(!nzchar(sample_ids)) || any(!nzchar(components)) ||
+        anyDuplicated(sample_ids) || anyDuplicated(components)) {
+      stop("Saved ", saved_field, " must be numeric with unique named sample and component axes.",
            call. = FALSE)
     }
-    H <- as.matrix(H)
-    share_roles <- .ps_cr_saved_component_roles(result, colnames(H))
+    if (!is.null(activity)) {
+      activity_ids <- rownames(activity)
+      matched <- if (saved_is_percent) {
+        setequal(sample_ids, activity_ids)
+      } else {
+        all(activity_ids %in% sample_ids)
+      }
+      if (!matched) {
+        requirement <- if (saved_is_percent) "match" else "cover"
+        stop("Saved ", saved_field, " sample IDs must ", requirement,
+             " the raw Activity sample IDs.", call. = FALSE)
+      }
+    }
+  }
+  share_bundle <- NULL
+  share_roles <- NULL
+  pm <- saved_pm
+  if (denominator == "known") {
+    activity <- as.matrix(activity)
+    share_roles <- .ps_pcom_component_roles(result, colnames(activity))
     known <- names(share_roles)[share_roles == "known"]
-    share_bundle <- .ps_ks_compute_known_share(H, known)
+    share_bundle <- .ps_ks_compute_known_share(activity, known)
     # The separate Unknown panel uses saved proportions.
-    pm <- matrix(NA_real_, nrow(H), ncol(H), dimnames = dimnames(H))
+    pm <- matrix(NA_real_, nrow(activity), ncol(activity), dimnames = dimnames(activity))
     if (!is.null(saved_pm)) {
-      saved_pm <- as.matrix(saved_pm)
-      if (is.null(rownames(saved_pm)) || is.null(colnames(saved_pm)) ||
-          anyDuplicated(rownames(saved_pm)) || anyDuplicated(colnames(saved_pm)) ||
-          !all(rownames(H) %in% rownames(saved_pm)))
-        stop("Saved proportion_matrix must have unique named axes covering raw Activity samples.", call. = FALSE)
-      common <- intersect(colnames(H), colnames(saved_pm))
-      pm[, common] <- saved_pm[rownames(H), common, drop = FALSE]
+      unknown <- intersect(names(share_roles)[share_roles == "unknown"], colnames(saved_pm))
+      pm[, unknown] <- saved_pm[rownames(activity), unknown, drop = FALSE]
     }
     pm[, known] <- share_bundle$share_percent / 100
   }
@@ -200,17 +227,32 @@ ps_share_stack_plot <- function(result,
   }
   df_long$Group <- factor(df_long$Group, levels = group_levels)
 
+  allocation_support <- NULL
+  allocation_long <- df_long
+  if (saved_is_percent) {
+    estimable <- .ps_pcom_allocation_estimable(saved_pm)
+    allocation_support <- .ps_pcom_group_support(df_long, estimable)
+    allocation_long$Proportion[!estimable[df_long$Sample]] <- NA_real_
+  }
+  allocation_caption <- .ps_pcom_support_caption(allocation_support, "Closed allocation")
+
   if (denominator == "known") {
     unknowns <- names(share_roles)[share_roles == "unknown"]
     known_paths <- share_bundle$known_columns
     other_known <- "Other Known"
+  } else if (saved_is_percent) {
+    closed_roles <- .ps_pcom_component_roles(result, colnames(pm))
+    unknowns <- names(closed_roles)[closed_roles == "unknown"]
+    known_paths <- names(closed_roles)[closed_roles == "known"]
+    other_known <- "Other"
   } else {
     unknowns <- grep(.UNKNOWN_RE, unique(df_long$Pathway), value = TRUE)
     known_paths <- setdiff(unique(df_long$Pathway), unknowns)
     other_known <- "Other"
   }
 
-  pathway_stats <- df_long %>%
+  composition_long <- if (denominator == "known") df_long else allocation_long
+  pathway_stats <- composition_long %>%
     dplyr::filter(Pathway %in% known_paths, is.finite(Proportion)) %>%
     dplyr::group_by(Group, Pathway) %>%
     dplyr::summarise(mu = mean(Proportion, na.rm = TRUE), .groups = "drop") %>%
@@ -243,20 +285,28 @@ ps_share_stack_plot <- function(result,
     )
   }
   df_cat <- df_long %>% dplyr::mutate(Category = bucket(Pathway))
+  allocation_cat <- df_cat
+  allocation_cat$Proportion <- allocation_long$Proportion
+  skip_missing <- denominator == "known" || saved_is_percent
 
+  group_support <- NULL
+  share_caption <- NULL
   if (denominator == "known") {
+    status <- share_bundle$unit_status
+    group_support <- .ps_pcom_group_support(df_long, setNames(status$estimable, status$unit_id))
+    share_caption <- .ps_pcom_support_caption(group_support, "Known Share")
     # First sum display buckets per sample, then average sample Shares.
-    # Keep invalid samples in the table with missing values.
     comb <- df_cat %>%
       dplyr::filter(Pathway %in% known_paths) %>%
       dplyr::group_by(Group, Sample, Category) %>%
       dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
       dplyr::group_by(Group, Category) %>%
-      dplyr::summarise(P = mean(P), Percentage = P * 100, .groups = "drop")
+      dplyr::summarise(P = if (all(is.na(P))) NA_real_ else mean(P, na.rm = TRUE),
+                       Percentage = P * 100, .groups = "drop")
   } else {
-    comb <- df_cat %>%
+    comb <- allocation_cat %>%
       dplyr::group_by(Group, Category) %>%
-      dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
+      dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") %>%
       dplyr::group_by(Group) %>%
       dplyr::mutate(Percentage = P / sum(P) * 100) %>%
       dplyr::ungroup()
@@ -274,46 +324,50 @@ ps_share_stack_plot <- function(result,
   known_cols <- cols_all[top_known]
 
   p_all <- ggplot2::ggplot(comb, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
-    ggplot2::geom_col() +
+    ggplot2::geom_col(na.rm = skip_missing) +
     ggplot2::scale_fill_manual(values = cols_all, breaks = legend_levels, labels = .ps_ph_short_component_names, name = NULL) +
     plot_theme
 
-  kno2 <- if (denominator == "known") comb else df_cat %>%
+  kno2 <- if (denominator == "known") comb else allocation_cat %>%
     dplyr::filter(Category %in% top_known) %>%
     dplyr::group_by(Group, Category) %>%
-    dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
+    dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") %>%
     dplyr::group_by(Group) %>%
     dplyr::mutate(Percentage = P / sum(P) * 100) %>%
     dplyr::ungroup()
 
   p_kno100 <- ggplot2::ggplot(kno2, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
-    ggplot2::geom_col() +
+    ggplot2::geom_col(na.rm = skip_missing) +
     ggplot2::scale_fill_manual(values = if (denominator == "known") cols_all else known_cols,
       labels = .ps_ph_short_component_names, name = NULL) +
     plot_theme
 
   kno <- comb %>% dplyr::filter(Category %in% top_known)
   p_kno <- ggplot2::ggplot(kno, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
-    ggplot2::geom_col() +
+    ggplot2::geom_col(na.rm = skip_missing) +
     ggplot2::scale_fill_manual(values = known_cols, labels = .ps_ph_short_component_names, name = NULL) +
     plot_theme
 
-  prop_max <- suppressWarnings(max(if (denominator == "known") saved_pm else df_cat$Proportion, na.rm = TRUE))
-  if (!is.finite(prop_max)) {
-    prop_max <- NA_real_
+  scale_factor <- 1
+  show_percent <- saved_is_percent
+  if (!saved_is_percent) {
+    prop_max <- suppressWarnings(max(if (denominator == "known") saved_pm else df_cat$Proportion, na.rm = TRUE))
+    show_percent <- is.finite(prop_max) && prop_max <= (1 + sqrt(.Machine$double.eps))
+    if (show_percent) scale_factor <- 100
   }
-  needs_percent <- !is.na(prop_max) && prop_max <= (1 + sqrt(.Machine$double.eps))
-  scale_factor <- if (needs_percent) 100 else 1
+  unknown_axis <- if (show_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)"
 
-  unk <- df_cat %>%
+  unk <- allocation_cat %>%
     dplyr::filter(Category == "Unknown") %>%
     dplyr::group_by(Group, Pathway) %>%
-    dplyr::summarise(Percentage = mean(Proportion) * scale_factor, .groups = "drop")
+    dplyr::summarise(Percentage = if (saved_is_percent && all(is.na(Proportion))) NA_real_ else
+      mean(Proportion, na.rm = saved_is_percent) * scale_factor, .groups = "drop")
 
   present_unknown <- unk %>%
     dplyr::group_by(Pathway) %>%
-    dplyr::summarise(total = sum(Percentage, na.rm = TRUE), .groups = "drop") %>%
-    dplyr::filter(total > 0)
+    dplyr::summarise(total = sum(Percentage, na.rm = TRUE),
+                     unavailable = all(is.na(Percentage)), .groups = "drop") %>%
+    dplyr::filter(total > 0 | (saved_is_percent & .data$unavailable))
   unk <- dplyr::semi_join(unk, present_unknown, by = "Pathway")
 
   unk_lv <- sort(unique(unk$Pathway))
@@ -336,7 +390,7 @@ ps_share_stack_plot <- function(result,
   }
 
   p_unk <- ggplot2::ggplot(unk, ggplot2::aes(x = Group, y = Percentage, fill = Pathway)) +
-    ggplot2::geom_col() +
+    ggplot2::geom_col(na.rm = saved_is_percent) +
     ggplot2::scale_y_continuous(limits = c(0, y_upper), expand = ggplot2::expansion(mult = c(0, .02))) +
     ggplot2::scale_fill_manual(values = pal_unk, breaks = unk_lv, labels = .ps_ph_short_component_names, name = NULL) +
     ggplot2::labs(title = "Unknown Module Proportions (per Group)",
@@ -344,8 +398,8 @@ ps_share_stack_plot <- function(result,
     plot_theme
 
   # Keep the same pathway buckets when computing group Activity summaries.
-  if (!is.null(result$raw_activity_matrix)) {
-    df_raw <- as.data.frame(result$raw_activity_matrix, check.names = FALSE)
+  if (!is.null(activity)) {
+    df_raw <- as.data.frame(activity, check.names = FALSE)
     df_raw$Sample <- rownames(df_raw)
 
     df_cat_raw <- df_raw %>%
@@ -370,7 +424,7 @@ ps_share_stack_plot <- function(result,
     category_members <- df_cat_raw
     activity_scale <- 1
   } else {
-    message("No raw_activity_matrix found, using proportion_matrix for allpath_bar_err")
+    message("No raw_activity_matrix found, using ", saved_field, " for allpath_bar_err")
     category_members <- df_cat
     activity_scale <- scale_factor
   }
@@ -439,10 +493,10 @@ ps_share_stack_plot <- function(result,
     title = if (denominator == "known" && is.null(saved_pm))
       "Unknown allocation unavailable" else
       "Unknown modules",
-    y = if (needs_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)")
-  mean_axis <- if (!is.null(result$raw_activity_matrix)) {
+    y = unknown_axis)
+  mean_axis <- if (!is.null(activity)) {
     "Mean Activity"
-  } else if (needs_percent) {
+  } else if (show_percent) {
     "Mean allocation share (%)"
   } else {
     "Mean proportion (input units)"
@@ -453,11 +507,6 @@ ps_share_stack_plot <- function(result,
   out$allpath_stacked100 <- out$allpath_stacked100 + ggplot2::labs(
     title = "Group composition by program", x = NULL, y = "Group share within each program (%)"
   )
-  if (display == "stack" && label_categories) {
-    for (nm in c("allpath", "known_only", "known_only_100")) {
-      out[[nm]] <- .ps_pcom_composition_labels(out[[nm]], cols_all)
-    }
-  }
   if (display != "stack") {
     colors <- cols_all[!names(cols_all) %in% highlight]
     unk_colors <- setNames(rep(yting_palette("grey")[[4]], length(unk_lv)), unk_lv)
@@ -466,7 +515,7 @@ ps_share_stack_plot <- function(result,
       allpath = list("Category", "Percentage", known_axis, colors),
       known_only = list("Category", "Percentage", known_axis, colors),
       known_only_100 = list("Category", "Percentage", if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)", colors),
-      unknown = list("Pathway", "Percentage", if (needs_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)", unk_colors),
+      unknown = list("Pathway", "Percentage", unknown_axis, unk_colors),
       allpath_bar_err = list("Category", "mean_prop", mean_axis, colors),
       allpath_stacked100 = list("Category", "pct_within_cat", "Group share within each program (%)", colors)
     )
@@ -497,13 +546,83 @@ ps_share_stack_plot <- function(result,
       out[[nm]] <- .ps_pbar_attach_bar_data(p, src)
     }
   }
+  if (!is.null(allocation_caption)) {
+    p <- out$unknown
+    if (all(allocation_support$included == 0L)) {
+      p <- .ps_pcom_unestimable_plot(p, plot_theme, "Unknown allocation could not be estimated.")
+    }
+    out$unknown <- p + ggplot2::labs(caption = allocation_caption)
+  }
+  composition_caption <- if (denominator == "known") share_caption else allocation_caption
+  if ((display == "stack" && label_categories) || !is.null(composition_caption)) {
+    support <- if (denominator == "known") group_support else allocation_support
+    all_unavailable <- !is.null(composition_caption) && all(support$included == 0L)
+    quantity <- if (denominator == "known") "Known Share" else "Closed allocation"
+    for (nm in c("allpath", "known_only", "known_only_100")) {
+      p <- out[[nm]]
+      if (all_unavailable) {
+        p <- .ps_pcom_unestimable_plot(p, plot_theme, paste(quantity, "could not be estimated."))
+      } else if (display == "stack" && label_categories) {
+        p <- .ps_pcom_composition_labels(p, cols_all, na.rm = skip_missing)
+      }
+      if (!is.null(composition_caption)) {
+        p <- p + ggplot2::labs(caption = composition_caption)
+        if (display == "stack" && !all_unavailable) {
+          p <- p + ggplot2::scale_x_discrete(limits = group_levels)
+        }
+      }
+      out[[nm]] <- p
+    }
+  }
   attr(out, "ps_structure_coordinate") <- list(
     denominator = denominator,
     known_columns = if (denominator == "known") share_bundle$known_columns else NULL,
     role_source = if (denominator == "known") attr(share_roles, "source") else "saved_proportions",
     sample_share_percent = if (denominator == "known") share_bundle$share_percent else NULL,
-    unit_status = if (denominator == "known") share_bundle$unit_status else NULL)
+    unit_status = if (denominator == "known") share_bundle$unit_status else NULL,
+    group_support = group_support,
+    allocation_group_support = allocation_support)
   out
+}
+
+.ps_pcom_saved_proportions <- function(result) {
+  result[["closed_allocation_proportion_matrix"]] %||% result[["proportion_matrix"]]
+}
+
+.ps_pcom_allocation_estimable <- function(proportions) {
+  totals <- rowSums(proportions)
+  is.finite(totals) & totals > 0
+}
+
+.ps_pcom_component_roles <- function(result, columns) {
+  roles <- .ps_cr_saved_component_roles(result, columns)
+  if (inherits(result, "ps_bulk_projection") && is.null(result$unknown_core)) {
+    declared <- result$component_roles
+    unknown <- declared$component[which(declared$role == "unknown")]
+    roles[names(roles) %in% unknown & roles != "known"] <- "unknown"
+  }
+  roles
+}
+
+.ps_pcom_group_support <- function(data, estimable) {
+  support <- dplyr::distinct(data, Group, Sample)
+  support$estimable <- estimable[support$Sample]
+  support |>
+    dplyr::group_by(Group) |>
+    dplyr::summarise(included = sum(.data$estimable), total = dplyr::n(), .groups = "drop")
+}
+
+.ps_pcom_support_caption <- function(support, quantity) {
+  if (is.null(support)) return(NULL)
+  affected <- support[support$included < support$total, , drop = FALSE]
+  if (!nrow(affected)) return(NULL)
+  paste0(quantity, " used only estimable samples (included/total): ",
+    paste(sprintf("%s %d/%d", affected$Group, affected$included, affected$total),
+          collapse = "; "), ".")
+}
+
+.ps_pcom_allocation_sum <- function(values, current) {
+  sum(values, na.rm = current && any(!is.na(values)))
 }
 
 .ps_cr_saved_component_roles <- function(result, columns) {
@@ -526,7 +645,18 @@ ps_share_stack_plot <- function(result,
   roles
 }
 
-.ps_pcom_composition_labels <- function(p, colors) {
+.ps_pcom_unestimable_plot <- function(p, plot_theme, label) {
+  notice <- ggplot2::ggplot(p$data) +
+    ggplot2::annotate("text", x = 0, y = 0, label = label) +
+    ggplot2::scale_x_continuous(name = NULL, guide = "none") +
+    ggplot2::scale_y_continuous(name = NULL, guide = "none") +
+    ggplot2::labs(title = p$labels$title, subtitle = p$labels$subtitle) +
+    plot_theme
+  attr(notice, "ps_contrast") <- attr(p, "ps_contrast")
+  notice
+}
+
+.ps_pcom_composition_labels <- function(p, colors, na.rm = FALSE) {
   d <- p$data
   d$.ps_category_label <- unname(.ps_pr_program_category(as.character(d$Category)))
   d$.ps_category_label[!is.finite(d$Percentage) | d$Percentage <= 0] <- ""
@@ -535,7 +665,7 @@ ps_share_stack_plot <- function(result,
                           ggplot2::aes(label = .ps_category_label, color = .ps_category_ink,
                                        group = Category),
                           position = ggplot2::position_stack(vjust = 0.5),
-                          size = 5 * 25.4 / 72.27, show.legend = FALSE) +
+                          size = 5 * 25.4 / 72.27, show.legend = FALSE, na.rm = na.rm) +
     ggplot2::scale_color_identity()
 }
 
@@ -783,43 +913,55 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
 
 .ps_pcor_pathway_correlations <- function(input, min_n) {
   provided <- input$source == "provided_matrix"
-  ids <- as.character(if (provided) colnames(input$matrix) else colnames(input$data))
-  mat <- if (provided) input$matrix else matrix(NA_real_, length(ids), length(ids), dimnames = list(ids, ids))
-  if (!provided && length(ids)) diag(mat) <- 1
-  ij <- which(upper.tri(mat), arr.ind = TRUE)
-  pairs <- data.frame(pathway1 = ids[ij[, 1]], pathway2 = ids[ij[, 2]],
-                       r = rep(NA_real_, nrow(ij)), abs_r = rep(NA_real_, nrow(ij)),
-                       n_complete = rep(NA_integer_, nrow(ij)),
-                       status = rep("", nrow(ij)), stringsAsFactors = FALSE)
-  for (k in seq_len(nrow(ij))) {
-    i <- ij[k, 1]
-    j <- ij[k, 2]
-    if (provided) {
-      r <- mat[i, j]
-      status <- if (is.finite(r)) "provided" else "nonfinite_provided_correlation"
+  if (provided) {
+    mat <- input$matrix
+  } else {
+    x <- input$data
+    complete <- colSums(is.na(x)) == 0L
+    if (ncol(x) >= 2L && all(complete)) {
+      mat <- stats::cor(x, method = input$method)
     } else {
-      x <- input$data[, i]
-      y <- input$data[, j]
-      finite <- is.finite(x) & is.finite(y)
-      x <- x[finite]
-      y <- y[finite]
-      pairs$n_complete[k] <- length(x)
-      if (length(x) < min_n) {
-        r <- NA_real_
-        status <- "insufficient_pair_samples"
-      } else if (length(unique(x)) < 2L || length(unique(y)) < 2L) {
-        r <- NA_real_
-        status <- "constant_within_pair"
-      } else {
-        r <- as.numeric(stats::cor(x, y, method = input$method))
-        status <- if (is.finite(r)) "computed" else "undefined_correlation"
+      mat <- diag(1, ncol(x))
+      if (sum(complete) >= 2L) {
+        mat[complete, complete] <- stats::cor(x[, complete, drop = FALSE], method = input$method)
       }
-      mat[i, j] <- mat[j, i] <- r
     }
-    pairs$r[k] <- r
-    pairs$abs_r[k] <- abs(r)
-    pairs$status[k] <- status
+    dimnames(mat) <- list(colnames(x), colnames(x))
   }
+
+  ij <- which(upper.tri(mat), arr.ind = TRUE)
+  n <- rep(if (provided) NA_integer_ else nrow(x), nrow(ij))
+  status <- rep(if (provided) "provided" else "computed", nrow(ij))
+
+  # Incomplete pairs need their own sample set, ranks and constant check.
+  if (!provided && !all(complete)) {
+    for (k in which(!complete[ij[, 1]] | !complete[ij[, 2]])) {
+      i <- ij[k, 1]
+      j <- ij[k, 2]
+      keep <- !is.na(x[, i]) & !is.na(x[, j])
+      a <- x[keep, i]
+      b <- x[keep, j]
+      n[k] <- length(a)
+      value <- NA_real_
+      if (n[k] < min_n) {
+        status[k] <- "insufficient_pair_samples"
+      } else if (length(unique(a)) < 2L || length(unique(b)) < 2L) {
+        status[k] <- "constant_within_pair"
+      } else {
+        value <- stats::cor(a, b, method = input$method)
+      }
+      mat[i, j] <- mat[j, i] <- value
+    }
+  }
+  r <- as.numeric(mat[ij])
+  status[!is.finite(r) & status == "computed"] <- "undefined_correlation"
+  status[!is.finite(r) & status == "provided"] <- "nonfinite_provided_correlation"
+  ids <- as.character(colnames(mat))
+  pairs <- data.frame(
+    pathway1 = ids[ij[, 1]], pathway2 = ids[ij[, 2]],
+    r = r, abs_r = abs(r), n_complete = n, status = status,
+    stringsAsFactors = FALSE
+  )
   list(matrix = mat, pairs = pairs)
 }
 
@@ -873,14 +1015,20 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
 #' Pathways are either user-supplied or auto-picked by `sum(|delta|)`.
 #'
 #' @param result A unified `psobj` or a saved result list with
-#'   `proportion_matrix` or `raw_activity_matrix`.
+#'   `raw_activity_matrix`, `closed_allocation_proportion_matrix`, or the
+#'   legacy `proportion_matrix`.
 #' @param meta Sample metadata data frame.
 #' @param group.by Grouping column in `meta`.
 #' @param reference.group Required single reference level. All other groups are
 #'   shown separately, each minus this reference; groups are never pooled.
 #' @param ... No additional arguments are used.
 #' @param use Raw fitted Activity on the analysis units (`"raw_activity"`) is the default. `use = "proportion"` selects Share, the percentage of the total raw Activity of all Known pathways in that unit. The denominator is computed before pathway selection.
-#' @param within_known For a saved result list with `use = "proportion"`, the default `TRUE` selects Share from raw coefficients. `FALSE` uses the stored `proportion_matrix` in its original units. Unified objects always use the full Known denominator for `use = "proportion"`.
+#' @param within_known For a saved result list with `use = "proportion"`, the
+#'   default `TRUE` selects Share from raw coefficients. `FALSE` uses the saved
+#'   closed allocation in percentage units or the legacy `proportion_matrix`
+#'   in its original units. Zero-input samples have missing closed allocation
+#'   differences. Unified objects always use the full Known
+#'   denominator for `use = "proportion"`.
 #' @param pathways Optional character vector of pathway names to keep.
 #' @param top_n If `pathways` is `NULL`, keep top-N by sum of `|delta|`.
 #'   Defaults to `25`.
@@ -950,14 +1098,16 @@ ps_diff_plot <- function(
   }
   use <- match.arg(use)
   unified <- inherits(result, "psobj")
+  saved_closed <- !unified && use == "proportion" && !within_known &&
+    !is.null(result[["closed_allocation_proportion_matrix"]])
   mat <- if (unified) {
     if (use == "proportion") ps_known_coefficient_share(result) else result$analysis_activity
   } else {
-    if (use == "proportion" && !within_known) result$proportion_matrix else result$raw_activity_matrix
+    if (use == "proportion" && !within_known) .ps_pcom_saved_proportions(result) else result$raw_activity_matrix
   }
   if (is.null(mat)) {
     if (!unified && use == "proportion" && within_known)
-      stop("Share requires saved raw_activity_matrix coefficients. Set within_known = FALSE to use the saved proportion_matrix directly.", call. = FALSE)
+      stop("Share requires saved raw_activity_matrix coefficients. Set within_known = FALSE to use the saved allocation proportions directly.", call. = FALSE)
     stop("result has no ", use, " matrix", call. = FALSE)
   }
 
@@ -969,6 +1119,7 @@ ps_diff_plot <- function(
     cn <- names(result$gene_sets_combined)
     if (!is.null(cn) && ncol(mat) == length(cn)) colnames(mat) <- cn
   }
+  if (saved_closed) mat[!.ps_pcom_allocation_estimable(mat), ] <- NA_real_
 
   if (!unified && use == "proportion" && within_known) {
     roles <- .ps_cr_saved_component_roles(result, colnames(mat))
@@ -1045,7 +1196,7 @@ ps_diff_plot <- function(
     dplyr::group_by(Group, Pathway) |>
     dplyr::summarise(mu = mean(Delta, na.rm = TRUE),
                      se = sd(Delta, na.rm = TRUE) /
-                       sqrt(if (unified) sum(!is.na(Delta)) else dplyr::n()),
+                       sqrt(if (unified || saved_closed) sum(!is.na(Delta)) else dplyr::n()),
                      .groups = "drop")
 
   plot_type <- match.arg(plot_type)
@@ -1068,7 +1219,8 @@ ps_diff_plot <- function(
   }
 
   unit <- if (use == "raw_activity") "Activity difference" else
-    if (unified || within_known) "\u0394Share (pp)" else "Saved proportion difference"
+    if (unified || within_known) "\u0394Share (pp)" else
+      if (saved_closed) "Closed allocation difference (pp)" else "Saved proportion difference"
   p <- p +
     ggplot2::scale_fill_manual(values = if (is.null(group_colors))
       setNames(rep(unname(yting_palette("accent")), length.out = length(order_groups)), order_groups)
@@ -1100,7 +1252,8 @@ ps_diff_plot <- function(
     }
   }
   p <- p + ggplot2::labs(subtitle = if (use == "raw_activity") "Raw fitted Activity" else
-    if (unified || within_known) "Share of total Known Activity" else "Saved proportions")
+    if (unified || within_known) "Share of total Known Activity" else
+      if (saved_closed) "Saved closed allocation" else "Saved proportions")
   attr(p, "ps_contrast") <- paste0(paste(contrast$group.1, collapse = ", "), " - ", control_label)
   invisible(list(plot = p, data = stat, raw = dlong, contrast = contrast))
 }
