@@ -19,7 +19,6 @@ body > nav .tutorial-link {
   display: inline-flex;
   text-decoration: none;
   align-items: center;
-  gap: .38em;
   padding: .24em .75em;
   border: 1px solid #72e6ff;
   border-radius: 999px;
@@ -30,7 +29,6 @@ body > nav .tutorial-link {
   white-space: nowrap;
   box-shadow: -2px 0 8px #00c8ff44, 2px 0 8px #a03cff38;
 }
-body > nav .tutorial-link::after { content: "→"; font-size: 1.12em; line-height: 1; }
 body > nav .tutorial-link:hover { text-decoration: underline; text-underline-offset: .2em; }
 body > nav .tutorial-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {

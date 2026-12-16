@@ -5,11 +5,13 @@
   <a href="https://jh-42.github.io/PathwaySpectra/articles/home-zh.html"><img src="docs/assets/tutorial-zh.png" width="300" alt="点击进入中文教程"></a>
 </p>
 
-📖 **[Open English tutorial →](https://jh-42.github.io/PathwaySpectra/articles/home-en.html)** &nbsp;|&nbsp; 📖 **[点击进入中文教程 →](https://jh-42.github.io/PathwaySpectra/articles/home-zh.html)**
+📖 **[Open English tutorial →](https://jh-42.github.io/PathwaySpectra/articles/home-en.html)** &nbsp;|&nbsp; 📖&nbsp;**[中&#8288;文&#8288;教&#8288;程&nbsp;→](https://jh-42.github.io/PathwaySpectra/articles/home-zh.html)**
 
 PathwaySpectra identifies which pathways change between groups and which genes contribute to those changes. It supports bulk, single-cell and spatial transcriptomic data in R.
 
 When pathways share genes, PathwaySpectra estimates their contributions jointly.
+
+<img src="docs/assets/concepts-en.png" width="560" alt="What Activity, Share, condition cost and α mean">
 
 ## Installation
 
