@@ -1,43 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PathwaySpectra</title><link rel="stylesheet" href="tutorial.css"></head><body><nav><a href="index.html">Tutorial home</a><a href="docs/en/index.html">Contents</a><a href="README_CN.html">中文</a></nav><main>
 <h1 id="pathwayspectra">PathwaySpectra</h1>
-<p><a href="articles/home-en.html">English tutorial</a> · <a href="articles/home-zh.html">中文教程</a></p>
-<p>PathwaySpectra analyzes bulk, single-cell and spatial transcriptomic data in R. When pathways share genes, it estimates how much each pathway contributes to the observed expression by fitting known pathways, data-derived modules and a background component together.</p>
-<p>Each pathway’s fitted coefficient is its <strong>Activity</strong>. To get <strong>Share</strong>, use <code>ps_known_coefficient_share()</code>. It returns each known pathway’s Activity as a percentage of the total Activity of all known pathways.</p>
-<p><strong>Condition cost</strong> measures how much the fitting error increases when a pathway is required to have the same mean Activity in both groups. You can trace that increase to individual genes. <strong>Excess return (α)</strong> is the difference between a pathway’s observed association with a phenotype and the association expected from its change in Share.</p>
+<p>
+<a href="articles/home-en.html"><img src="assets/tutorial-en.png" width="300" alt="Open English tutorial"></a> <a href="articles/home-zh.html"><img src="assets/tutorial-zh.png" width="300" alt="点击进入中文教程"></a>
+</p>
+<p>📖 <strong><a href="articles/home-en.html">Open English tutorial →</a></strong>  |  📖 <strong><a href="articles/home-zh.html">点击进入中文教程 →</a></strong></p>
+<p>PathwaySpectra identifies which pathways change between groups and which genes contribute to those changes. It supports bulk, single-cell and spatial transcriptomic data in R.</p>
+<p>When pathways share genes, PathwaySpectra estimates their contributions jointly.</p>
 <h2 id="installation">Installation</h2>
-<p>We recommend R 4.6. We developed PathwaySpectra with R 4.3.1 and tested it with R 4.6.2 on Windows and Linux. The commands below also install edgeR for processing raw counts.</p>
-<p>On Linux, start with the <a href="#linux">Linux instructions</a>. For other installation options, see the <a href="docs/en/01-installation.html#source-backup">installation guide</a>.</p>
+<p>We recommend R 4.6.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
+<p>If installation needs extra steps on <a href="docs/en/01-installation.html#manual-installation-on-windows">Windows</a>, <a href="docs/en/01-installation.html#manual-installation-on-macos">macOS</a> or <a href="docs/en/01-installation.html#linux">Linux</a>, see the installation tutorial.</p>
 <a id="usage"></a>
 <h2 id="quick-start">Quick start</h2>
 <p>Run this command in an interactive R session.</p>
 <pre class="r"><code>PathwaySpectra::ps_quick_bulk()</code></pre>
-<p>Select your expression matrix, sample metadata and the two groups to compare. If no dialogs appear, follow the prompts in the R console.</p>
+<p>Select the expression matrix and sample table. All samples are fitted together by default, and you choose two groups when plotting.</p>
+<img src="assets/quick-bulk/en/05-reference.png" alt="Choosing the reference group in PathwaySpectra" />
 <h2 id="optional-packages">Optional packages</h2>
-<p>For editable PowerPoint figures, run <code>install.packages("export")</code>.</p>
-<p>On Windows, try the precompiled packages below if export, flextable, gdtools or Seurat fails to install. To build them from source, use <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a> for your version of R.</p>
+<p>For editable PowerPoint figures, run <code>install.packages("export")</code>. On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.</p>
 <pre class="r"><code>install.packages(c(&quot;officer&quot;, &quot;flextable&quot;, &quot;export&quot;), type = &quot;binary&quot;)
 install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;binary&quot;)</code></pre>
-<h2 id="linux">Linux</h2>
-<p>We tested both options on Ubuntu 24.04.</p>
-<p><strong>Ubuntu or Debian with sudo.</strong> To install R 4.6.x, add the CRAN apt repository for <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu</a> or <a href="https://cran.r-project.org/bin/linux/debian/">Debian</a>. Run the following command in a terminal, then run the R commands under Installation.</p>
-<pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
-<p><strong>Conda without sudo.</strong> Run these commands in Bash. They install and load PathwaySpectra, so you can skip the R commands under Installation. You’ll need about 2.9 GB of free space in your home directory.</p>
-<pre class="bash"><code>curl -fsSLo Miniforge3.sh &quot;https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh&quot;
-bash Miniforge3.sh -b -p &quot;$HOME/miniforge3&quot;
-eval &quot;$(&quot;$HOME/miniforge3/bin/conda&quot; shell.bash hook)&quot;
-conda create -y -n ps -c conda-forge --override-channels r-base=4.6 compilers make cmake pkg-config libcurl openssl libxml2 libxml2-devel zlib expat libuv fontconfig freetype harfbuzz fribidi libpng libtiff libjpeg-turbo libwebp hdf5 libhwloc
-conda activate ps
-Rscript -e &#39;options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;)); install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;)); BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)&#39;
-Rscript -e &#39;library(PathwaySpectra); packageVersion(&quot;PathwaySpectra&quot;)&#39;</code></pre>
-<p>Check that the final command loads PathwaySpectra. Rscript can return exit code 0 even if a package fails to install.</p>
-<p>To use conda in new terminals, run <code>"$HOME/miniforge3/bin/conda" init bash</code> once. Run <code>conda activate ps</code> before each session. Use separate terminals for system R and conda R.</p>
-<p>R builds packages from source in this environment. To compile in parallel, add <code>options(Ncpus = 4)</code> at the start of the R installation command.</p>
 <h2 id="citation-and-support">Citation and support</h2>
 <p>Run <code>citation("PathwaySpectra")</code> to see how to cite the package. Report problems on <a href="https://github.com/JH-42/PathwaySpectra/issues">GitHub Issues</a>. PathwaySpectra is distributed under the <a href="LICENSE">GPL-3.0 license</a>.</p>
 </main></body></html>
