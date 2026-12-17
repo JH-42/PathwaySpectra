@@ -1,0 +1,22 @@
+.tutorial-views {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .375rem;
+  margin: .5rem 0 0;
+  padding-bottom: 1rem;
+  color: #647b90;
+  font-size: .75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+body > .tutorial-views { margin-top: 2rem; padding-bottom: 0; }
+.tutorial-views svg {
+  width: .875rem;
+  height: .875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.tutorial-views strong { font-weight: 600; font-variant-numeric: tabular-nums; }
