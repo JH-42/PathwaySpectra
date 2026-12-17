@@ -25,6 +25,12 @@ library(PathwaySpectra)
 packageVersion("PathwaySpectra")
 ```
 
+To export plots as **editable PowerPoint slides (.pptx)**, run this once.
+
+```r
+install.packages("export")
+```
+
 If installation needs extra steps on [Windows](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html#manual-installation-on-windows), [macOS](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html#manual-installation-on-macos) or [Linux](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html#linux), see the installation tutorial.
 
 ## Quick start
@@ -41,7 +47,7 @@ Select the expression matrix and sample table. All samples are fitted together b
 
 ## Optional packages
 
-For editable PowerPoint figures, run `install.packages("export")`. On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.
+On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.
 
 ```r
 install.packages(c("officer", "flextable", "export"), type = "binary")

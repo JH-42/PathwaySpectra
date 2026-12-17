@@ -15,6 +15,8 @@ install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
+<p>To export plots as <strong>editable PowerPoint slides (.pptx)</strong>, run this once.</p>
+<pre class="r"><code>install.packages(&quot;export&quot;)</code></pre>
 <p>If installation needs extra steps on <a href="docs/en/01-installation.html#manual-installation-on-windows">Windows</a>, <a href="docs/en/01-installation.html#manual-installation-on-macos">macOS</a> or <a href="docs/en/01-installation.html#linux">Linux</a>, see the installation tutorial.</p>
 <a id="usage"></a>
 <h2 id="quick-start">Quick start</h2>
@@ -23,7 +25,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <p>Select the expression matrix and sample table. All samples are fitted together by default, and you choose two groups when plotting.</p>
 <img src="assets/quick-bulk/en/05-reference.png" alt="Choosing the reference group in PathwaySpectra" />
 <h2 id="optional-packages">Optional packages</h2>
-<p>For editable PowerPoint figures, run <code>install.packages("export")</code>. On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.</p>
+<p>On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.</p>
 <pre class="r"><code>install.packages(c(&quot;officer&quot;, &quot;flextable&quot;, &quot;export&quot;), type = &quot;binary&quot;)
 install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;binary&quot;)</code></pre>
 <h2 id="citation-and-support">Citation and support</h2>
