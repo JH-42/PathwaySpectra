@@ -85,6 +85,39 @@
   selected[[1L]]
 }
 
+# Keep member and pathway order, including sets with no matching genes.
+.ps_gs_map <- function(sets, universe) {
+  if (!length(sets)) return(sets)
+  sets <- lapply(sets, function(x) unique(as.character(x)))
+  members <- unlist(sets, use.names = FALSE)
+  if (!length(members)) return(sets)
+  group <- rep.int(seq_along(sets), lengths(sets))
+  keep <- members %in% universe
+  out <- split(members[keep], factor(group[keep], levels = seq_along(sets)))
+  names(out) <- names(sets)
+  out
+}
+
+.ps_gs_membership <- function(sets, universe) {
+  index <- match(unlist(sets, use.names = FALSE), universe)
+  if (anyNA(index)) {
+    stop("Full comparison/output core must already lie on the discovery universe.")
+  }
+  Matrix::sparseMatrix(
+    i = index, j = rep.int(seq_along(sets), lengths(sets)),
+    x = rep(1, length(index)), dims = c(length(universe), length(sets))
+  )
+}
+
+.ps_gs_overlap <- function(known, modules, universe) {
+  modules <- lapply(modules, unique)
+  known_matrix <- .ps_gs_membership(known, universe)
+  module_matrix <- .ps_gs_membership(modules, universe)
+  hits <- as.matrix(Matrix::crossprod(known_matrix, module_matrix))
+  dimnames(hits) <- list(names(known), names(modules))
+  hits
+}
+
 # A candidate matches Known only when the same set passes both pair criteria.
 .ps_gs_match_unknown_modules <- function(nmf_gene_sets, known_gene_sets,
                                          overlap_threshold, stat_threshold, gene_universe) {
@@ -103,18 +136,16 @@
     }
   }
 
-  known <- lapply(known_gene_sets, intersect, y = gene_universe)
+  known <- .ps_gs_map(known_gene_sets, gene_universe)
   known <- known[lengths(known) > 0L]
   novel_gene_sets <- list()
   top_subsets <- list()
+  hit_table <- .ps_gs_overlap(known, nmf_gene_sets, gene_universe)
   for (module in names(nmf_gene_sets)) {
     core <- unique(nmf_gene_sets[[module]])
     if (!length(core)) next
-    if (any(!core %in% gene_universe)) {
-      stop("Full comparison/output core must already lie on the discovery universe.")
-    }
     top_subsets[[module]] <- core
-    hits <- vapply(known, function(genes) length(intersect(core, genes)), integer(1L))
+    hits <- hit_table[, module]
     overlap <- hits / pmin(length(core), lengths(known))
     known_size <- lengths(known)
     p <- stats::phyper(hits - 1, known_size, total_genes - known_size,
@@ -171,7 +202,8 @@
 .ps_rgs_read_gmt <- function(path) {
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   if (length(lines)) lines[1L] <- sub("^\ufeff", "", lines[1L])
-  result <- vector("list", length(lines));id <- character(length(lines))
+  result <- vector("list", length(lines))
+  id <- character(length(lines))
   for (i in seq_along(lines)) {
     fields <- strsplit(paste0(lines[i], "\t.__GMT_END__"), "\t", fixed = TRUE)[[1]]
     fields <- fields[-length(fields)]
@@ -189,7 +221,8 @@
     }
     result[[i]] <- members
   }
-  names(result) <- id;result
+  names(result) <- id
+  result
 }
 
 .ps_rgs_hash_gene_sets <- function(value) {

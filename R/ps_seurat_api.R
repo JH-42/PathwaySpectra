@@ -132,7 +132,7 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   if (!.ps_u_is_positive_integer(pars$metacell_num_cores)) {
     stop("metacell_num_cores must be a positive integer.", call. = FALSE)
   }
-  .ps_fap_check_fit_options(pars)
+  pars <- .ps_fap_check_fit_options(pars)
   .ps_fap_check_project_options(list(
     chunk_size = pars$projection_chunk_size,
     num_cores = pars$num_cores,
@@ -287,7 +287,8 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
     sample_id = stats::setNames(unit_meta$sample_id, rownames(unit_meta)),
     patient_id = stats::setNames(unit_meta$patient_id, rownames(unit_meta)),
     known_gene_sets = gene_sets_info$value,
-    reactome = identical(gene_sets_info$source_type, "msigdb") && identical(gene_sets_info$source, "reactome"),
+    reactome = identical(gene_sets_info$source_type, "msigdb") &&
+      identical(gene_sets_info$source, "reactome"),
     k = pars$k, tau = pars$tau, n_hvg = pars$n_hvg,
     min_core_genes = pars$min_core_genes, dedup_jaccard = pars$dedup_jaccard,
     detection_min_count = pars$detection_min_count,
@@ -344,7 +345,8 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
     seu, assay = assay, nfeatures = as.integer(hvg_features), verbose = FALSE
   ))
   features <- Seurat::VariableFeatures(seu, assay = assay)
-  seu <- .ps_sc_run_sc_stage("Scale", verbose, Seurat::ScaleData(seu, assay = assay, features = features, verbose = FALSE))
+  seu <- .ps_sc_run_sc_stage("Scale", verbose,
+    Seurat::ScaleData(seu, assay = assay, features = features, verbose = FALSE))
   seu <- .ps_sc_run_sc_stage("PCA", verbose, Seurat::RunPCA(
     seu, assay = assay, features = features, npcs = as.integer(n_pcs),
     reduction.name = reduction, verbose = FALSE
@@ -624,7 +626,8 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   } else {
     target <- requested_target
     if (target > cap) {
-      if (verbose) message(sprintf("[ps_fit_sc] target_metacells=%d exceeds cap=%d; truncated to cap.", target, cap))
+      if (verbose)
+        message(sprintf("[ps_fit_sc] target_metacells=%d exceeds cap=%d; truncated to cap.", target, cap))
       target <- cap
     }
   }

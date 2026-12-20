@@ -1,3 +1,51 @@
+test_that("the sparse solve retains the same coefficients across block splits", {
+  dictionary <- Matrix::sparseMatrix(
+    i = c(1, 2, 2, 3), j = c(1, 1, 2, 2), x = rep(1, 4),
+    dimnames = list(c("g1", "g2", "g3"), c("A", "B"))
+  )
+  activity <- rbind(first = c(A = 2, B = 0), second = c(A = 1, B = 3),
+                    third = c(A = 2, B = 0), fourth = c(A = 0, B = 0))
+  expression <- as.matrix(dictionary %*% t(activity))
+  full <- .ps_fd_sparse_blocks(expression, list(1:4), dictionary)
+  split <- .ps_fd_sparse_blocks(expression, list(1:2, 3:4), dictionary)
+  expect_identical(split, full)
+  expect_identical(attr(full, "nnls_provenance")$backend, "sparse_active")
+  expect_true(attr(full, "nnls_provenance")$kkt$pass)
+  attr(full, "nnls_provenance") <- NULL
+  expect_equal(full, activity)
+})
+
+test_that("a rejected sparse KKT check retries the whole fit with BPP", {
+  old <- options(PathwaySpectra.experimental_sparse_active = FALSE)
+  on.exit(options(old))
+  baseline <- fit_small_bulk()
+  expect_identical(baseline$fit$provenance$direct_nnls$backend, "bppnnls")
+
+  options(PathwaySpectra.experimental_sparse_active = TRUE)
+  sparse <- fit_small_bulk()
+  expect_identical(sparse$fit$provenance$direct_nnls$backend, "sparse_active")
+  expect_identical(sparse$fit$unknown_core, baseline$fit$unknown_core)
+  expect_equal(sparse$analysis_activity, baseline$analysis_activity, tolerance = 1e-11)
+
+  check <- .ps_nc_check_nnls_kkt
+  first <- TRUE
+  testthat::local_mocked_bindings(
+    .ps_nc_check_nnls_kkt = function(...) {
+      result <- check(...)
+      if (first) result$pass <- FALSE
+      first <<- FALSE
+      result
+    },
+    .package = "PathwaySpectra"
+  )
+  expect_warning(retry <- fit_small_bulk(), "Reverting to direct PS NNLS: Sparse solution failed KKT")
+  log <- retry$fit$provenance$direct_nnls
+  expect_identical(log$backend, "bppnnls")
+  expect_identical(log$sparse_error, "Sparse solution failed KKT")
+  expect_true(log$kkt$pass)
+  expect_identical(retry$analysis_activity, baseline$analysis_activity)
+})
+
 test_that("direct fitting reports a solver failure without changing projection fallback", {
   direct <- .ps_fd_solve_direct_nnls
   mocks <- list(

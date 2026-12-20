@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按基因表达量或临床指标自动分组 · PathwaySpectra</title>
+<link rel="stylesheet" href="../../tutorial.css">
+<link rel="stylesheet" href="../../assets/tutorial-views.css">
+<script defer src="../../assets/tutorial-views.js"></script>
+<style>
+main h1{font-size:clamp(1.55rem,5vw,2rem)}
+main h2{font-size:1.32rem;margin:1.45rem 0 .65rem}
+pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;table-layout:fixed}
+th:first-child{width:35%}
+td small code{font-size:.85em;white-space:normal}
+td,th{overflow-wrap:anywhere}
+</style></head><body>
+<nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/bulk-grouping.html">English</a></nav><main>
+<h1>按基因表达量或临床指标自动分组</h1>
+<h2>CD8A 高表达的样本中，哪些通路更活跃？</h2>
+<p>已有弹窗分析结果时，在 R 里运行以下命令。</p>
+<pre class="r"><code>PathwaySpectra::ps_quick_bulk(language = "zh")</code></pre>
+<ol>
+<li>选「打开已有拟合，重新分组画图」，打开 <code>ps_result.rds</code>，选「沿用上次样本表」。</li>
+<li>选「按基因表达量」，输入 <code>CD8A</code>，保留默认的「三等分」，确认分组。</li>
+<li>选「逐张预览并保存」→「Activity 均值差棒棒糖」，选条数和配色，再点「保存这张图」。</li>
+</ol>
+<p>正值表示这条通路在 CD8A 高表达组更活跃，负值则在低表达组更活跃。打开原拟合旁的 <code>PS_plot_activity_difference_*</code> 文件夹，图和 <code>grouping.csv</code> 在一起。表中有每个样本的数值、分组和阈值。</p>
+<p>第一次分析？选「<a href="../../articles/quick-bulk-zh.html">新分析</a>」，依次打开表达矩阵和样本表，再选分组方式。</p>
+<h2>还可以怎么分组？</h2>
+<ul>
+<li><strong>按样本表中已有的分组</strong>　选分组列，再选对照组和比较组。配对样本也选这一项。</li>
+<li><strong>按连续表型</strong>　选年龄或评分等数值列。年龄填 <code>65</code>，不加「岁」。</li>
+<li><strong>按基因表达量</strong>　输入一个或多个基因，名称要和表达表一致。多个基因用逗号或空格分开，如 <code>CD8A, CD8B</code>。</li>
+</ul>
+<p>多个基因默认用 <strong>Mean Z-score</strong>，先在样本间把每个基因的表达量标准化，再按样本取平均，比较各基因表达的相对高低。<strong>Mean expression</strong> 直接平均 log₂ 表达量，保留基因间表达水平的差别。</p>
+<h2>怎样划分高低组？</h2>
+<p>自动分组适用于独立样本。先把所选样本一起拟合，再比较高低两组。默认三等分只比较最高和最低的两组，中间一组保留在拟合中。</p>
+<table><thead><tr><th>分法</th><th>低组</th><th>高组</th></tr></thead><tbody>
+<tr><td>三等分（默认）<br><small><code>tertiles</code></small></td><td>≤ 下三分位数</td><td>&gt; 上三分位数</td></tr>
+<tr><td>中位数<br><small><code>median</code></small></td><td>≤ 中位数</td><td>&gt; 中位数</td></tr>
+<tr><td>四分位数<br><small><code>quartiles</code></small></td><td>≤ 第 25 百分位数</td><td>≥ 第 75 百分位数</td></tr>
+<tr><td>自定义阈值<br><small><code>cutoff</code></small></td><td>如 ≤ 65 岁</td><td>&gt; 65 岁</td></tr>
+<tr><td>是否检出（单基因）<br><small><code>detected</code></small></td><td>表达量为 0</td><td>表达量 &gt; 0</td></tr>
+</tbody></table>
+<p>相同数值分在一起，每组至少 2 个样本。自定义阈值按所选指标、单基因的 log₂ 表达量或多基因分数填写。</p>
+<p>样本表缺少原拟合中的样本编号时，请补齐对应的行。某个样本缺少指标值时，它保留在拟合中，不参加比较。</p>
+<details><summary>用 R 分组和画图</summary>
+<p>在 RStudio 运行<a href="13-real-data-workflow.html">第 13 章的 Riaz 脚本</a>后，用同一个 <code>fit</code> 按评分、单基因或双基因分组。这里用双基因分组画图。</p>
+<p>如果用弹窗打开脚本保存的 <code>riaz_paper_output/riaz_fit.rds</code>，请另选原始样本表 <code>metadata.csv</code>，样本编号为 <code>analysis_id</code>。</p>
+<pre class="r"><code>by_score &lt;- ps_group_bulk(fit, metadata, phenotype = "cytolytic_score",
+                          split_method = "median")
+by_gene &lt;- ps_group_bulk(fit, metadata, gene = "CD8A")
+by_pair &lt;- ps_group_bulk(fit, metadata, gene = "CD8A, CD8B")
+
+table(by_pair$ps_group, useNA = "ifany")
+
+ps_pathway_plot(fit, by_pair, group.by = "ps_group",
+                group.1 = "High", group.2 = "Low",
+                diff_stat = "mean", test = "none", top_n = 8)</code></pre>
+<p>双基因示例中，49 人里 16 人在高组，17 人在低组，另 16 人未分组（<code>NA</code>）。要改用平均表达量，在双基因那一行加上 <code>score_method = "mean_expression"</code>。</p>
+<p>样本编号在 <code>sample_id</code> 列时，加上 <code>sample_column = "sample_id"</code>。按年龄自定义阈值可用 <code>split_method = "cutoff", cutoff = 65</code>。</p>
+<p>用原始 counts 新建自动分组分析时，edgeR 把所选样本当作一组过滤基因，再做 TMM 归一化。要沿用之前的过滤结果，打开已有拟合。</p>
+<p><a href="../../man/ps_group_bulk.html">ps_group_bulk() 参数</a> · <a href="../../man/ps_quick_bulk.html">ps_quick_bulk() 参数</a></p></details>
+</main></body></html>

@@ -261,6 +261,7 @@ p_bh &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.
 </details>
 <p><a id="gene-tests"></a></p>
 <h2 id="通路里哪些基因有差异">通路里哪些基因有差异？</h2>
+<p>部分版本的 limma 做这项检验时还需要 <code>statmod</code>。缺包时运行 <code>BiocManager::install(c("limma", "statmod"), ask = FALSE, update = FALSE)</code>。</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
   group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;limma&quot;, pathway = target)
 saveRDS(gene_markers, file.path(out_dir, &quot;gene_markers.rds&quot;))
@@ -309,6 +310,7 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 可选：另外有同一批样本的原始 counts，才用 edgeR
 </summary>
 <p>edgeR 用原始基因计数检验差异。样本和基因与 PathwaySpectra 输入对应。</p>
+<p>若检验提示需要 <code>statmod</code>，运行 <code>BiocManager::install(c("edgeR", "statmod"), ask = FALSE, update = FALSE)</code>。</p>
 <pre class="r"><code># counts 是开头保留的原始计数矩阵
 count_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
   group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;edger&quot;,

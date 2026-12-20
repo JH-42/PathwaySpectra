@@ -8,31 +8,36 @@
 <p><a id="recommended-install"></a> <a id="tutorial-section-09"></a></p>
 <a id="一次性安装-pathwayspectra"></a>
 <a id="github-install"></a> <a id="install-from-github"></a> <a id="从-github-安装"></a>
-<p>先安装 <a href="https://www.r-project.org/">R</a>，推荐 4.6 版。RStudio 可选。Linux 用户请先看<a href="#linux">系统依赖</a>。</p>
+<p>先安装 <a href="https://www.r-project.org/">R</a>，推荐 4.6 版。RStudio 可选。从 GitHub 或本地源码包安装 PathwaySpectra 都需要编译工具，请按系统准备。</p>
 <details>
-<summary>Windows 或 macOS 如何安装 R</summary>
+<summary>Windows 如何安装 R</summary>
 <p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
 <h2 id="windows-手动安装">Windows 手动安装</h2>
 <ol type="1">
 <li>打开<a href="https://cran.r-project.org/bin/windows/base/">CRAN 的 Windows R 页面</a>。</li>
 <li>点击<strong>Download R … for Windows</strong>并保存 <code>.exe</code> 安装程序。</li>
 <li>双击下载的安装程序，按默认设置安装。</li>
-<li>打开 R 或 RStudio。</li>
+<li>安装与 R 版本匹配的 <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a>，再打开 R 或 RStudio。</li>
 </ol>
+</details>
+<details>
+<summary>Mac 如何安装 R 和使用原生弹窗</summary>
 <p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
 <h2 id="macos-手动安装">macOS 手动安装</h2>
-<ol type="1">
+<ol id="mac-dialogs" type="1">
 <li>在<strong>苹果菜单 → 关于本机</strong>查看芯片和系统版本。</li>
 <li>从 <a href="https://cran.r-project.org/bin/macosx/">CRAN 的 macOS 页面</a> 下载符合系统要求的 <code>.pkg</code>。Apple 芯片选 <strong>arm64</strong>，Intel 选 <strong>x86_64</strong>。</li>
-<li>打开 <code>.pkg</code> 并安装。</li>
+<li>安装 R，在「终端」运行 <code>xcode-select --install</code> 安装 <a href="https://mac.r-project.org/tools/">Apple 命令行工具</a>。</li>
+<li>打开 R.app 或 RStudio，在控制台运行<a href="#package-install">下方安装命令</a>。装好后运行 <code>PathwaySpectra::ps_quick_bulk(language = "zh")</code>。</li>
 </ol>
-<p>Linux 用户可按 <a href="https://cran.r-project.org/bin/linux/">CRAN 的发行版安装说明</a>操作，同时确认 R 和 Bioconductor 版本与待装依赖包相互兼容。</p>
+<p>在 Mac 本机桌面使用原生弹窗，无需 XQuartz。通过 SSH 连接时，请按控制台提示操作。</p>
 </details>
 <details>
 <summary>Linux 安装前先看（apt 或 conda）</summary>
-<p id="linux"><strong>有 sudo 权限的 Ubuntu 或 Debian 用户。</strong> 请先按 CRAN 的 <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu 说明</a>或 <a href="https://cran.r-project.org/bin/linux/debian/">Debian 说明</a>添加 R 的 apt 源，以便安装 R 4.6.x。在终端中运行以下命令，再执行下方的 R 安装命令。该流程已在 Ubuntu 24.04 上测试。</p>
+<p>Linux 从源码安装需要 C 和 C++ 编译器及 <code>make</code>。请按 <a href="https://cran.r-project.org/bin/linux/">CRAN 对应发行版的说明</a>安装 R，并确认 R 和 Bioconductor 版本支持所需的包。</p>
+<p id="linux"><strong>有 sudo 权限的 Ubuntu 或 Debian 用户。</strong> 请先按 CRAN 的 <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu 说明</a>或 <a href="https://cran.r-project.org/bin/linux/debian/">Debian 说明</a>添加 R 的 apt 源，以便安装 R 4.6.x。在终端中运行以下命令，再执行下方的 R 安装命令。</p>
 <pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
-<p><strong>没有 sudo 权限时使用 conda。</strong> 在 Bash 中逐行运行以下命令。请确认主目录有约 2.9 GB 可用空间。该流程已在 Ubuntu 24.04 上测试。</p>
+<p><strong>没有 sudo 权限时使用 conda。</strong> 在 Bash 中逐行运行以下命令。请确认主目录有约 2.9 GB 可用空间。</p>
 <pre class="bash"><code>curl -fsSLo Miniforge3.sh &quot;https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh&quot;
 bash Miniforge3.sh -b -p &quot;$HOME/miniforge3&quot;
 eval &quot;$(&quot;$HOME/miniforge3/bin/conda&quot; shell.bash hook)&quot;
@@ -40,16 +45,16 @@ conda create -y -n ps -c conda-forge --override-channels r-base=4.6 compilers ma
 conda activate ps
 Rscript -e &#39;options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;)); install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;)); BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)&#39;
 Rscript -e &#39;library(PathwaySpectra); packageVersion(&quot;PathwaySpectra&quot;)&#39;</code></pre>
-<p>请按上面的命令在 R 中安装 PathwaySpectra 的 R 依赖包，避免使用 <code>conda install r-rcppplanc</code>，因为实测的 conda-forge 预编译包（<code>2.0.16 r45h1fcd065_0</code>）在 NMF 拟合时未使用 R 的随机种子，所得数值与教程不同。</p>
+<p>请在这个环境的 R 中安装 PathwaySpectra 及其依赖。</p>
 <p>每次使用前先执行 <code>conda activate ps</code>。如需在新终端直接使用 conda，运行一次 <code>"$HOME/miniforge3/bin/conda" init bash</code>。请分开终端使用系统 R 和 conda 的 R。此环境中的 R 包都从源码编译。如需并行编译，可在安装包的 R 命令开头加上 <code>options(Ncpus = 4)</code>。即使有包安装失败，Rscript 也可能返回退出码 0。请用最后一行的 <code>library(PathwaySpectra)</code> 确认包能加载。</p>
 </details>
-<p>在 R Console 运行以下代码。如果已用上面的 conda 命令安装并加载了 PathwaySpectra，可跳过这一步。</p>
+<p id="package-install">在 R Console 运行以下代码。如果已用上面的 conda 命令安装并加载了 PathwaySpectra，可跳过这一步。</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
-<aside>最后一行显示 <code>1.0.0.1</code>，就可以<a href="../../articles/quick-bulk-zh.html"><strong>用弹窗画出第一张图</strong></a>。首次使用 Hallmark 可能需要联网。</aside>
+<aside>最后一行显示 <code>1.1.0</code>，就可以<a href="../../articles/quick-bulk-zh.html"><strong>用弹窗画出第一张图</strong></a>。首次使用 Hallmark 可能需要联网。</aside>
 <details>
 <summary>在哪里输入代码？RStudio 和 R Console</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -119,7 +124,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <img src="../../assets/getting_started_ui/03_file_choose.png" alt="从 R Console 打开的文件选择器" />
 <figcaption aria-hidden="true">从 R Console 打开的文件选择器</figcaption>
 </figure>
-<p>截图展示的是分析时选择表达表的界面。使用本地源码包安装时，请在同一个文件选择器里选择下载的 <code>PathwaySpectra_1.0.0.1.tar.gz</code>。</p>
+<p>截图展示的是分析时选择表达表的界面。使用本地源码包安装时，请在同一个文件选择器里选择下载的 <code>PathwaySpectra_1.1.0.tar.gz</code>。</p>
 <figure>
 <img src="../../assets/getting_started_ui/04_r_console_zh.png" alt="启动时的 R Console" />
 <figcaption aria-hidden="true">启动时的 R Console</figcaption>
@@ -161,8 +166,8 @@ install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;b
 <td><code>SuperCell</code>、<code>mcRigor</code>，见<a href="../../reader_stage/docs/zh/07-single-cell-10x.html#supercell-dependencies">第 07 章</a>、<a href="../../reader_stage/docs/zh/kang-multi-donor.html">Kang</a>与<a href="17-run-ps.html#multiple-samples">第 17 章</a></td>
 </tr>
 <tr>
-<td>基因差异的默认检验</td>
-<td><code>limma</code>，见<a href="14-technical-reference.html#effects-and-tests">第 14 章</a></td>
+<td>用 <a href="26-my-data-workflow.html#gene-tests"><code>ps_find_markers()</code></a> 做基因差异检验</td>
+<td><code>limma</code>（默认）或 <code>edgeR</code>（原始 counts）。部分版本还需要 <a href="#marker-packages"><code>statmod</code></a>。</td>
 </tr>
 <tr>
 <td>富集图</td>
@@ -171,6 +176,10 @@ install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;b
 <tr>
 <td>图库输出</td>
 <td><code>ragg</code>、<code>openssl</code>，见<a href="21-visualization-gallery.html">第 21 章</a>与<a href="22-single-cell-visualization.html">第 22 章</a></td>
+</tr>
+<tr>
+<td><a href="29-condition-cost.html">第 29 章</a>的条件代价组合图</td>
+<td><code>install.packages(c("patchwork", "ragg", "export"))</code></td>
 </tr>
 <tr>
 <td>直接读取 XLSX</td>
@@ -186,12 +195,17 @@ R 版本要求
 </details>
 <p>网络受限时，可改用单位的 CRAN 镜像，并通过 <code>options(BioC_mirror = "...")</code> 设置 Bioconductor 镜像。</p>
 <p><code>RcppPlanc</code> 安装报错时，见<a href="https://github.com/welch-lab/RcppPlanc#installation">上游安装说明</a>。源码编译可能需要 <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a> 或 macOS 编译工具。</p>
-<p>第 13 章 Riaz 绘图脚本和富集图需要 <code>fgsea</code>，在 R Console 运行：</p>
+<p id="marker-packages">用 <code>ps_find_markers()</code> 做稳健基因检验时，如果缺包，按所用方法选一行运行。</p>
+<ul>
+<li>limma · <code>BiocManager::install(c("limma", "statmod"), ask = FALSE, update = FALSE)</code></li>
+<li>edgeR · <code>BiocManager::install(c("edgeR", "statmod"), ask = FALSE, update = FALSE)</code></li>
+</ul>
+<p id="install-fgsea">注释 Unknown 模块或绘制<a href="13-real-data-workflow.html">第 13 章的 Riaz 富集图</a>时，请先安装 <code>fgsea</code>。</p>
 <pre class="r"><code>BiocManager::install(&quot;fgsea&quot;, ask = FALSE, update = FALSE)</code></pre>
 </details>
 <details>
 <summary>R 版本、原始计数和 Hallmark 基因集</summary>
-<p>推荐使用 R 4.6。PathwaySpectra 在 R 4.3.1 下开发，已在 Windows 和 Linux 上用 R 4.6.2 测试。PathwaySpectra 使用 edgeR 处理原始计数。</p>
+<p>处理原始计数需要 <code>edgeR</code>。</p>
 <p>首次调用 <code>hallmark</code> 预设时，msigdbr 可能需要联网下载基因集。<a href="../../articles/home-zh.html#example-hallmark-sets">首页示例</a>提供固定版本。不同版本中的部分基因名有更新，例如 <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 改为 RIGI</a>。在我们复核的例子中，排名靠前的通路基本一致。α 接近 0 的通路可能因数值略有变化而变号或换象限。</p>
 </details>
 <p><a id="source-backup"></a></p>
@@ -200,12 +214,12 @@ R 版本要求
 <summary>
 从本地源码包安装
 </summary>
-<p>可使用<a href="../../dist/PathwaySpectra_1.0.0.1.tar.gz">随教程附带的源码包</a>，也可从<a href="https://jh-42.github.io/PathwaySpectra/dist/PathwaySpectra_1.0.0.1.tar.gz">教程网站下载</a>。克隆仓库后，源码包在 <code>docs/dist/</code>，请在仓库根目录运行以下代码。若文件另存到了其他位置，可填写完整路径，或用 <code>archive &lt;- file.choose()</code> 选取文件。</p>
-<p>请保留 <code>.tar.gz</code> 扩展名。从该文件安装无需访问 PathwaySpectra 的 GitHub 仓库。首次安装缺失的依赖时，R 可能会从 CRAN 或 Bioconductor 下载。如果要处理原始计数，请用最后一条命令安装 <code>edgeR</code>。</p>
-<p>Windows 上如需编译依赖包，可按上方链接安装 Rtools。</p>
+<p>下载<a href="../../dist/PathwaySpectra_1.1.0.tar.gz" download>源码包</a>，保留 <code>.tar.gz</code>。如果已解压离线教程，在 <code>docs/dist</code> 中选择该文件。</p>
+<p>安装需要上面的编译工具。缺少依赖时，R 会尝试联网下载。</p>
+
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
-archive &lt;- &quot;docs/dist/PathwaySpectra_1.0.0.1.tar.gz&quot;
+archive &lt;- file.choose()
 remotes::install_local(archive, dependencies = NA, upgrade = &quot;never&quot;,
   build = FALSE, repos = BiocManager::repositories())
 BiocManager::install(&quot;edgeR&quot;, ask = FALSE, update = FALSE)

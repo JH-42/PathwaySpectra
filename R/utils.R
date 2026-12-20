@@ -60,7 +60,8 @@
       stop("sample_col must name one metadata column.", call. = FALSE)
     }
     ids <- metadata[[sample_col]]
-    if (!is.character(ids)) stop("sample_col IDs must be character; preserve leading zeros.", call. = FALSE)
+    if (!is.character(ids))
+      stop("sample_col IDs must be character; preserve leading zeros.", call. = FALSE)
   }
   if (is.null(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids) ||
       length(ids) != length(sample_ids) || !setequal(ids, sample_ids)) {
@@ -75,7 +76,8 @@
 .ps_cg_contrast_weights <- function(metadata, sample_ids, group.by,
                                        group.1, group.2, sample_col = NULL) {
   meta <- .ps_cg_align_contrast_data(metadata, sample_ids, sample_col)
-  if (!group.by %in% names(meta)) stop("group.by column not found in metadata: ", group.by, call. = FALSE)
+  if (!group.by %in% names(meta))
+    stop("group.by column not found in metadata: ", group.by, call. = FALSE)
   labels <- as.character(meta[[group.by]])
   .ps_cg_validate_contrast(group.by, group.1, group.2, labels)
   one <- !is.na(labels) & labels == group.1

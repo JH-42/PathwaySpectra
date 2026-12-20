@@ -361,6 +361,8 @@ ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &
 <p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="未知模块 1 的通路富集分析" width="663"></p>
 <p>用权重较高的基因判断这个模块可能涉及哪些功能。本例中，MYC Targets V1 排在第一位（NES = 1.692）。</p>
 <p>本例中有 23.93% 的基因得分并列，顺序可能影响富集排名。</p>
+<p>这里按编号选第一个模块。要看其他模块，把 <code>unknown_id</code> 换成联合排名表 <code>cc_rank.csv</code> 中对应的 <code>pathway</code> 值。想一次看完，在<a href="../../articles/quick-bulk-zh.html#unknown-gsea">批量出图</a>中选「全部 Unknown 模块」，先打开 <code>unknown_gsea_summary.csv</code>。</p>
+<p>若 <code>top_term</code> 为 <code>NA</code>，看 <code>significant</code>。0 表示没有可评估的条目达到显著性标准（FDR &lt; 0.05），<code>NA</code> 表示无法给出显著项数。原因见 <code>status</code> 和 <code>output_summary.txt</code>。</p>
 <pre class="r"><code>unknown_id &lt;- sort(ps_pathways(psobj, &quot;unknown&quot;), method = &quot;radix&quot;)[[1L]]
 ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
 <p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">完整源表</a> · <a href="#tutorial-page-toc">返回目录</a></p>

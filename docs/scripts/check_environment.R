@@ -1,6 +1,10 @@
 # Read-only report: no installation, updates, library changes or package loading.
-packages <- c("PathwaySpectra", "edgeR", "Seurat", "SeuratObject", "Matrix",
-              "msigdbr", "openxlsx", "fgsea", "SuperCell", "mcRigor")
+# Optional packages depend on the analysis and export format.
+packages <- c(
+  "PathwaySpectra", "edgeR", "Seurat", "SeuratObject", "Matrix",
+  "msigdbr", "openxlsx", "fgsea", "SuperCell", "mcRigor", "limma",
+  "statmod", "patchwork", "ragg", "export", "openssl", "hdf5r"
+)
 version_table <- data.frame(package = packages,
   installed_version = vapply(packages, function(p) {
     path <- find.package(p, quiet = TRUE)

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ps_group_bulk · PathwaySpectra</title><link rel="stylesheet" href="../tutorial.css"><link rel="stylesheet" href="../assets/tutorial-views.css">
+<script defer src="../assets/tutorial-views.js"></script>
+</head>
+<body><nav><a href="../articles/quick-bulk-en.html">Quick bulk</a><a href="../articles/replot-en.html">Make one plot at a time</a><a href="../articles/quick-bulk-zh.html">中文教程</a></nav><main>
+<h2 id='ps_group_bulk'>Group fitted bulk samples by gene expression or a continuous phenotype</h2><span id='topic+ps_group_bulk'></span>
+
+<h3>Description</h3>
+
+<p>Supply exactly one of <code>gene</code> and <code>phenotype</code>. Thresholds use fitted samples
+with observed values. Ties stay together. Each group needs at least two
+samples. Grouping does not change or refit the model.
+</p>
+
+
+<h3>Usage</h3>
+
+<pre><code class='language-R'>ps_group_bulk(
+  fit,
+  metadata,
+  gene = NULL,
+  phenotype = NULL,
+  split_method = c("tertiles", "median", "quartiles", "cutoff", "detected"),
+  cutoff = NULL,
+  sample_column = NULL,
+  score_method = NULL
+)
+</code></pre>
+
+
+<h3>Arguments</h3>
+
+<table>
+<tr><td><code id="ps_group_bulk_:_fit">fit</code></td>
+<td>
+<p>A bulk <code>psobj</code> returned by <code>ps_fit_bulk()</code>.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_metadata">metadata</code></td>
+<td>
+<p>A data frame covering every fitted sample. Extra rows are
+ignored. Existing <code>ps_group</code> and <code>ps_value</code> columns are not overwritten.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_gene">gene</code></td>
+<td>
+<p>One or more exact retained gene IDs, as a character vector or
+one string separated by commas (including full-width commas) or whitespace.
+A single gene uses its fitted log2(CPM or TPM + 1) expression directly.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_phenotype">phenotype</code></td>
+<td>
+<p>Name of one numeric metadata column. Numeric text is
+accepted. Missing values, blanks and <code>"NA"</code> are treated as missing.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_split_method">split_method</code></td>
+<td>
+<p><code>"tertiles"</code> (default) uses values at or below the lower
+third and strictly above the upper third, as in the paper's RNA contrast.
+All four breaks including the minimum and maximum must be distinct.
+<code>"quartiles"</code> includes both outer boundaries (at or below Q1 and at or
+above Q3). Quantiles use type 7. For <code>"median"</code> and <code>"cutoff"</code>, High means
+strictly above the threshold. For one gene, <code>"detected"</code> compares positive
+expression (High) with zero (Low).</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_cutoff">cutoff</code></td>
+<td>
+<p>One finite numeric threshold for <code>"cutoff"</code> only.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_sample_column">sample_column</code></td>
+<td>
+<p>Name of the sample ID column, or <code>NULL</code> for row names.</p>
+</td></tr>
+<tr><td><code id="ps_group_bulk_:_score_method">score_method</code></td>
+<td>
+<p>For multiple genes, <code>NULL</code> selects <code>"mean_z"</code>. Each gene
+is centered at its mean and divided by its sample standard deviation
+(denominator n - 1) across all fitted samples before averaging the
+z-scores per sample. Genes with zero variance cause an error.
+<code>"mean_expression"</code> averages fitted expression directly. Leave this
+argument <code>NULL</code> for a single gene or a phenotype.</p>
+</td></tr>
+</table>
+
+
+<h3>Value</h3>
+
+<p>Metadata in fitted sample order with sample IDs as row names,
+<code>ps_group</code> (High, Low or <code>NA</code> for middle or missing values) and numeric
+<code>ps_value</code>. The <code>ps_grouping</code> attribute records the source, variable IDs,
+split method, lower and upper thresholds and, for multiple genes,
+the effective <code>score_method</code>.
+</p>
+</main></body></html>

@@ -142,7 +142,9 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   modules <- grepl("^Unknown[ _]Core[ _]0*[0-9]+$", ids, ignore.case = TRUE)
   labels[modules] <- paste("Unknown module", as.integer(sub(".*[ _]", "", ids[modules])))
   labels[ids %in% "Unknown_total"] <- "Unknown modules"
-  labels[ids %in% c("Other_known_pathways", "Other known pathways", "Other Known pathways")] <- "Other Known pathways"
+  labels[ids %in%
+    c("Other_known_pathways", "Other known pathways",
+    "Other Known pathways")] <- "Other Known pathways"
   labels
 }
 
@@ -155,7 +157,8 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   levels <- unique(as.character(levels))
   if (!length(levels)) return(character())
   if (is.null(palette)) {
-    if (is.null(default)) return(.ps_pr_catalog_colors(palette = "color1", n = length(levels), names = levels))
+    if (is.null(default))
+      return(.ps_pr_catalog_colors(palette = "color1", n = length(levels), names = levels))
     if (is.null(names(default)) || !all(levels %in% names(default))) {
       stop("Internal default palette must be named for every displayed class.",
            call. = FALSE)
@@ -364,14 +367,34 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
 }
 
 .ps_hallmark_categories <- list(
-  Immune = c("ALLOGRAFT_REJECTION", "COAGULATION", "COMPLEMENT", "INTERFERON_ALPHA_RESPONSE", "INTERFERON_GAMMA_RESPONSE", "IL6_JAK_STAT3_SIGNALING", "INFLAMMATORY_RESPONSE"),
-  Signaling = c("IL2_STAT5_SIGNALING", "KRAS_SIGNALING_DN", "KRAS_SIGNALING_UP", "MTORC1_SIGNALING", "NOTCH_SIGNALING", "PI3K_AKT_MTOR_SIGNALING", "HEDGEHOG_SIGNALING", "TGF_BETA_SIGNALING", "TNFA_SIGNALING_VIA_NFKB", "WNT_BETA_CATENIN_SIGNALING"),
-  Proliferation = c("E2F_TARGETS", "G2M_CHECKPOINT", "MYC_TARGETS_V1", "MYC_TARGETS_V2", "P53_PATHWAY", "MITOTIC_SPINDLE"),
-  Development = c("ADIPOGENESIS", "ANGIOGENESIS", "EPITHELIAL_MESENCHYMAL_TRANSITION", "MYOGENESIS", "SPERMATOGENESIS", "PANCREAS_BETA_CELLS"),
-  Metabolic = c("BILE_ACID_METABOLISM", "CHOLESTEROL_HOMEOSTASIS", "FATTY_ACID_METABOLISM", "GLYCOLYSIS", "HEME_METABOLISM", "OXIDATIVE_PHOSPHORYLATION", "XENOBIOTIC_METABOLISM"),
+  Immune = c(
+    "ALLOGRAFT_REJECTION", "COAGULATION", "COMPLEMENT", "INTERFERON_ALPHA_RESPONSE",
+    "INTERFERON_GAMMA_RESPONSE", "IL6_JAK_STAT3_SIGNALING", "INFLAMMATORY_RESPONSE"
+  ),
+  Signaling = c(
+    "IL2_STAT5_SIGNALING", "KRAS_SIGNALING_DN", "KRAS_SIGNALING_UP", "MTORC1_SIGNALING",
+    "NOTCH_SIGNALING", "PI3K_AKT_MTOR_SIGNALING", "HEDGEHOG_SIGNALING",
+    "TGF_BETA_SIGNALING", "TNFA_SIGNALING_VIA_NFKB", "WNT_BETA_CATENIN_SIGNALING"
+  ),
+  Proliferation = c(
+    "E2F_TARGETS", "G2M_CHECKPOINT", "MYC_TARGETS_V1", "MYC_TARGETS_V2", "P53_PATHWAY",
+    "MITOTIC_SPINDLE"
+  ),
+  Development = c(
+    "ADIPOGENESIS", "ANGIOGENESIS", "EPITHELIAL_MESENCHYMAL_TRANSITION", "MYOGENESIS",
+    "SPERMATOGENESIS", "PANCREAS_BETA_CELLS"
+  ),
+  Metabolic = c(
+    "BILE_ACID_METABOLISM", "CHOLESTEROL_HOMEOSTASIS", "FATTY_ACID_METABOLISM",
+    "GLYCOLYSIS", "HEME_METABOLISM", "OXIDATIVE_PHOSPHORYLATION", "XENOBIOTIC_METABOLISM"
+  ),
   `DNA damage` = c("DNA_REPAIR", "UV_RESPONSE_DN", "UV_RESPONSE_UP"),
   `Cell component` = c("APICAL_JUNCTION", "APICAL_SURFACE", "PEROXISOME"),
-  Pathway = c("ESTROGEN_RESPONSE_EARLY", "ESTROGEN_RESPONSE_LATE", "ANDROGEN_RESPONSE", "APOPTOSIS", "HYPOXIA", "PROTEIN_SECRETION", "REACTIVE_OXYGEN_SPECIES_PATHWAY", "UNFOLDED_PROTEIN_RESPONSE")
+  Pathway = c(
+    "ESTROGEN_RESPONSE_EARLY", "ESTROGEN_RESPONSE_LATE", "ANDROGEN_RESPONSE", "APOPTOSIS",
+    "HYPOXIA", "PROTEIN_SECRETION", "REACTIVE_OXYGEN_SPECIES_PATHWAY",
+    "UNFOLDED_PROTEIN_RESPONSE"
+  )
 )
 
 .ps_pr_program_category <- function(x) {

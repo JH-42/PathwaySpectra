@@ -470,14 +470,16 @@ ps_alpha_from_coordinates <- function(
       any(is.finite(w) & w > 0)
     fit_status <- if (valid) "ok" else "too_few_market_points"
     fit <- NULL
-    fit_reason <- if (valid) NA_character_ else "Reference needs >=2 eligible rows, varying dShare and positive weight."
+    fit_reason <- if (valid) NA_character_ else
+      "Reference needs >=2 eligible rows, varying dShare and positive weight."
     if (valid && !length(qi)) fit_status <- "not_requested_no_evaluable_query"
     if (valid && length(qi)) {
       fit <- tryCatch(.ps_mf_fit_market(ref$dShare, ref$dStrength, unname(w),
         market_model = market_model, market_weighting = market_weighting,
         weight_source = weight_source), error = identity)
       if (inherits(fit, "error") || !is.finite(fit$intercept) || !is.finite(fit$beta)) {
-        fit_reason <- if (inherits(fit, "error")) conditionMessage(fit) else "Reference fit has non-finite coefficients."
+        fit_reason <- if (inherits(fit, "error")) conditionMessage(fit) else
+          "Reference fit has non-finite coefficients."
         fit_status <- "market_fit_failed"
         fit <- NULL
       }
@@ -509,7 +511,8 @@ ps_alpha_from_coordinates <- function(
                                       sparse_min_fraction = 0.05) {
   ctl <- .ps_ms_check_support_cutoffs(sparse_min_nonzero, sparse_min_fraction)
   if (!all(c("n_nonzero", "n_units") %in% names(coords))) {
-    if (ctl$enabled) stop("Supply n_nonzero and n_units from the raw coefficients for the samples compared in this market. Set sparse_min_nonzero = 0 and sparse_min_fraction = 0 to skip the support check.", call. = FALSE)
+    if (ctl$enabled)
+      stop("Supply n_nonzero and n_units from the raw coefficients for the samples compared in this market. Set sparse_min_nonzero = 0 and sparse_min_fraction = 0 to skip the support check.", call. = FALSE)
     coords$n_nonzero <- NA_integer_
     coords$n_units <- NA_integer_
   }
@@ -651,10 +654,12 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
     d$.ps_market_color[d[[item]] %in% highlight] <- yting_palette("accent")[["focus"]]
     d$.ps_market_label <- ifelse(d[[item]] %in% c(labels, highlight), as.character(d[[item]]), NA_character_)
   } else d$.ps_market_label <- rep(NA_character_, nrow(d))
-  key <- if (!is.null(color_by)) as.character(d[[color_by]]) else if (!is.null(item)) as.character(d[[item]]) else character()
+  key <- if (!is.null(color_by)) as.character(d[[color_by]]) else
+    if (!is.null(item)) as.character(d[[item]]) else character()
   use <- key %in% names(colors)
   d$.ps_market_color[use] <- colors[key[use]]
-  d$.ps_market_size <- if (!is.null(size)) d[[size]] else    if (view == "quadrant") abs(d$.ps_market_y) else rep(1, nrow(d))
+  d$.ps_market_size <- if (!is.null(size)) d[[size]] else
+    if (view == "quadrant") abs(d$.ps_market_y) else rep(1, nrow(d))
   d$.ps_market_shape <- if (is.null(shape)) rep("All", nrow(d)) else as.character(d[[shape]])
   if (!is.null(expected)) d$.ps_market_expected <- d[[expected]]
   if (view == "quadrant") d$.ps_market_expected <- rep(0, nrow(d))
@@ -697,7 +702,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
       guide = if (is.null(shape)) "none" else "legend",
       name = "Program type", labels = if (is.null(shape) || is.logical(data[[shape]]))
         c(`FALSE` = "Known", `TRUE` = "Unknown module", All = "All") else ggplot2::waiver()) +
-    ggrepel::geom_text_repel(ggplot2::aes(label = .ps_ph_short_component_names(.ps_market_label), color = .ps_market_color),
+    ggrepel::geom_text_repel(
+      ggplot2::aes(label = .ps_ph_short_component_names(.ps_market_label), color = .ps_market_color),
       size = label_size, seed = 1, na.rm = TRUE, max.overlaps = Inf,
       min.segment.length = 0, segment.size = 0.25, show.legend = FALSE) +
     ggplot2::scale_x_continuous(labels = .ps_ph_format_number) +
@@ -718,7 +724,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
 }
 
 .ps_market_text <- ggplot2::ggproto("GeomPsMarketText", ggrepel::GeomTextRepel,
-  draw_panel = function(data, panel_params, coord, corners = NULL, corner_size = 3, min.segment.length = 0, na.rm = FALSE) {
+  draw_panel = function(data, panel_params, coord, corners = NULL,
+                        corner_size = 3, min.segment.length = 0, na.rm = FALSE) {
     grid::gTree(points = coord$transform(data, panel_params),
       corners = if (is.null(corners)) NULL else coord$transform(corners, panel_params),
       corner_size = corner_size,

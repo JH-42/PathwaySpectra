@@ -36,10 +36,23 @@ test_that("single-plot cancellation keeps the comparison and saved statistics re
     .package = "PathwaySpectra"
   )
 
-  grDevices::cairo_pdf(tempfile(fileext = ".pdf"))
-  on.exit(grDevices::dev.off(), add = TRUE)
+  open_pdf <- if (.ps_qb_quartz()) {
+    .ps_qb_quartz_pdf
+  } else if (capabilities("cairo")) {
+    grDevices::cairo_pdf
+  } else {
+    grDevices::pdf
+  }
+  devices <- grDevices::dev.list()
+  open_pdf(tempfile(fileext = ".pdf"))
+  preview_device <- grDevices::dev.cur()
+  if (preview_device == 1L || preview_device %in% devices) {
+    stop("Could not open a PDF device for the plot preview.")
+  }
+  on.exit(grDevices::dev.off(preview_device), add = TRUE)
   .ps_qb_single(fit$psobj, fit$metadata, "Study ID", "Group",
                 fit$fit_rds, .ps_qb_text("en"), "en")
+  expect_identical(grDevices::dev.cur(), preview_device)
   expect_equal(menu, length(cancel) + 1L)
   folder <- list.files(fit$output_dir, "^PS_plot_activity_samples_", full.names = TRUE)
   expect_length(folder, 1L)

@@ -1,3 +1,60 @@
+# PathwaySpectra 1.1.0
+
+## Grouping bulk samples
+
+- Use `ps_group_bulk()` or the `ps_quick_bulk()` dialog to group samples by
+  gene expression or a numeric trait. The default comparison uses the upper
+  and lower thirds of the fitted cohort.
+- For multiple genes, the score is the mean of their per-gene Z-scores.
+  Use `score_method = "mean_expression"` to average expression on the fitted
+  scale. The guided workflow saves scores, cutoffs and groups in `grouping.csv`.
+- When you switch from a plot with a partial sample table to automatic
+  grouping, `ps_quick_bulk()` checks for missing samples against the full
+  saved fit.
+
+## Condition cost rankings
+
+- In batch export, rank Known pathways alone (the default) or include
+  retained Unknown modules with `cc_rank_scope = "known_unknown"`.
+  The combined CSV identifies each type in `role`. Background stays out
+  of the ranking. The set of pathways used for α is unchanged.
+
+## Unknown module annotation
+
+- Annotate one module or all retained Unknown modules in the batch dialog.
+  The default uses the gene sets from the fit and the module with the
+  highest mean Activity across both groups.
+- In `ps_quick_bulk()`, set `plots = "gsea"` and `gsea_module = "all"`
+  to get a summary in `unknown_gsea_summary.csv` and separate results
+  for each module. Use `gsea_gene_sets = "go:bp"` for GO Biological Process.
+
+## Installation and dialogs
+
+- `ps_find_markers()` now explains when robust gene tests need `statmod`
+  with some versions of limma or edgeR.
+- On supported macOS desktops, `ps_quick_bulk()` uses native dialogs for
+  file and menu selection without requiring XQuartz.
+- Installing from source requires C and C++ compilers and make.
+
+## Reproducibility and performance
+
+- HALS runs on one thread with a fixed summation order. R generates both
+  initial matrices from the chosen seed. Bulk log2 transformation uses
+  Alexei Sibidanov’s [CORE-MATH](https://core-math.gitlabpages.inria.fr/)
+  implementation.
+- Refitting can change Unknown modules, Activity, α and condition cost
+  even with the same seed. Keep the saved fit and package version for
+  reproducibility. Opening a saved fit does not refit the model.
+- BPP remains the default NNLS solver. Set
+  `options(PathwaySpectra.experimental_sparse_active = TRUE)` to try the
+  sparse solver. It uses the same final KKT check. If the sparse solver
+  fails, PathwaySpectra retries all NNLS blocks with BPP and records the
+  reason.
+- Named NMF algorithm strings such as `params["nmf_algo"]` now select the
+  same solver and thread settings as plain strings.
+- Gene mapping and module overlap calculations use batched lookups and
+  sparse matrices. Dictionary checks reuse results for identical inputs.
+
 # PathwaySpectra 1.0.0.1
 
 - `ps_pathway_plot(type = "delta")` now keeps all requested pathways in
@@ -16,9 +73,8 @@
 - `ps_render_market(view = "quadrant")` uses the focus color for highlighted
   items when no explicit color applies. Set `x_tolerance` and `y_tolerance`
   to redraw custom boundary bands from existing coordinates.
-- `ps_share_stack_plot()` uses the saved closed allocation in current fits
-  for the Unknown panel and `denominator = "closed"`. It can still read the
-  allocation from older fits.
+- `ps_share_stack_plot()` uses the saved closed allocation for the Unknown
+  panel and `denominator = "closed"`.
 
 # PathwaySpectra 1.0.0
 

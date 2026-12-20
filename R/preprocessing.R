@@ -63,7 +63,8 @@
     stop(label, " must be a matrix. Put genes in rows and samples or other units in columns.",
          call. = FALSE)
   }
-  if (!nrow(x) || !ncol(x)) stop(label, " is empty. Supply at least one gene and one unit.", call. = FALSE)
+  if (!nrow(x) || !ncol(x))
+    stop(label, " is empty. Supply at least one gene and one unit.", call. = FALSE)
   gene_names <- rownames(x)
   unit_names <- colnames(x)
   bad_genes <- if (is.null(gene_names)) nrow(x) else
@@ -76,7 +77,8 @@
   }
   if (anyDuplicated(unit_names)) {
     stop(label, " has duplicated unit/sample names: ",
-         paste(utils::head(unique(unit_names[duplicated(unit_names)]), 5L), collapse = ", "), ".", call. = FALSE)
+         paste(utils::head(unique(unit_names[duplicated(unit_names)]), 5L), collapse = ", "), ".",
+         call. = FALSE)
   }
   if (!allow_duplicate_genes && anyDuplicated(gene_names)) {
     counts <- table(gene_names)
@@ -179,14 +181,23 @@
   )
 }
 
+.ps_pp_log2 <- function(x) {
+  .Call(C_ps_cr_log2, x)
+}
+
 .ps_fap_bulk_log2_plus_1 <- function(x) {
   if (inherits(x, "sparseMatrix")) {
     # Triplet entries at one coordinate are additive before the nonlinear transform.
     out <- if (inherits(x, "TsparseMatrix")) methods::as(x, "CsparseMatrix") else x
-    out@x <- log2(out@x + 1)
+    out@x <- .ps_pp_log2(out@x + 1)
     return(out)
   }
-  log2(x + 1)
+  out <- x + 1
+  if (inherits(out, "Matrix")) {
+    out@x <- .ps_pp_log2(out@x)
+    return(out)
+  }
+  .ps_pp_log2(out)
 }
 
 .ps_fap_get_seurat_counts <- function(seuobj, assay, counts_layer) {

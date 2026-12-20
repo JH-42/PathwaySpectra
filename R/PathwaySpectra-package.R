@@ -13,6 +13,7 @@
 #' plots are in `R/condition_cost.R`, `R/market.R` and `R/visualization.R`.
 #'
 #' @keywords internal
+#' @useDynLib PathwaySpectra, .registration = TRUE, .fixes = "C_"
 #' @importFrom dplyr %>%
 #' @importFrom stats setNames quantile sd var
 #' @importClassesFrom Matrix dgCMatrix

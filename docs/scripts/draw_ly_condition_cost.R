@@ -1,4 +1,5 @@
 #!/usr/bin/env Rscript
+# Install once for the combined figure and exports: install.packages(c("patchwork", "ragg", "export"))
 # Close only the devices opened for this export.
 .tutorial_graph2ppt <- function(...) {
   before <- grDevices::dev.list()

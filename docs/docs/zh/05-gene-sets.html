@@ -14,7 +14,7 @@
 <ul>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/26771021/">Hallmark</a> 涵盖 50 个常见生物过程，适合先看整体变化。<code>gene_sets = "hallmark"</code>（默认）</li>
 <li><a href="https://academic.oup.com/nar/article/28/1/27/2384332">KEGG Legacy</a> 适合查看经典代谢和信号通路。<code>gene_sets = "kegg"</code></li>
-<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> 适合进一步查看一个生物过程中的具体环节。<code>gene_sets = "reactome"</code></li>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> 适合进一步查看一个生物过程中的具体环节。<code>gene_sets = "reactome"</code><br>默认求解器拟合 Reactome 可能较慢。想试用更快的稀疏 NNLS，可在拟合前运行 <code>options(PathwaySpectra.experimental_sparse_active = TRUE)</code>。</li>
 </ul>
 <h2 id="downloads">人类样本的专用基因集</h2>
 <p>在 R 中运行 <code>getwd()</code>，把下载的 <code>.gmt</code> 文件放到显示的文件夹里，保留原文件名。以下基因集使用人类基因符号。</p>

@@ -201,7 +201,10 @@ test_that("Chinese and English runs share the same tables and retain their recor
   english <- suppressMessages(do.call(ps_quick_bulk, run$args))
   run$args$language <- "zh"
   run$args$output_dir <- file.path(dirname(run$args$output_dir), "chinese")
-  expect_message(chinese <- do.call(ps_quick_bulk, run$args), "\u6b63\u5728\u62df\u5408\u901a\u8def")
+  expect_message(
+    chinese <- do.call(ps_quick_bulk, run$args),
+    enc2native("\u6b63\u5728\u62df\u5408\u901a\u8def"), fixed = TRUE
+  )
   expect_identical(english$psobj$analysis_activity, chinese$psobj$analysis_activity)
   expect_identical(ps_known_coefficient_share(english$psobj), ps_known_coefficient_share(chinese$psobj))
   files <- list.files(english$output_dir, pattern = "\\.csv$")
@@ -217,13 +220,26 @@ test_that("Chinese and English runs share the same tables and retain their recor
 })
 
 test_that("common Chinese input errors retain sample IDs and point to the Chinese guide", {
+  # The C locale renders Chinese condition text as literal <U+XXXX> sequences.
+  native_pattern <- function(pattern) {
+    gsub("<U+", "<U[+]", enc2native(pattern), fixed = TRUE)
+  }
   mismatch <- quick_bulk_test_inputs(missing_sample = TRUE)
   mismatch$args$language <- "zh"
-  expect_error(do.call(ps_quick_bulk, mismatch$args), "\u6837\u672c ID.*s1.*sample-without-expression")
+  expect_error(
+    do.call(ps_quick_bulk, mismatch$args),
+    native_pattern("\u6837\u672c ID.*s1.*sample-without-expression")
+  )
   mismatch$args$metadata <- "metadata.xlsx"
-  expect_error(do.call(ps_quick_bulk, mismatch$args), "\u53e6\u5b58\u4e3a CSV.*docs/zh/")
+  expect_error(
+    do.call(ps_quick_bulk, mismatch$args),
+    native_pattern("\u53e6\u5b58\u4e3a CSV.*docs/zh/")
+  )
   if (!interactive()) {
-    expect_error(ps_quick_bulk(language = "zh"), "\u975e\u4ea4\u4e92.*expression, metadata")
+    expect_error(
+      ps_quick_bulk(language = "zh"),
+      native_pattern("\u975e\u4ea4\u4e92.*expression, metadata")
+    )
   }
 })
 
@@ -252,6 +268,83 @@ test_that("plot options fall back to the console and validate explicit choices",
   expect_identical(all_selected$plots, keys)
   expect_error(.ps_qb_plot_options("absent", NULL, FALSE, FALSE, FALSE, "en", tr), "plots")
   expect_error(.ps_qb_plot_options("cc", NULL, NA, FALSE, FALSE, "en", tr), "pptx")
+})
+
+test_that("GSEA defaults to the retained module with the highest comparison mean", {
+  tr <- .ps_qb_text("en")
+  activity <- cbind(A = 9, Unknown_X = c(2, 2, 0, 9), Unknown_Y = c(3, 0, 3, 0))
+  fit <- list(unknown_core = list(Unknown_X = "x", Unknown_Y = "y"))
+  obj <- structure(list(fit = fit, activity = activity,
+                        analysis_activity = activity[1:3, ]), class = "psobj")
+  ids <- .ps_qb_gsea_ids(obj, NULL, tr)
+  expect_identical(ids, c("Unknown_Y", "Unknown_X"))
+  expect_identical(.ps_qb_gsea_ids(obj, "all", tr), "all")
+  expect_identical(.ps_qb_gsea_ids(obj, "Unknown_X", tr), "Unknown_X")
+  expect_error(.ps_qb_gsea_ids(obj, "A", tr), "gsea_module")
+  expect_error(.ps_qb_gsea_ids(obj, ids, tr), "gsea_module")
+
+  obj$fit$unknown_core <- list()
+  expect_length(.ps_qb_gsea_ids(obj, NULL, tr), 0L)
+  expect_length(.ps_qb_gsea_ids(obj, "all", tr), 0L)
+  expect_error(.ps_qb_gsea_ids(obj, "Unknown_X", tr), "Unknown")
+  expect_identical(.ps_qb_unknown_gsea(obj, "en", NULL)$notes, tr("gsea_none"))
+})
+
+test_that("batch GSEA keeps module IDs and separates missing tests from negative results", {
+  skip_if_not_installed("fgsea")
+  ids <- paste0("Unknown_", LETTERS[1:6])
+  activity <- matrix(6:1, nrow = 1L, dimnames = list("S1", ids))
+  fit <- list(unknown_core = as.list(activity[1, ]))
+  obj <- structure(list(fit = fit, activity = activity, analysis_activity = activity,
+                        gene_sets = list(set = "gene1")), class = "psobj")
+  testthat::local_mocked_bindings(
+    ps_gsea = function(gene_stats, pathway, gene_sets, ...) {
+      if (pathway == ids[2L]) stop("unavailable module")
+      tab <- data.frame(pathway = c("a", "b"), NES = c(1.3, 1.5), padj = c(0.05, 0.1))
+      tab$leadingEdge <- list("gene1", "gene2")
+      if (pathway == ids[3L]) tab <- tab[0, ]
+      status <- if (nrow(tab)) "ok" else "not_evaluable_no_pathways_after_overlap"
+      parameters <- list()
+      if (pathway == ids[4L]) {
+        tab$padj[] <- NA_real_
+        status <- "not_evaluable_no_pathways_for_requested_direction"
+      }
+      if (pathway %in% ids[5:6]) tab$padj[1L] <- 0.01
+      if (pathway == ids[6L]) {
+        status <- "ok_table_plot_failed"
+        parameters$plot_error_message <- "preview failed"
+      }
+      list(table = tab, ranks = c(gene1 = 1, gene2 = 0), status = status,
+           parameters = parameters)
+    },
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(.ps_qb_unknown_gsea(obj, "en", "all"))
+  tab <- result$tables$unknown_gsea_summary
+  expect_identical(tab$unknown_module, ids)
+  expect_identical(unique(tab$gene_sets), "fitted")
+  expect_equal(tab$tested, c(2L, 0L, 0L, 2L, 2L, 2L))
+  expect_equal(tab$significant, c(0L, NA, NA, NA, 1L, 1L))
+  expect_identical(tab$top_term, c(NA, NA, NA, NA, "a", "a"))
+  expect_equal(tab$FDR, c(NA, NA, NA, NA, 0.01, 0.01))
+  expect_equal(tab$NES, c(NA, NA, NA, NA, 1.3, 1.3))
+  expect_identical(tab$status, c(
+    "ok", "error", "not_evaluable_no_pathways_after_overlap", "no_evaluable_fdr",
+    "ok", "ok_table_plot_failed"
+  ))
+  notes <- paste(result$notes, collapse = " ")
+  expect_match(notes, "unavailable module")
+  expect_match(notes, "significant = 0.*NA means the count is unavailable")
+  expect_match(notes, "Unknown_D No gene set has both a finite NES and a finite FDR")
+  expect_match(notes, "Unknown_F The GSEA table is available.*preview failed")
+  expect_false(grepl("Unknown_A|not_evaluable_no_pathways_for_requested_direction", notes))
+  expect_equal(result$tables$unknown_gsea_Unknown_F$padj, c(0.01, 0.1))
+  expect_null(result$plots$unknown_gsea_Unknown_F)
+  expect_identical(unique(result$tables$unknown_gsea_Unknown_E_ranks$unknown_module), ids[5L])
+
+  missing <- .ps_qb_unknown_gsea(obj, "en", "all", "go:bp")$tables$unknown_gsea_summary
+  expect_identical(missing$unknown_module, ids)
+  expect_identical(unique(missing$status), "unavailable")
 })
 
 test_that("quick bulk saves selected CC plots and reruns the saved choices", {
@@ -318,6 +411,8 @@ test_that("quick bulk saves selected CC plots and reruns the saved choices", {
   expect_identical(record_env$choices$plots, run$args$plots)
   expect_equal(record_env$choices$cc_rank_top_n, 1L)
   expect_equal(record_env$choices$cc_rank_prefilter, 2L)
+  expect_identical(record_env$choices$cc_rank_scope, "known")
+  expect_false("role" %in% names(ranks))
   expect_false(record_env$choices$pptx)
   expect_identical(replay$pathway, result$pathway)
   expect_identical(names(replay$plots), names(result$plots))
@@ -360,7 +455,68 @@ test_that("CC ranks all Known pathways before limiting the plot", {
   expect_identical(as.character(filtered$plots$cc_rank$data$id), c("F", "E"))
 })
 
+test_that("joint CC screens by Activity across fitted roles and ranks by cost", {
+  activity <- cbind(
+    Unknown_label = c(1, 1, 2, 2), module = c(5, 5, 1, 1),
+    B = c(0, 0, 2, 2), background = c(9, 9, 0, 0), extra = c(8, 8, 0, 0)
+  )
+  rownames(activity) <- paste0("s", 1:4)
+  meta <- data.frame(group = c("L", "L", "H", "H"), row.names = rownames(activity))
+  roles <- data.frame(component = colnames(activity),
+                      role = c("known", "unknown", "known", "background", "unknown"))
+  fit <- list(analysis_activity = activity, fit = list(
+    component_roles = roles, unknown_core = list(module = "gene")
+  ))
+  called <- character()
+  testthat::local_mocked_bindings(
+    ps_condition_cost = function(fit, target, ...) {
+      called <<- c(called, target)
+      list(status = "ok", reason = "", delta_point = if (target == "B") 5 else 1,
+           delta_interval = c(lower = 1, upper = 5))
+    },
+    .package = "PathwaySpectra"
+  )
+  result <- .ps_qb_cost(
+    "cc_rank", fit, meta[4:1, , drop = FALSE], "group", "H", "L", NULL, NULL, NULL, "en",
+    scope = "known_unknown", top_n = 1L, prefilter = 2L
+  )
+  tab <- result$tables$cc_rank
+  expect_identical(called, c("module", "B"))
+  expect_identical(tab$pathway, c("B", "module", "Unknown_label"))
+  expect_identical(tab$role, c("known", "unknown", "known"))
+  expect_equal(tab$activity_mean_difference, c(2, -4, 1))
+  expect_identical(tab$condition_status, c("ok", "ok", "not_selected"))
+  expect_identical(as.character(result$plots$cc_rank$data$id), "B")
+
+  fit$fit$unknown_core <- list()
+  empty <- .ps_qb_cost("cc_rank", fit, meta, "group", "H", "L", NULL, NULL,
+                        NULL, "en", scope = "known_unknown")
+  expect_setequal(empty$tables$cc_rank$pathway, c("Unknown_label", "B"))
+})
+
+test_that("joint CC replays from a saved fit and preserves the full table", {
+  run <- quick_bulk_test_inputs("log2")
+  fit <- fit_small_bulk()
+  saved <- tempfile(fileext = ".rds")
+  saveRDS(fit, saved)
+  result <- suppressMessages(ps_quick_bulk(
+    fit_rds = saved, metadata = run$args$metadata, sample_column = "Study ID",
+    group.by = "Group", group.1 = "Post", group.2 = "Pre", paired_by = "Subject",
+    plots = "cc_rank", cc_rank_scope = "known_unknown", cc_rank_top_n = 1L,
+    output_dir = run$args$output_dir, pptx = FALSE
+  ))
+  csv <- read.csv(file.path(result$output_dir, "cc_rank.csv"))
+  expect_setequal(csv$pathway, c(ps_pathways(fit, "known"), ps_pathways(fit, "unknown")))
+  expect_true(any(csv$role == "unknown"))
+  expect_equal(sum(csv$condition_status == "ok"), nrow(csv))
+  expect_identical(as.character(result$plots$cc_rank$data$id), csv$pathway[1L])
+  record <- file.path(result$output_dir, "run_record.R")
+  replay <- suppressMessages(source(record, local = new.env(parent = baseenv()))$value)
+  expect_identical(read.csv(file.path(replay$output_dir, "cc_rank.csv")), csv)
+})
+
 test_that("CC ranking requires positive whole numbers for display and prefiltering", {
+  expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_scope = "unknown"), "cc_rank_scope")
   for (bad in list(0, -1, 1.5, Inf, NA_integer_, c(1, 2), "2")) {
     expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_top_n = bad), "cc_rank_top_n")
     expect_error(ps_quick_bulk(plots = "cc_rank", cc_rank_prefilter = bad), "cc_rank_prefilter")

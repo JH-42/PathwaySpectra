@@ -11,8 +11,10 @@
 #' @param method One of `"limma"`, `"edger"`, `"wilcoxon"`, `"welch_t"`, or
 #'   `"none"`. limma uses `eBayes(trend=TRUE, robust=TRUE)` on recorded log
 #'   expression. edgeR uses raw-count TMM normalization, `filterByExpr`, robust
-#'   dispersion estimation and a robust quasi-likelihood test. Welch becomes
-#'   a paired t-test when `paired_by` is supplied.
+#'   dispersion estimation and a robust quasi-likelihood test. Some versions
+#'   of limma and edgeR require statmod for these robust tests. If needed,
+#'   run `install.packages("statmod")`.
+#'   Welch becomes a paired t-test when `paired_by` is supplied.
 #'   Wilcoxon uses the rank-sum test for independent units and the signed-rank
 #'   test when `paired_by` is supplied.
 #'   `"none"` saves descriptive effects without p-values.
@@ -93,7 +95,8 @@ ps_find_markers <- function(psobj, metadata,
                                   length(wilcoxon_exact) != 1L || is.na(wilcoxon_exact))) {
     stop("wilcoxon_exact must be NULL, TRUE or FALSE.", call. = FALSE)
   }
-  if (method != "wilcoxon" && !is.null(wilcoxon_exact)) stop("wilcoxon_exact is only used by method='wilcoxon'.", call. = FALSE)
+  if (method != "wilcoxon" && !is.null(wilcoxon_exact))
+    stop("wilcoxon_exact is only used by method='wilcoxon'.", call. = FALSE)
   expression <- .ps_fap_validate_expression(psobj$analysis_expression, "recorded analysis expression")
   scale <- psobj$training_scale
   if (!is.character(scale) || length(scale) != 1L || is.na(scale) || !nzchar(scale)) {
@@ -104,7 +107,8 @@ ps_find_markers <- function(psobj, metadata,
          "Use ps_fit_pseudobulk() for donor-level inference; cells/SuperCells/spots ",
          "can use method='none' for descriptive effects.", call. = FALSE)
   }
-  if (!is.null(counts) && method != "edger") stop("counts is only used by method='edger'.", call. = FALSE)
+  if (!is.null(counts) && method != "edger")
+    stop("counts is only used by method='edger'.", call. = FALSE)
   if (!is.null(paired_by) && (!is.character(paired_by) || length(paired_by) != 1L ||
                              is.na(paired_by) || !nzchar(paired_by))) {
     stop("paired_by must name one metadata column.", call. = FALSE)
@@ -113,13 +117,15 @@ ps_find_markers <- function(psobj, metadata,
   requested <- .ps_fm_select_marker_genes(registry, expression, pathway, genes)
   ci_features <- if (is.null(interval_features)) requested else interval_features
   if (!is.character(ci_features) || anyNA(ci_features) || anyDuplicated(ci_features) ||
-      !all(ci_features %in% rownames(expression))) stop("interval_features must name retained expression genes.", call. = FALSE)
+      !all(ci_features %in% rownames(expression)))
+    stop("interval_features must name retained expression genes.", call. = FALSE)
   columns <- unique(c(group, paired_by))
   if (method != "none") columns <- union(columns, .ps_fm_marker_identity_columns(metadata))
   meta <- .ps_ph_metadata_for_units(psobj, metadata, colnames(expression),
                                    columns, "ps_find_markers", analysis = TRUE)
   groups <- as.character(meta[[group]])
-  if (!all(c(reference, comparison) %in% groups)) stop("One or both contrast groups are missing. Use values from the selected metadata column.", call. = FALSE)
+  if (!all(c(reference, comparison) %in% groups))
+    stop("One or both contrast groups are missing. Use values from the selected metadata column.", call. = FALSE)
   selected_units <- !is.na(groups) & groups %in% c(reference, comparison)
   units <- colnames(expression)[selected_units]
   meta <- meta[units, , drop = FALSE]
@@ -129,7 +135,8 @@ ps_find_markers <- function(psobj, metadata,
     key <- data.frame(pair = pairs[valid],
                       group = as.character(meta[[group]])[valid],
                       stringsAsFactors = FALSE)
-    if (anyDuplicated(key)) stop("Aggregate raw counts to one observation per pair and group.", call. = FALSE)
+    if (anyDuplicated(key))
+      stop("Aggregate raw counts to one observation per pair and group.", call. = FALSE)
   }
   if (!is.null(paired_by) && method != "none") {
     pair_groups <- split(as.character(meta[[group]])[valid], pairs[valid])
@@ -172,10 +179,13 @@ ps_find_markers <- function(psobj, metadata,
   if (method == "edger") {
     .ps_si_require_package("edgeR", "BiocManager::install('edgeR')")
     raw <- if (is.null(counts)) psobj$fit$training_counts else counts
-    if (is.null(raw)) stop("No raw counts were saved. Supply the original counts to method='edger'.", call. = FALSE)
+    if (is.null(raw))
+      stop("No raw counts were saved. Supply the original counts to method='edger'.", call. = FALSE)
     raw <- .ps_fap_validate_expression(raw, "raw counts", integer_like = TRUE)
-    if (!setequal(colnames(raw), colnames(expression))) stop("Raw-count units must exactly match recorded analysis units; names may be reordered.", call. = FALSE)
-    if (!all(rownames(expression) %in% rownames(raw))) stop("Raw counts must cover all retained expression genes and the measured count background.", call. = FALSE)
+    if (!setequal(colnames(raw), colnames(expression)))
+      stop("Raw-count units must exactly match recorded analysis units; names may be reordered.", call. = FALSE)
+    if (!all(rownames(expression) %in% rownames(raw)))
+      stop("Raw counts must cover all retained expression genes and the measured count background.", call. = FALSE)
     if (is.null(counts) && !identical(psobj$fit$parameters$input_scale, "raw_counts")) {
       stop("Supply the original raw counts. The saved fit does not identify its training counts as raw.", call. = FALSE)
     }
@@ -209,8 +219,8 @@ ps_find_markers <- function(psobj, metadata,
   if (method == "limma") {
     .ps_si_require_package("limma", "BiocManager::install('limma')")
     design <- .ps_fm_marker_design(model_meta, group, reference, comparison, paired_by)
-    fit <- limma::eBayes(limma::lmFit(as.matrix(expression[, kept_units, drop = FALSE]), design),
-                        trend = TRUE, robust = TRUE)
+    fit <- limma::lmFit(as.matrix(expression[, kept_units, drop = FALSE]), design)
+    fit <- .ps_fm_statmod_hint(limma::eBayes(fit, trend = TRUE, robust = TRUE))
     tt <- limma::topTable(fit, coef = ncol(design), number = Inf, sort.by = "none")
     idx <- match(tab$gene, rownames(tt))
     tab$statistic <- tt$t[idx]
@@ -224,10 +234,11 @@ ps_find_markers <- function(psobj, metadata,
     design <- .ps_fm_marker_design(model_meta, group, reference, comparison, paired_by)
     dge <- edgeR::DGEList(counts = raw)
     keep <- edgeR::filterByExpr(dge, design = design)
-    if (!any(keep)) stop("No count genes pass edgeR filterByExpr; no QL contrast can be fitted.", call. = FALSE)
+    if (!any(keep))
+      stop("No count genes pass edgeR filterByExpr; no QL contrast can be fitted.", call. = FALSE)
     dge <- edgeR::calcNormFactors(dge[keep, , keep.lib.sizes = FALSE], method = "TMM")
-    dge <- edgeR::estimateDisp(dge, design, robust = TRUE)
-    fit <- edgeR::glmQLFit(dge, design, robust = TRUE)
+    dge <- .ps_fm_statmod_hint(edgeR::estimateDisp(dge, design, robust = TRUE))
+    fit <- .ps_fm_statmod_hint(edgeR::glmQLFit(dge, design, robust = TRUE))
     ql <- edgeR::glmQLFTest(fit, coef = ncol(design))$table
     idx <- match(tab$gene, rownames(ql))
     tab$statistic <- ql$F[idx]
@@ -291,7 +302,9 @@ ps_find_markers <- function(psobj, metadata,
   tab$q_value[fam$eligible] <- stats::p.adjust(tab$p_value[fam$eligible], method = "BH")
   effective_method <- if (method == "welch_t" && !is.null(paired_by)) "paired_t" else method
   tab$test <- effective_method
-  tab$testing_family <- if (method == "none") "none" else if (adjustment_scope == "all") "all_retained_expression_genes" else "selected_expression_genes"
+  tab$testing_family <- if (method == "none") "none" else
+    if (adjustment_scope == "all") "all_retained_expression_genes" else
+    "selected_expression_genes"
   tab$n_ps_expression_genes <- nrow(expression)
   tab$n_family_genes <- if (method == "none") 0L else length(family)
   tab$n_count_input_genes <- if (method == "edger") nrow(raw) else NA_integer_
@@ -304,8 +317,10 @@ ps_find_markers <- function(psobj, metadata,
   if (method != "none") tab$n_family <- tab$n_estimable_tests
   tab$test_scale <- if (method == "edger") "raw_counts_TMM_QL" else scale
   tab$plot_scale <- scale
-  tab$scope_label <- if (adjustment_scope == "all") "all_PS_retained_expression_genes" else "selected_PS_retained_expression_genes"
-  tab$logFC_definition <- if (method == "edger") "count_model_log2_fold_change" else if (method == "limma") "mean_difference_on_recorded_log_expression" else NA_character_
+  tab$scope_label <- if (adjustment_scope == "all") "all_PS_retained_expression_genes" else
+    "selected_PS_retained_expression_genes"
+  tab$logFC_definition <- if (method == "edger") "count_model_log2_fold_change" else
+    if (method == "limma") "mean_difference_on_recorded_log_expression" else NA_character_
   tab <- .ps_es_choose_display_effect(tab)
   out <- list(schema = "PathwaySpectra_ps_markers_v1", table = tab,
               expression = as.matrix(expression[, kept_units, drop = FALSE]), metadata = model_meta,
@@ -328,6 +343,15 @@ ps_find_markers <- function(psobj, metadata,
   out
 }
 
+# Some versions need statmod only when enough genes reach the robust fit.
+.ps_fm_statmod_hint <- function(expr) {
+  withCallingHandlers(expr, error = function(e) {
+    if (grepl("statmod", conditionMessage(e), fixed = TRUE)) {
+      .ps_si_require_package("statmod")
+    }
+  })
+}
+
 .ps_fm_marker_gene_sets <- function(psobj) {
   pools <- list(psobj$fit$known_gene_sets_identity, psobj$fit$known_gene_sets,
                 psobj$fit$unknown_core,
@@ -345,7 +369,8 @@ ps_find_markers <- function(psobj, metadata,
   available <- rownames(expression)
   if (!is.null(pathway)) {
     if (!is.character(pathway) || length(pathway) != 1L || is.na(pathway) ||
-        !pathway %in% names(registry)) stop("The pathway was not found among the fitted gene sets.", call. = FALSE)
+        !pathway %in% names(registry))
+      stop("The pathway was not found among the fitted gene sets.", call. = FALSE)
     available <- intersect(registry[[pathway]], available)
   }
   if (is.null(genes)) genes <- available

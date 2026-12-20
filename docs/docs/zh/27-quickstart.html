@@ -2,6 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>使用已有表达表或 Seurat 对象</title><link rel="stylesheet" href="../../tutorial.css"><link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
 </head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../en/27-quickstart.html">English</a></nav><main><h1 id="使用自己的数据">使用已有表达表或 Seurat 对象</h1>
+<p>没有现成分组？可以<a href="bulk-grouping.html">按基因表达量或临床指标自动分组</a>。</p>
 <p><a href="index.html">教程目录</a> · <a href="../en/27-quickstart.html">English</a></p>
 <p>按数据类型选择下面的例子。完成拟合后，可参考<a href="18-plotting.html">作图教程</a>。预设的 Hallmark 基因集来自 msigdbr。<a href="01-installation.html">安装指南</a></p>
 <p>比较样本时可以看 Activity 和 Share。用 <code>ps_known_coefficient_share()</code> 提取各通路的 Share。<a href="25-choosing-plots-and-share.html#share-guide">第 25 章</a>介绍了每种图用什么作分母。</p>
@@ -42,6 +43,7 @@ write.csv(metadata, &quot;aligned_metadata.csv&quot;, row.names = FALSE)</code><
 <p><a id="single-cell-seurat-rds"></a></p>
 <h2 id="单细胞seurat-对象">单细胞：Seurat 对象</h2>
 <p>将原始 counts 放在 Seurat 的 RNA assay 中，<code>sample_id</code> 标明每个细胞的来源样本。聚合方法见<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">单细胞教程</a>。</p>
+<p>还没有 Seurat 对象？参考 Seurat 官方教程　<a href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">PBMC 3K 单样本分析</a> · <a href="https://satijalab.org/seurat/articles/integration_introduction">多样本整合</a>（可选）</p>
 <pre class="r"><code>library(PathwaySpectra)
 
 # 读取 Seurat 对象

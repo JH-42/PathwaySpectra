@@ -1,8 +1,12 @@
 Package: PathwaySpectra
 Title: Allocation-Aware Pathway Decomposition and Comparative Analysis
-Version: 1.0.0.1
-Authors@R: person("Junhao", "Wang", email = "junhao.wang.research@gmail.com",
-        role = c("aut", "cre"))
+Version: 1.1.0
+Authors@R: c(
+    person("Junhao", "Wang", email = "junhao.wang.research@gmail.com",
+           role = c("aut", "cre")),
+    person("Alexei", "Sibidanov", role = "cph",
+           comment = "CORE-MATH log2 implementation")
+    )
 Description: Fits known pathways, data-derived modules and a background component
         jointly to bulk, single-cell or spatial gene expression using non-negative
         matrix factorization and non-negative least squares. Single-cell workflows
@@ -28,6 +32,6 @@ Depends: R (>= 4.1.0)
 Imports: ggplot2 (>= 3.5.0), dplyr, tidyr, Matrix, methods, stats,
         grDevices, tools, utils, tibble, rlang, ggrepel, MASS, digest,
         RcppPlanc, scales, processx (>= 3.8.2), msigdbr
-Suggests: Seurat, SeuratObject, SuperCell, mcRigor, limma, edgeR,
+Suggests: Seurat, SeuratObject, SuperCell, mcRigor, limma, edgeR, statmod,
         fgsea, parallel, patchwork, tcltk, testthat, export
-NeedsCompilation: no
+NeedsCompilation: yes

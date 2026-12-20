@@ -147,7 +147,7 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
 
 # Scale the dictionary columns before solving, then check the result in the original coordinates.
 .ps_cc_solve_scaled <- function(D, X, k, a, b, constrained, policy, boundary, rank) {
-  # Stable L2 norm; positive finite scales define an invertible diagonal S.
+  # Positive finite scales keep the diagonal scaling invertible.
   scales <- vapply(seq_len(ncol(D)), function(j) {
     m <- max(D[, j])
     m * sqrt(sum((D[, j] / m)^2))
@@ -173,7 +173,7 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
     if (constrained) {
       projection <- .ps_cc_project_row(V[k, ], a_scaled, b, policy$primal_tol)
       Z[k, ] <- projection$z
-      # With constraint (a/s_k)'Z_k=b, nu is already in ORIGINAL constraint units.
+      # With constraint (a/s_k)'Z_k=b, nu is already in original constraint units.
       projection_nu <- L * projection$lambda
     }
     if (iter == 1L || iter %% policy$check_every == 0L || iter == policy$max_iter) {
@@ -203,7 +203,8 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
   for (ii in seq_len(length(bounds) - 1L)) {
     lo <- bounds[ii]
     hi <- bounds[ii + 1L]
-    mid <- if (!is.finite(lo)) hi - max(1, abs(hi)) else      if (!is.finite(hi)) lo + max(1, abs(lo)) else lo + (hi - lo) / 2
+    mid <- if (!is.finite(lo)) hi - max(1, abs(hi)) else
+      if (!is.finite(hi)) lo + max(1, abs(lo)) else lo + (hi - lo) / 2
     active <- nz[v[nz] - mid * a[nz] > 0]
     den <- sum(a[active]^2)
     if (!den) {
@@ -212,7 +213,7 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
     } else lambda <- (sum(a[active] * v[active]) - b) / den
     if (!is.finite(lambda) || lambda < lo || lambda > hi) next
     z <- pmax(v - lambda * a, 0)
-    # Repair only by increasing a coefficient of the needed sign. No clipping b.
+    # Increase a coefficient of the required sign to preserve the target b.
     err <- b - sum(a * z)
     if (err != 0) {
       can <- which(sign(a) == sign(err))
@@ -233,7 +234,9 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
   u <- pr$residual
   grad <- crossprod(D, u)
   active <- which(H[k, ] > 0 & a != 0)
-  nu <- if (!constrained) 0 else if (!is.null(nu_supplied)) nu_supplied else    if (length(active)) -sum(a[active] * grad[k, active]) / sum(a[active]^2) else 0
+  nu <- if (!constrained) 0 else
+    if (!is.null(nu_supplied)) nu_supplied else
+    if (length(active)) -sum(a[active] * grad[k, active]) / sum(a[active]^2) else 0
   if (length(nu) != 1L || !is.finite(nu)) .ps_cc_solver_stop("lower_bound_failed")
   C <- matrix(0, ncol(D), ncol(X), dimnames = dimnames(H))
   if (constrained) C[k, ] <- a
@@ -486,7 +489,8 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
   }
   check_matrix(D, "dictionary (D)")
   check_matrix(X, "solver expression (X)")
-  if (any(colSums(D) <= 0)) stop("Every dictionary column needs at least one positive entry.", call. = FALSE)
+  if (any(colSums(D) <= 0))
+    stop("Every dictionary column needs at least one positive entry.", call. = FALSE)
   if (length(target) != 1L || !is.character(target) || is.na(target) ||
     !target %in% colnames(D)) stop("target must name one fitted component.", call. = FALSE)
   if (!is.numeric(a) || !is.null(dim(a)) ||
@@ -691,7 +695,8 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
     kind <- "bulk_projection"
     parent <- x$parent
   } else if (inherits(x, "psobj")) {
-    if (is.null(x$fit$dictionary_matrix)) stop("psobj has no complete fitted dictionary.", call. = FALSE)
+    if (is.null(x$fit$dictionary_matrix))
+      stop("psobj has no complete fitted dictionary.", call. = FALSE)
     D <- x$fit$dictionary_matrix
     X <- x$analysis_expression
     if (is.null(X)) X <- x$fit$training_expression
@@ -739,7 +744,8 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
     if (anyDuplicated(roles$component)) stop("Duplicated component role IDs.", call. = FALSE)
     fitted <- if ("fitted" %in% names(roles)) !is.na(roles$fitted) & roles$fitted else rep(TRUE, nrow(roles))
     domain <- as.character(roles$component[fitted])
-    if (!setequal(domain, colnames(D))) stop("D must preserve the complete fitted component domain.", call. = FALSE)
+    if (!setequal(domain, colnames(D)))
+      stop("D must preserve the complete fitted component domain.", call. = FALSE)
     roles <- roles[match(colnames(D), roles$component), , drop = FALSE]
     if (any(!roles$role %in% c("known", "unknown", "background")))
       stop("The fitted domain may contain Known, Unknown and Background only.", call. = FALSE)

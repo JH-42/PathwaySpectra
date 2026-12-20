@@ -54,6 +54,7 @@ print(identical(colnames(counts), rownames(cells)))
 samples &lt;- unique(cells[c(&quot;sample_id&quot;, &quot;donor_id&quot;, &quot;condition&quot;)])
 print(table(samples$donor_id, samples$condition))</code></pre>
 <p>The first line should print <code>TRUE</code>. The table should show 1 under both <code>ctrl</code> and <code>stim</code> for every donor. Each entry counts a sample, such as <code>1016_ctrl</code> for the untreated cells from donor 1016.</p>
+<p>Optional reading · <a href="https://satijalab.org/seurat/articles/integration_introduction">Seurat’s guide to multi-sample integration</a></p>
 <pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, meta.data = cells, project = &quot;KangPBMC&quot;)
 hallmark_path &lt;- &quot;pinned_hallmark_symbol.rds&quot;
 if (!file.exists(hallmark_path)) hallmark_path &lt;- file.path(&quot;..&quot;, hallmark_path)

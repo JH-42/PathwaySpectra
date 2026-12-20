@@ -19,9 +19,46 @@
   function(key, ...) sprintf(.ps_qb_copy[[key]][[column]], ...)
 }
 
+.ps_qb_mac <- function() {
+  interactive() && Sys.info()[["sysname"]] == "Darwin" &&
+    .ps_qb_graphics_enabled() && !nzchar(Sys.getenv("SSH_CONNECTION")) &&
+    file.access("/usr/bin/osascript", 1L) == 0L &&
+    identical(file.info("/dev/console")$uname, Sys.info()[["effective_user"]])
+}
+
+.ps_qb_native <- function(tr, kind, title, ..., optional = FALSE) {
+  script <- system.file("quick_bulk.js", package = "PathwaySpectra", mustWork = TRUE)
+  input <- tempfile()
+  on.exit(unlink(input))
+  fields <- enc2utf8(c(kind, title, tr("ok"), tr("cancel"), ...))
+  writeLines(vapply(fields, utils::URLencode, character(1), reserved = TRUE,
+                    repeated = TRUE, USE.NAMES = FALSE), input, useBytes = TRUE)
+  response <- processx::run("/usr/bin/osascript", c("-l", "JavaScript", script, input))$stdout
+  response <- sub("[\r\n]+$", "", response)
+  if (identical(response, "cancel")) {
+    if (optional) return(character())
+    stop(tr(if (kind == "file") "file_cancelled" else "cancelled"), call. = FALSE)
+  }
+  if (!startsWith(response, "ok:")) stop(tr("cancelled"), call. = FALSE)
+  utils::URLdecode(substring(response, 4L))
+}
+
+.ps_qb_mac_checks <- function(tr, title, labels, defaults, count, locked = character(), note = "") {
+  plots <- !is.null(names(defaults))
+  flags <- function(x) paste(as.integer(x), collapse = "")
+  value <- .ps_qb_native(tr, "checks", title, note, count, flags(defaults),
+                         flags(seq_along(labels) %in% match(locked, names(labels))),
+                         tr("select_all"), tr(if (plots) "recommended" else "clear_all"),
+                         tr(if (plots) "need_plot" else "need_sample"),
+                         flags(plots & defaults), labels)
+  if (nchar(value) != length(labels) || grepl("[^01]", value)) stop(tr("cancelled"), call. = FALSE)
+  stats::setNames(strsplit(value, "")[[1L]] == "1", names(defaults))
+}
+
 .ps_qb_choose_file <- function(tr, key) {
   title <- tr(key)
   message(title)
+  if (.ps_qb_mac()) return(.ps_qb_native(tr, "file", title))
   path <- if (.ps_qb_graphics_enabled()) {
     tryCatch(
       if (.Platform$OS.type == "windows") {
@@ -55,7 +92,11 @@
   title <- tr(key)
   if (!length(choices)) stop(tr("no_choices", title), call. = FALSE)
   message(title)
-  choice <- if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+  choice <- if (.ps_qb_mac()) {
+    index <- .ps_qb_native(tr, "choice", title, if (is.null(preselect)) 0L else match(preselect, choices, 0L),
+                           choices, optional = allow_cancel)
+    choices[as.integer(index)]
+  } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
     tryCatch(.ps_qb_tk_choice(tr, title, choices, preselect), error = function(e) NULL)
   } else NULL
   if (is.null(choice)) choice <- .ps_qb_console_choice(tr, choices, preselect)
@@ -133,10 +174,125 @@
   unname(values[match(selected, labels)])
 }
 
+.ps_qb_group_request <- function(meta, sample_column, tr) {
+  request <- list(group.by = NULL, gene = NULL, phenotype = NULL,
+                  split_method = "tertiles", cutoff = NULL)
+  columns <- setdiff(names(meta), sample_column)
+  numeric_column <- function(x) {
+    x <- trimws(as.character(x))
+    x <- x[!is.na(x) & !x %in% c("", "NA")]
+    length(x) > 0L && all(is.finite(suppressWarnings(as.numeric(x))))
+  }
+  numeric_columns <- columns[vapply(meta[columns], numeric_column, logical(1L))]
+  source <- "split_gene"
+  if (length(columns)) {
+    sources <- c("split_group", "split_gene", if (length(numeric_columns)) "split_phenotype")
+    source <- .ps_qb_select_value(tr, "split_source", sources, "split_group")
+  }
+  if (source == "split_group") {
+    request$group.by <- .ps_qb_select(tr, "group_title", columns)
+    return(request)
+  }
+  if (source == "split_gene") {
+    request$gene <- .ps_qb_split_input(tr, "split_ids")
+  } else {
+    request$phenotype <- .ps_qb_select(tr, "split_column", numeric_columns)
+  }
+
+  n_genes <- length(request$gene)
+  if (n_genes > 1L) {
+    request$score_method <- .ps_qb_select_value(
+      tr, "split_score", c("mean_z", "mean_expression"), "mean_z"
+    )
+  }
+  methods <- c("tertiles", "median", "quartiles", "cutoff")
+  if (n_genes == 1L) methods <- c(methods, "detected")
+  request$split_method <- .ps_qb_select_value(tr, "split_method", methods, "tertiles")
+  if (request$split_method != "cutoff") return(request)
+
+  key <- if (n_genes == 0L) {
+    "split_value"
+  } else if (n_genes == 1L) {
+    "split_log_value"
+  } else {
+    paste0("split_", request$score_method, "_value")
+  }
+  request$cutoff <- .ps_qb_split_input(tr, key)
+  request
+}
+
+.ps_qb_split_input <- function(tr, key, read = readline) {
+  prompt <- tr(key)
+  repeat {
+    value <- if (.ps_qb_mac()) {
+      .ps_qb_native(tr, "input", prompt, "")
+    } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+      tryCatch(.ps_qb_tk_split(tr, prompt), error = function(e) NULL)
+    } else NULL
+    if (is.null(value)) {
+      message(prompt)
+      value <- read(tr("split_prompt"))
+    }
+    value <- trimws(value)
+    if (!length(value) || !nzchar(value)) stop(tr("cancelled"), call. = FALSE)
+    if (key == "split_ids") {
+      ids <- tryCatch(.ps_gb_genes(value), error = function(e) NULL)
+      if (length(ids)) return(ids)
+      prompt <- paste(tr("split_bad_ids"), tr(key), sep = "\n")
+    } else {
+      number <- suppressWarnings(as.numeric(value))
+      if (is.finite(number)) return(number)
+      prompt <- paste(tr("split_bad_value"), tr(key), sep = "\n")
+    }
+  }
+}
+
+.ps_qb_confirm_split <- function(tr, description) {
+  accepted <- if (.ps_qb_mac()) {
+    .ps_qb_native(tr, "confirm", tr("split_confirm"), description) == "yes"
+  } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+    tryCatch(.ps_qb_tk_split(tr, description, confirm = TRUE), error = function(e) NULL)
+  } else NULL
+  if (is.null(accepted)) {
+    message(description)
+    accepted <- .ps_qb_select_value(tr, "split_confirm", c("yes", "no")) == "yes"
+  }
+  if (!isTRUE(accepted)) stop(tr("cancelled"), call. = FALSE)
+  invisible(TRUE)
+}
+
+.ps_qb_tk_split <- function(tr, prompt, confirm = FALSE) {
+  window <- tcltk::tktoplevel()
+  on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
+  tcltk::tkwm.title(window, tr(if (confirm) "split_confirm" else "split_source"))
+  answer <- if (confirm) FALSE else character()
+  cancel <- function() tcltk::tkdestroy(window)
+  accept <- function() {
+    answer <<- if (confirm) TRUE else tcltk::tclvalue(value)
+    tcltk::tkdestroy(window)
+  }
+  label <- tcltk::ttklabel(window, text = prompt, wraplength = 520, justify = "left")
+  tcltk::tkpack(label, anchor = "w", padx = 12, pady = 10)
+  if (!confirm) {
+    value <- tcltk::tclVar("")
+    entry <- tcltk::ttkentry(window, width = 48, textvariable = value)
+    tcltk::tkpack(entry, fill = "x", padx = 12)
+  }
+  bar <- tcltk::ttkframe(window)
+  tcltk::tkpack(bar, anchor = "e", padx = 8, pady = 8)
+  ok <- tcltk::ttkbutton(bar, text = tr("ok"), command = accept)
+  back <- tcltk::ttkbutton(bar, text = tr("cancel"), command = cancel)
+  tcltk::tkpack(ok, back, side = "left", padx = 4)
+  .ps_qb_tk_wait(window, if (confirm) ok else entry, accept, cancel)
+  answer
+}
+
 .ps_qb_fit_samples <- function(meta, group.by, tr) {
   ids <- rownames(meta)
-  labels <- paste(ids, meta[[group.by]], sep = "    ")
-  selected <- if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+  labels <- if (is.null(group.by)) ids else paste(ids, meta[[group.by]], sep = "    ")
+  selected <- if (.ps_qb_mac()) {
+    .ps_qb_mac_checks(tr, tr("sample_selection"), labels, rep(TRUE, length(ids)), length(ids))
+  } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
     tryCatch(.ps_qb_tk_samples(labels, tr),
              error = function(e) .ps_qb_console_samples(labels, tr))
   } else .ps_qb_console_samples(labels, tr)
@@ -241,7 +397,7 @@
     genes = "\u901a\u8def\u5185\u57fa\u56e0\u5dee\u5f02\u6392\u884c",
     composition = "\u901a\u8def\u7ec4\u6210",
     unknown = "\u672a\u77e5\u6210\u5206",
-    gsea = "\u5e73\u5747 Activity \u6700\u9ad8\u7684 Unknown \u5bcc\u96c6\uff08\u9700 fgsea\uff09",
+    gsea = "\u7528 GSEA \u6ce8\u91ca Unknown \u6a21\u5757\uff08\u9700 fgsea\uff09",
     phenotype = "\u901a\u8def\u4e0e\u5206\u7ec4\u7684\u5173\u8054",
     stack = "Share \u5806\u53e0\u56fe",
     ledger = "Share \u5206\u7ec4\u6761\u5f62\u56fe",
@@ -258,7 +414,7 @@
     genes = "Rank gene differences in one pathway",
     composition = "Composition",
     unknown = "Unknown components",
-    gsea = "GSEA for the Unknown module with the highest mean Activity (requires fgsea)",
+    gsea = "GSEA for Unknown modules (requires fgsea)",
     phenotype = "Pathway associations with group",
     stack = "Share: stacked bars",
     ledger = "Share: grouped bars",
@@ -379,7 +535,9 @@
   defaults
 }
 
-.ps_qb_uses_target <- function(plots) any(plots %in% c("basic", "quadrants", "observed", "cc", "share", "genes"))
+.ps_qb_uses_target <- function(plots) {
+  any(plots %in% c("basic", "quadrants", "observed", "cc", "share", "genes"))
+}
 
 .ps_qb_plot_options <- function(plots, pathway, pptx, use_dialogs, paired, language, tr,
                                 n_samples = Inf) {
@@ -409,7 +567,13 @@
   note <- paste(c(if (n_samples < 10L) tr("small_sample", n_samples),
                   if (paired) tr("pair_plots")), collapse = "\n")
   choose <- function(fun) fun(labels, groups, settings, defaults, locked, note, tr)
-  selected <- if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
+  selected <- if (.ps_qb_mac()) {
+    items <- c(labels, settings)
+    defaults[names(items)] <- .ps_qb_mac_checks(
+      tr, tr("plots_title"), items, defaults[names(items)], length(labels), locked, note
+    )
+    defaults
+  } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
     tryCatch(choose(.ps_qb_tk_plots), error = function(e) choose(.ps_qb_console_plots))
   } else choose(.ps_qb_console_plots)
   if (is.null(selected)) stop(tr("cancelled"), call. = FALSE)
@@ -418,9 +582,31 @@
        pick = selected[["pick"]] && .ps_qb_uses_target(plots))
 }
 
+.ps_qb_pick_gsea <- function(ids, ranks, tr, allow_cancel) {
+  if (length(ids) == 1L) return(ids)
+  labels <- ids
+  cc_rank <- ranks$cc_rank[match(ids, ranks$pathway)]
+  ranked <- which(!is.na(cc_rank))
+  labels[ranked] <- sprintf("%s  [CC #%d]", ids[ranked], cc_rank[ranked])
+  labels[1L] <- paste(labels[1L], tr("gsea_default"))
+  labels <- append(labels, tr("gsea_all", length(ids)), after = 1L)
+  chosen <- .ps_qb_select(tr, "gsea_title", labels, labels[1L], allow_cancel)
+  append(ids, "all", after = 1L)[match(chosen, labels)]
+}
+
+.ps_qb_pick_gsea_sets <- function(tr, allow_cancel) {
+  .ps_qb_select_value(tr, "gsea_sets_title", c("fitted", "go:bp"), "fitted", allow_cancel)
+}
+
 # Rank by condition cost after an optional Activity screen.
 .ps_qb_cc_options <- function(cc_rank_top_n, cc_rank_prefilter, language, tr) {
   title <- .ps_qb_choices(language)[["cc_rank"]]
+  if (.ps_qb_mac()) {
+    filter <- .ps_qb_mac_cc(tr, title, "cc_console_filter",
+                            if (is.null(cc_rank_prefilter)) tr("cc_all") else cc_rank_prefilter)
+    top <- .ps_qb_mac_cc(tr, title, "cc_show", cc_rank_top_n)
+    return(list(top_n = top, prefilter = filter))
+  }
   if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
     result <- tryCatch(
       .ps_qb_tk_cc(title, cc_rank_top_n, cc_rank_prefilter, tr),
@@ -433,6 +619,19 @@
   filter <- .ps_qb_console_cc(tr("cc_console_filter"), cc_rank_prefilter, tr, allow_all = TRUE)
   top <- .ps_qb_console_cc(tr("cc_show"), cc_rank_top_n, tr)
   list(top_n = top, prefilter = filter)
+}
+
+.ps_qb_mac_cc <- function(tr, title, key, default) {
+  prompt <- tr(key)
+  repeat {
+    value <- trimws(.ps_qb_native(
+      tr, "input", title, default, paste(tr("cc_scope"), prompt, sep = "\n")
+    ))
+    if (key == "cc_console_filter" && tolower(value) %in% .ps_qb_copy$cc_all) return(NULL)
+    number <- .ps_qb_cc_number(value)
+    if (!is.na(number)) return(number)
+    prompt <- paste(tr(key), tr("cc_invalid"), sep = "\n")
+  }
 }
 
 .ps_qb_cc_number <- function(value) {
@@ -527,13 +726,51 @@
 # English and Chinese messages
 
 .ps_qb_copy <- list(
+  gsea_install = c("Install fgsea to annotate Unknown modules.",
+                   "\u8bf7\u5b89\u88c5 fgsea \u540e\u518d\u4e3a Unknown \u6a21\u5757\u505a GSEA \u6ce8\u91ca\u3002"),
+  gsea_sets = c("GSEA skipped because the fitted gene sets are unavailable.",
+                "\u62df\u5408\u5bf9\u8c61\u672a\u4fdd\u5b58\u57fa\u56e0\u96c6\uff0c\u5df2\u8df3\u8fc7 GSEA\u3002"),
+  gsea_loading = c("GSEA ranks genes by NMF loading in %s. It does not compare groups.",
+                   "GSEA \u6309 %s \u7684 NMF \u8f7d\u8377\u6392\u5e8f\uff0c\u4e0d\u6bd4\u8f83\u4e24\u7ec4\u3002"),
+  gsea_overlap = c("No gene set met the overlap size limits.",
+                   "\u6ca1\u6709\u57fa\u56e0\u96c6\u6ee1\u8db3\u91cd\u53e0\u57fa\u56e0\u6570\u8981\u6c42\u3002"),
+  gsea_title = c("Which Unknown modules should be annotated?", "\u8981\u6ce8\u91ca\u54ea\u4e9b Unknown \u6a21\u5757\uff1f"),
+  gsea_all = c("All Unknown modules (%d)", "\u5168\u90e8 Unknown \u6a21\u5757\uff08%d \u4e2a\uff09"),
+  gsea_sets_title = c("Which gene sets should GSEA use?", "\u7528\u54ea\u5957\u57fa\u56e0\u96c6\u505a GSEA\uff1f"),
+  fitted = c("Gene sets used in the fit (default)", "\u672c\u6b21\u62df\u5408\u7528\u7684\u57fa\u56e0\u96c6\uff08\u9ed8\u8ba4\uff09"),
+  "go:bp" = c("GO Biological Process (first use may need internet access)",
+              "GO \u751f\u7269\u8fc7\u7a0b\uff08GO BP\uff0c\u9996\u6b21\u4f7f\u7528\u53ef\u80fd\u9700\u8981\u8054\u7f51\uff09"),
+  gsea_batch = c(
+    paste("GSEA ranks genes by NMF loading in each module. It does not compare groups.",
+          "In unknown_gsea_summary.csv, significant = 0 means no evaluable gene set had FDR < 0.05.",
+          "NA means the count is unavailable. Check status for the reason."),
+    paste0("GSEA \u6309\u5404\u6a21\u5757\u7684 NMF \u8f7d\u8377\u6392\u5e8f\uff0c\u4e0d\u6bd4\u8f83\u4e24\u7ec4\u3002",
+           "\u5728 unknown_gsea_summary.csv \u4e2d\uff0csignificant = 0 \u8868\u793a\u53ef\u8bc4\u4f30\u7684\u57fa\u56e0\u96c6\u4e2d\u6ca1\u6709\u4e00\u9879\u8fbe\u5230 FDR < 0.05\u3002",
+           "NA \u8868\u793a\u65e0\u6cd5\u7edf\u8ba1\u663e\u8457\u9879\u6570\uff0c\u539f\u56e0\u89c1 status\u3002")
+  ),
+  gsea_no_fdr = c("No gene set has both a finite NES and a finite FDR.",
+                  "\u6ca1\u6709\u57fa\u56e0\u96c6\u540c\u65f6\u5177\u5907\u6709\u6548\u7684 NES \u548c FDR\u3002"),
+  gsea_plot_failed = c("The GSEA table is available, but the plot failed. %s",
+                       "GSEA \u660e\u7ec6\u8868\u53ef\u7528\uff0c\u7ed8\u56fe\u5931\u8d25\u3002%s"),
+  gsea_invalid_id = c("Invalid Unknown module ID.", "Unknown \u6a21\u5757\u7f16\u53f7\u65e0\u6548\u3002"),
+  gsea_progress = c("Annotating %s (%d/%d)", "\u6b63\u5728\u6ce8\u91ca %s\uff08%d/%d\uff09"),
+  gsea_go_error = c("Could not load GO BP. Check your connection and msigdbr, or select the fitted gene sets.",
+                    "\u672a\u80fd\u8bfb\u53d6 GO BP\u3002\u8bf7\u68c0\u67e5\u7f51\u7edc\u548c msigdbr\uff0c\u6216\u6539\u9009\u62df\u5408\u65f6\u7684\u57fa\u56e0\u96c6\u3002"),
+  gsea_species = c("Choose the species in ps_gsea() to use GO BP with this fit.",
+                   "\u8be5\u62df\u5408\u672a\u8bb0\u5f55\u7269\u79cd\uff0c\u8bf7\u7528 ps_gsea() \u6307\u5b9a\u7269\u79cd\u540e\u518d\u505a GO BP\u3002"),
+  gsea_default = c("(highest mean Activity, default)", "\uff08\u5e73\u5747 Activity \u6700\u9ad8\uff0c\u9ed8\u8ba4\uff09"),
+  gsea_none = c("No retained Unknown module is available for GSEA.",
+                "\u6ca1\u6709\u53ef\u7528\u4e8e GSEA \u7684 Unknown \u6a21\u5757\u3002"),
+  cc_scope_title = c("Which programs should be ranked?", "\u54ea\u4e9b\u7a0b\u5e8f\u53c2\u4e0e\u6392\u540d\uff1f"),
+  known = c("Known pathways only (default)", "\u4ec5\u5df2\u77e5\u901a\u8def\uff08\u9ed8\u8ba4\uff09"),
+  known_unknown = c("Known pathways and Unknown modules", "\u5df2\u77e5\u901a\u8def\u548c Unknown \u6a21\u5757"),
   cc_scope = c(
-    "By default, calculate CC for all known pathways. The CSV lists every known pathway.",
-    "\u9ed8\u8ba4\u8ba1\u7b97\u5168\u90e8\u5df2\u77e5\u901a\u8def\u7684 CC\u3002CSV \u4fdd\u7559\u5168\u90e8\u5df2\u77e5\u901a\u8def\u3002"
+    "The CSV lists all programs in this scope, including those without a rank.",
+    "CSV \u4fdd\u7559\u6240\u9009\u8303\u56f4\u5185\u7684\u6240\u6709\u901a\u8def\u548c\u6a21\u5757\uff0c\u5305\u62ec\u672a\u83b7\u5f97\u6392\u540d\u7684\u9879\u76ee\u3002"
   ),
   cc_filter = c("Calculate CC for the top N by absolute mean Activity difference: ",
                 "\u6309 Activity \u5747\u503c\u5dee\u7684\u7edd\u5bf9\u503c\u7b5b\u9009\uff0c\u8ba1\u7b97\u524d\u51e0\u6761\uff1a"),
-  cc_show = c("Number of top CC pathways to plot", "\u56fe\u4e2d\u6309 CC \u4ece\u9ad8\u5230\u4f4e\u663e\u793a\u524d\u51e0\u6761"),
+  cc_show = c("Number of top-ranked programs to plot", "\u56fe\u4e2d\u6309 CC \u4ece\u9ad8\u5230\u4f4e\u663e\u793a\u524d\u51e0\u9879"),
   cc_console_filter = c("Top N by absolute mean Activity difference, or all", "\u6309 Activity \u5747\u503c\u5dee\u7edd\u5bf9\u503c\u53d6\u524d\u51e0\u6761\uff08\u8f93\u5165 all \u8ba1\u7b97\u5168\u90e8\uff09"),
   cc_all = c("all", "\u5168\u90e8"),
   cc_prompt = c("%s [%s, 0 to cancel]: ", "%s [\u9ed8\u8ba4 %s\uff0c0 \u53d6\u6d88]\uff1a"),
@@ -689,6 +926,45 @@
   metadata_title = c("Metadata file", "\u9009\u62e9\u6837\u672c\u4fe1\u606f\u8868"),
   sample_title = c("Sample ID column", "\u6837\u672c ID \u5217"),
   group_title = c("Group column", "\u5206\u7ec4\u5217"),
+  split_source = c("How should samples be grouped?", "\u5982\u4f55\u5206\u7ec4\uff1f"),
+  split_group = c("Existing group labels", "\u6309\u6837\u672c\u8868\u4e2d\u5df2\u6709\u7684\u5206\u7ec4"),
+  split_gene = c("Gene expression", "\u6309\u57fa\u56e0\u8868\u8fbe\u91cf"),
+  split_phenotype = c("Continuous phenotype", "\u6309\u8fde\u7eed\u8868\u578b"),
+  split_column = c("Numeric phenotype column", "\u9009\u62e9\u6570\u503c\u578b\u8868\u578b\u5217"),
+  split_ids = c(
+    paste("Enter one or more exact gene IDs, including case and version suffixes.",
+          "Separate IDs with commas (English or Chinese), spaces or tabs.",
+          "For multiple genes, choose a scoring method next."),
+    "\u8bf7\u8f93\u5165\u4e00\u4e2a\u6216\u591a\u4e2a\u57fa\u56e0 ID\uff0c\u4fdd\u7559\u5927\u5c0f\u5199\u548c\u7248\u672c\u540e\u7f00\u3002\u53ef\u6df7\u7528\u4e2d\u82f1\u6587\u9017\u53f7\u3001\u7a7a\u683c\u548c\u5236\u8868\u7b26\u5206\u9694\u3002\u8f93\u5165\u591a\u4e2a\u57fa\u56e0\u540e\uff0c\u4e0b\u4e00\u6b65\u9009\u62e9\u8bc4\u5206\u65b9\u6cd5\u3002"
+  ),
+  split_score = c("How should genes be scored together?", "\u5982\u4f55\u8ba1\u7b97\u591a\u57fa\u56e0\u8bc4\u5206\uff1f"),
+  mean_z = c("Mean Z-score (standardize each gene across samples first)",
+             "Mean Z-score\uff08\u5404\u57fa\u56e0\u5148\u5728\u6837\u672c\u95f4\u6807\u51c6\u5316\uff0c\u518d\u53d6\u5747\u503c\uff09"),
+  mean_expression = c("Mean expression (average log2 expression)",
+                      "Mean expression\uff08\u5bf9\u5404\u57fa\u56e0\u7684 log2 \u8868\u8fbe\u503c\u53d6\u5747\u503c\uff09"),
+  split_bad_ids = c("Check for empty or repeated IDs.", "\u8bf7\u68c0\u67e5\u662f\u5426\u6709\u7a7a\u767d\u6216\u91cd\u590d\u7684\u57fa\u56e0 ID\u3002"),
+  split_method = c("How should values be split?", "\u5982\u4f55\u5212\u5206\u9ad8\u4f4e\u7ec4\uff1f"),
+  tertiles = c("Lower and upper thirds (recommended)",
+               "\u4e09\u7b49\u5206\uff0c\u6bd4\u8f83\u6700\u9ad8\u548c\u6700\u4f4e\u4e24\u7ec4\uff08\u63a8\u8350\uff09"),
+  median = c("Median: Low <= median, High > median", "\u4e2d\u4f4d\u6570\uff1a\u4f4e\u7ec4 <= \u4e2d\u4f4d\u6570\uff0c\u9ad8\u7ec4 > \u4e2d\u4f4d\u6570"),
+  quartiles = c("Quartiles: Low <= P25, High >= P75",
+                "\u56db\u5206\u4f4d\u6570\uff1a\u4f4e\u7ec4 <= P25\uff0c\u9ad8\u7ec4 >= P75"),
+  cutoff = c("Custom cutoff: Low <= cutoff, High > cutoff",
+             "\u81ea\u5b9a\u9608\u503c\uff1a\u4f4e\u7ec4 <= \u9608\u503c\uff0c\u9ad8\u7ec4 > \u9608\u503c"),
+  detected = c("Detection: > 0 vs 0", "\u662f\u5426\u68c0\u51fa\uff1a> 0 \u4e0e 0"),
+  split_log_value = c(
+    "Enter a cutoff on the fitted log2(CPM + 1) or log2(TPM + 1) scale.",
+    "\u8bf7\u6309\u62df\u5408\u65f6\u7684 log2(CPM + 1) \u6216 log2(TPM + 1) \u5c3a\u5ea6\u8f93\u5165\u9608\u503c\u3002"
+  ),
+  split_mean_z_value = c("Enter a cutoff for the mean Z-score.", "\u8bf7\u8f93\u5165\u5404\u57fa\u56e0 Z \u5206\u6570\u5747\u503c\u7684\u9608\u503c\u3002"),
+  split_mean_expression_value = c(
+    "Enter a cutoff for the mean of the log2(CPM + 1) or log2(TPM + 1) values.",
+    "\u8bf7\u8f93\u5165\u5404\u57fa\u56e0 log2(CPM + 1) \u6216 log2(TPM + 1) \u8868\u8fbe\u503c\u5747\u503c\u7684\u9608\u503c\u3002"
+  ),
+  split_value = c("Enter a cutoff in the phenotype column's units.", "\u8bf7\u6309\u8868\u578b\u5217\u7684\u539f\u59cb\u5355\u4f4d\u8f93\u5165\u9608\u503c\u3002"),
+  split_bad_value = c("Enter one finite number.", "\u8bf7\u8f93\u5165\u4e00\u4e2a\u6709\u9650\u6570\u503c\u3002"),
+  split_prompt = c("Enter a value or press Enter to cancel: ", "\u8bf7\u8f93\u5165\uff0c\u76f4\u63a5\u56de\u8f66\u53d6\u6d88\uff1a"),
+  split_confirm = c("Use these groups?", "\u786e\u8ba4\u4f7f\u7528\u6b64\u5206\u7ec4\uff1f"),
   reference_title = c("Reference group", "\u5bf9\u7167\u7ec4"),
   comparison_title = c("Comparison group", "\u6bd4\u8f83\u7ec4"),
   paired_title = c("Paired samples?", "\u6837\u672c\u662f\u5426\u914d\u5bf9\uff1f"),

@@ -100,8 +100,9 @@ When highly overlapping pathways share Activity, the fit may assign most
 of it to one pathway, so interpret their Activity together.
 Nested collections such as GO cannot be fit directly when their columns are
 linearly dependent.
-Reactome fits can take hours. Use this preset only when the analysis needs
-Reactome.
+Reactome fits can take longer with the default NNLS solver. The optional
+sparse solver may be faster. To try it, run
+\code{options(PathwaySpectra.experimental_sparse_active = TRUE)} before fitting.
 }
 \section{Ordering a custom list}{
 

@@ -15,7 +15,11 @@ When pathways share genes, PathwaySpectra estimates their contributions jointly.
 
 ## Installation
 
-We recommend R 4.6.
+We recommend R 4.6. To install from GitHub, first install the build tools for your system.
+
+- **Windows** · [Rtools](https://cran.r-project.org/bin/windows/Rtools/) for your version of R
+- **macOS** · Xcode Command Line Tools
+- **Linux** · C and C++ compilers and make
 
 ```r
 options(repos = c(CRAN = "https://cloud.r-project.org"))
@@ -41,11 +45,15 @@ Run this command in an interactive R session.
 PathwaySpectra::ps_quick_bulk()
 ```
 
-Select the expression matrix and sample table. All samples are fitted together by default, and you choose two groups when plotting.
+Select your expression matrix and sample table. Compare existing groups or define high and low groups by gene expression or a numeric trait. All samples are fitted together by default.
+
+On a Mac, open R.app to use the native dialogs without XQuartz.
 
 ![Choosing the reference group in PathwaySpectra](docs/assets/quick-bulk/en/05-reference.png)
 
 ## Optional packages
+
+To annotate Unknown modules with GSEA, [install fgsea](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html#install-fgsea).
 
 On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.
 
@@ -57,3 +65,5 @@ install.packages(c("SeuratObject", "Seurat"), type = "binary")
 ## Citation and support
 
 Run `citation("PathwaySpectra")` to see how to cite the package. Report problems on [GitHub Issues](https://github.com/JH-42/PathwaySpectra/issues). PathwaySpectra is distributed under the [GPL-3.0 license](LICENSE).
+
+[What’s new in 1.1.0](NEWS.md)

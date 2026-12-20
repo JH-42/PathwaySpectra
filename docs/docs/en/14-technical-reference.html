@@ -280,7 +280,7 @@ save_view(p, &quot;pathway_delta_violin&quot;)</code></pre>
 <summary><h2 id="6-inspecting-genes-without-altering-fitted-pathways">6. Inspecting genes without altering fitted pathways</h2></summary>
 <p><a id="tutorial-section-07"></a> <a id="6-inspect-genes-without-changing-the-fitted-pathway"></a></p>
 <p>Run <code>ps_find_markers()</code> once and carry the result into both the lollipop plot and the boxplot. Changing views reuses the gene tests. limma fits all expressed genes retained by PathwaySpectra with trend+robust, while edgeR uses raw counts and the full count background. The default BH adjustment includes all testable genes retained by PathwaySpectra. If you choose <code>adjustment_scope="selected"</code>, report FDR over the selected genes only. See <a href="26-my-data-workflow.html#gene-tests">four methods</a> for the available tests.</p>
-<p>The example uses Wilcoxon. To use the default limma method instead, first run <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>.</p>
+<p>This example uses Wilcoxon. For the default limma test or the edgeR test, some versions also need <code>statmod</code>. <a href="01-installation.html#marker-packages">Install the packages for your method</a>.</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = group_column,
   group.2 = reference_group, group.1 = comparison_group,
   paired_by = pair_column, method = &quot;wilcoxon&quot;, pathway = pathway_id, wilcoxon_exact = FALSE)

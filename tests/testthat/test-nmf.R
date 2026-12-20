@@ -1,5 +1,39 @@
 
 
+test_that("ordered HALS runs inside the package worker with the same initial values", {
+  x <- methods::as(matrix(c(1, 2, 0, 2, 0, 1, 3, 0, 1, 0, 2, 1), 4), "CsparseMatrix")
+  set.seed(42L)
+  w <- matrix(runif(8), ncol = 2)
+  h <- matrix(runif(6), ncol = 2)
+  direct <- .Call(C_ps_hals_ordered, x@x, x@i, x@p, w, h, 30L)
+  fitted <- .ps_fnmf_fit_nmf(x, 2L, 0.8, 42L, "HALS", 3L)
+  expect_identical(fitted$backend, "portable_hals")
+  expect_identical(fitted$backend_ncores_passed, 1L)
+  expect_identical(unname(fitted$W), direct$W)
+  residual <- as.matrix(x) - tcrossprod(direct$W, direct$H)
+  expect_equal(direct$objErr, sum(residual^2), tolerance = 1e-12)
+})
+
+test_that("named algorithm choices preserve the solver and thread budget", {
+  algorithms <- c(first = "HALS", second = "anlsbpp")
+  for (algo in algorithms) {
+    named <- algorithms[algorithms == algo]
+    expect_identical(.ps_sw_solver_threads("nmf", 2L, named),
+                     .ps_sw_solver_threads("nmf", 2L, algo))
+  }
+  expect_identical(.ps_nmf_algorithm_key("H-A-L-S"), "h-a-l-s")
+  expect_identical(.ps_nmf_algorithm_key("HALS "), "hals ")
+
+  input <- small_bulk_input()
+  fit <- suppressMessages(ps_fit_bulk(
+    input$expression, input$gene_sets, k = 2L,
+    nmf_algo = algorithms["first"], num_cores = 2L
+  ))
+  expect_identical(fit$fit$parameters$nmf_algo, "HALS")
+  expect_identical(fit$fit$parameters$nmf_threads, 1L)
+  expect_identical(fit$fit$provenance$nmf_backend, "portable_hals")
+})
+
 test_that("a fixed rank records no variance-filtering step", {
   input <- matrix(seq_len(30), 10L)
   rank <- .ps_fd_select_rank(input, 2L)

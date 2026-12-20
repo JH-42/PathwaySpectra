@@ -57,6 +57,7 @@ samples &lt;- unique(cells[c(&quot;sample_id&quot;, &quot;donor_id&quot;, &quot;
 print(table(samples$donor_id, samples$condition))</code></pre>
 <p>第一个 <code>print()</code> 应输出 <code>TRUE</code>，说明元数据中的细胞条形码与计数矩阵的列名顺序一致且完全匹配。第二个会打印一张表格，八名供体各占一行，且 <code>ctrl</code> 和 <code>stim</code> 两列的数值均为 1，确认每名供体恰好提供一个对照样本和一个刺激样本。其中的 <code>sample_id</code>（例如 <code>1016_ctrl</code>）将供体编号与实验条件拼接在了一起。</p>
 <p>核对样本后，脚本把计数矩阵和细胞元数据存入同一个 Seurat 对象，再按样本汇总原始计数并拟合通路。</p>
+<p>选读　<a href="https://satijalab.org/seurat/articles/integration_introduction">Seurat 官方多样本整合教程</a></p>
 <pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, meta.data = cells, project = &quot;KangPBMC&quot;)
 hallmark_path &lt;- &quot;pinned_hallmark_symbol.rds&quot;
 if (!file.exists(hallmark_path)) hallmark_path &lt;- file.path(&quot;..&quot;, hallmark_path)

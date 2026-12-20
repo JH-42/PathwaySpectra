@@ -1,4 +1,8 @@
-# Factorize the discovery expression with the isolated RcppPlanc worker.
+.ps_nmf_algorithm_key <- function(algorithm) {
+  tolower(unname(algorithm))
+}
+
+# Factorize the discovery expression in the isolated solver worker.
 .ps_fnmf_fit_nmf <- function(expr_matrix, k, contribution_threshold, seed, nmf_algo,
                              num_cores) {
   set.seed(seed)
@@ -7,9 +11,15 @@
   } else {
     expr_sparse <- methods::as(expr_matrix, "CsparseMatrix")
   }
+  args <- list(expr_sparse, k = k, algo = nmf_algo, niter = 30L)
+  if (identical(.ps_nmf_algorithm_key(nmf_algo), "hals")) {
+    # Initialize in the seeded parent process for all HALS workers.
+    args$Winit <- matrix(stats::runif(nrow(expr_sparse) * k), ncol = k)
+    args$Hinit <- matrix(stats::runif(ncol(expr_sparse) * k), ncol = k)
+  }
   native <- .ps_sw_call_solver(
     "nmf", as.integer(num_cores),
-    list(expr_sparse, k = k, algo = nmf_algo, niter = 30L),
+    args,
     algorithm = nmf_algo, return_policy = TRUE
   )
   W <- native$value$W
@@ -27,7 +37,8 @@
     cores[[i]] <- rownames(W)[ordered[seq_len(top_n)]]
   }
   names(cores) <- paste0("Unknown_Module_", seq_along(cores))
-  list(W = W, gene_sets = cores, backend_ncores_passed = native$policy$backend_ncores)
+  list(W = W, gene_sets = cores, backend_ncores_passed = native$policy$backend_ncores,
+       backend = native$policy$backend)
 }
 
 .ps_nr_variable_gene_rows <- function(expr_matrix) {
@@ -56,7 +67,7 @@
 # Run one native solver at a time in a fresh process with an explicit budget.
 .ps_sw_solver_threads <- function(operation, cores, algorithm = NULL) {
   requested_cores <- as.integer(cores)
-  algorithm_key <- tolower(gsub("[^[:alnum:]]", "", algorithm))
+  algorithm_key <- .ps_nmf_algorithm_key(algorithm)
   # HALS factors can depend on the floating-point reduction order.
   cores <- if (operation == "nmf" && identical(algorithm_key, "hals")) {
     1L
@@ -82,7 +93,8 @@
 }
 
 .ps_sw_stop_solver_worker <- function(message, worker_exit = FALSE, exit_status = NA_integer_) {
-  classes <- if (worker_exit) c("ps_native_worker_exit", "ps_native_control_error") else "ps_native_control_error"
+  classes <- if (worker_exit)
+    c("ps_native_worker_exit", "ps_native_control_error") else "ps_native_control_error"
   if (isTRUE(exit_status == 15L)) classes <- c("ps_native_worker_status15", classes)
   .ps_u_stop_error(message, classes, exit_status = exit_status)
 }
@@ -101,7 +113,7 @@
   invisible(NULL)
 }
 
-# The generated script depends on R, Matrix and the selected RcppPlanc only.
+# Load the exact library selected by the parent, including staged installations.
 .ps_sw_run_worker_loop <- function() {
   args <- commandArgs(trailingOnly = TRUE)
   work <- args[[1L]]
@@ -112,16 +124,32 @@
   }
   .libPaths(config$library_paths)
   loadNamespace("Matrix")
-  native <- loadNamespace("RcppPlanc", lib.loc = dirname(config$package_path))
-  path <- normalizePath(getNamespaceInfo(native, "path"), winslash = "/", mustWork = TRUE)
-  version <- as.character(getNamespaceVersion(native))
-  stopifnot(identical(path, config$package_path), identical(version, config$package_version))
-  solver <- switch(config$operation,
-    nmf = RcppPlanc::nmf,
-    bppnnls = RcppPlanc::bppnnls,
-    bppnnls_prod = RcppPlanc::bppnnls_prod,
-    stop("Unsupported native worker operation.")
-  )
+  if (identical(config$backend, "portable_hals")) {
+    dll <- dyn.load(config$package_path)
+    kernel <- getDLLRegisteredRoutines(dll)$.Call$ps_hals_ordered
+    stopifnot(inherits(kernel, "NativeSymbolInfo"))
+    solver <- function(x, k, algo, niter, Winit, Hinit, nCores) {
+      stopifnot(nCores == 1L, ncol(Winit) == k, ncol(Hinit) == k,
+                nrow(Winit) == nrow(x), nrow(Hinit) == ncol(x))
+      x <- methods::as(x, "dgCMatrix")
+      y <- .Call(kernel, x@x, x@i, x@p, Winit, Hinit, as.integer(niter))
+      if (!is.finite(y$objErr) || any(!is.finite(y$W)) || any(!is.finite(y$H))) {
+        stop("Non-finite result from ordered HALS.")
+      }
+      y
+    }
+  } else {
+    native <- loadNamespace("RcppPlanc", lib.loc = dirname(config$package_path))
+    path <- normalizePath(getNamespaceInfo(native, "path"), winslash = "/", mustWork = TRUE)
+    version <- as.character(getNamespaceVersion(native))
+    stopifnot(identical(path, config$package_path), identical(version, config$package_version))
+    solver <- switch(config$operation,
+      nmf = RcppPlanc::nmf,
+      bppnnls = RcppPlanc::bppnnls,
+      bppnnls_prod = RcppPlanc::bppnnls_prod,
+      stop("Unsupported native worker operation.")
+    )
+  }
   writeLines("ready", file.path(work, "ready"))
   cat("Ready: ", config$operation, "\n", sep = "", file = stderr())
   flush(stderr())
@@ -204,8 +232,15 @@
   startup_seed <- .ps_sw_save_seed()
   on.exit(.ps_sw_restore_seed(startup_seed), add = TRUE)
   policy <- .ps_sw_solver_threads(operation, cores, algorithm)
-  native <- asNamespace("RcppPlanc")
-  package_path <- normalizePath(getNamespaceInfo(native, "path"), winslash = "/", mustWork = TRUE)
+  if (operation == "nmf" && identical(.ps_nmf_algorithm_key(algorithm), "hals")) {
+    policy$backend <- "portable_hals"
+    native <- asNamespace("PathwaySpectra")
+    package_path <- C_ps_hals_ordered$dll[["path"]]
+  } else {
+    policy$backend <- "RcppPlanc"
+    native <- asNamespace("RcppPlanc")
+    package_path <- normalizePath(getNamespaceInfo(native, "path"), winslash = "/", mustWork = TRUE)
+  }
   policy$backend_path <- package_path
   policy$backend_version <- as.character(getNamespaceVersion(native))
 
@@ -231,7 +266,8 @@
 
   script <- file.path(work, "worker.R")
   stderr <- file.path(work, "stderr.txt")
-  config <- list(operation = operation, cores = policy$backend_ncores, fixed_args = fixed_args,
+  config <- list(operation = operation, backend = policy$backend,
+                 cores = policy$backend_ncores, fixed_args = fixed_args,
                  library_paths = .libPaths(), package_path = package_path,
                  package_version = policy$backend_version,
                  locale_ctype = Sys.getlocale("LC_CTYPE"))

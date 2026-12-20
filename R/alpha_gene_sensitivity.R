@@ -249,7 +249,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
     out$alpha_without_gene <- dc$dStrength - expected
     out$delta_alpha <- selected$alpha - out$alpha_without_gene
     out$alpha_quadrant_without_gene <- .ps_aq_label_quadrants(dc$dShare, out$alpha_without_gene)
-    out$status <- if (abs(dc$dStrength) >= 1 - 1e-12) "delta_at_limit" else      if (out$alpha_quadrant_without_gene == "boundary") "near_axis" else "ok"
+    out$status <- if (abs(dc$dStrength) >= 1 - 1e-12) "delta_at_limit" else
+      if (out$alpha_quadrant_without_gene == "boundary") "near_axis" else "ok"
     out
   })
   tab <- do.call(rbind, rows)
@@ -335,7 +336,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
     activity = psobj$analysis_activity)
   for (name in names(mats)) {
     M <- mats[[name]]
-    if (is.null(M) || length(dim(M)) != 2L || !all(dim(M) > 0)) stop("Missing/empty matrix: ", name, call. = FALSE)
+    if (is.null(M) || length(dim(M)) != 2L || !all(dim(M) > 0))
+      stop("Missing/empty matrix: ", name, call. = FALSE)
     M <- as.matrix(M)
     if (!is.numeric(M) || any(!is.finite(M)) || any(M < 0))
       stop(name, " must be finite non-negative solver-scale values.", call. = FALSE)
@@ -374,7 +376,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
   mats$X <- mats$X[rownames(mats$D), rownames(mats$activity), drop = FALSE]
   mats$full_activity_source <- NA_character_
   projected <- psobj$origin_api %in% c("ps_project_sc", "ps_project_spatial", "ps_project")
-  candidates <- if (isTRUE(projected)) list(projection_raw_activity_matrix = psobj$projection[["raw_activity_matrix", exact = TRUE]]) else
+  candidates <- if (isTRUE(projected))
+    list(projection_raw_activity_matrix = psobj$projection[["raw_activity_matrix", exact = TRUE]]) else
     list(raw_activity_matrix = psobj$fit[["raw_activity_matrix", exact = TRUE]],
       raw_activity_matrix_raw = psobj$fit[["raw_activity_matrix_raw", exact = TRUE]])
   for (name in names(candidates)) {
@@ -382,7 +385,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
     if (!is.null(saved) && setequal(rownames(saved), rownames(mats$activity)) &&
       setequal(colnames(saved), colnames(mats$D))) {
       saved <- as.matrix(saved[rownames(mats$activity), colnames(mats$D), drop = FALSE])
-      if (any(!is.finite(saved)) || any(saved < 0)) stop("Stored full training activity is invalid.", call. = FALSE)
+      if (any(!is.finite(saved)) || any(saved < 0))
+        stop("Stored full training activity is invalid.", call. = FALSE)
       mats[["full_activity"]] <- saved
       mats$full_activity_source <- name
       break
@@ -452,7 +456,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
 .ps_ags_predict_strength <- function(x, market) {
   eta <- market$intercept + market$slope * x
   switch(market$coefficient_scale, logit_transformed_strength = 2 * stats::plogis(eta) - 1,
-    original_strength = eta, stop("Use a market fit on the logit-transformed or original dStrength scale.", call. = FALSE))
+    original_strength = eta,
+    stop("Use a market fit on the logit-transformed or original dStrength scale.", call. = FALSE))
 }
 
 .ps_ags_add_gene_contrast <- function(tab, markers) {
@@ -477,7 +482,8 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
 
 .ps_ags_plot_gene_sensitivity <- function(tab, pathway, original_alpha, palette, top_n, title) {
   shown <- utils::head(tab[is.finite(tab$delta_alpha), , drop = FALSE], top_n)
-  shown$direction <- ifelse(shown$delta_alpha > 0, "positive", ifelse(shown$delta_alpha < 0, "negative", "zero"))
+  shown$direction <- ifelse(shown$delta_alpha > 0, "positive",
+    ifelse(shown$delta_alpha < 0, "negative", "zero"))
   shown$gene <- factor(shown$gene, levels = rev(shown$gene))
   colours <- .ps_ph_map_role_colors(
     c("positive", "negative", "zero"), palette,

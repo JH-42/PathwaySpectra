@@ -66,6 +66,7 @@ stopifnot(!anyDuplicated(colnames(counts)), setequal(colnames(counts), rownames(
 <p>Reading the barcodes as row names catches duplicates in the metadata. The next line also checks for duplicate matrix barcodes and stops if either file contains a cell missing from the other.</p>
 <p><a id="step-4-preprocess"></a></p>
 <h3 id="step-4-preprocessing">Step 4: Preprocess the data</h3>
+<p>Official Seurat tutorial · <a href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">Single-sample analysis with PBMC 3K</a></p>
 <pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, project = &quot;PBMC3k&quot;, min.cells = 0, min.features = 0, meta.data = metadata[colnames(counts), , drop = FALSE])
 seu[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(seu, pattern = &quot;^MT-&quot;)
 seu &lt;- subset(seu, subset = nFeature_RNA &gt; 200 &amp; nFeature_RNA &lt; 2500 &amp; percent.mt &lt; 5)</code></pre>

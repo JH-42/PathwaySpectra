@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What’s new in PathwaySpectra 1.1.0 · PathwaySpectra</title>
+<link rel="stylesheet" href="../../tutorial.css">
+<link rel="stylesheet" href="../../assets/tutorial-views.css">
+<script defer src="../../assets/tutorial-views.js"></script>
+<style>
+main h1{font-size:clamp(1.55rem,5vw,2rem)}
+main h2{font-size:1.32rem;margin:1.45rem 0 .65rem}
+pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;table-layout:fixed}
+th:first-child{width:35%}
+td small code{font-size:.85em;white-space:normal}
+td,th{overflow-wrap:anywhere}
+</style></head><body>
+<nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../../articles/quick-bulk-en.html">Bulk analysis with dialogs</a><a href="../zh/release-notes.html">中文</a></nav><main>
+<h1>What’s new in PathwaySpectra 1.1.0</h1>
+<ul>
+<li><a href="bulk-grouping.html">Group samples automatically</a> by one or more genes or by a numeric trait such as age. When regrouping a saved fit, include all fitted sample IDs.</li>
+<li><a href="../../articles/quick-bulk-en.html#cc-ranking">Rank by condition cost</a> using Known pathways alone (the default) or include the Unknown modules retained in your fit.</li>
+<li><a href="../../articles/quick-bulk-en.html#unknown-gsea">Annotate one or all Unknown modules with GSEA</a> using the fitted gene sets or GO Biological Process.</li>
+<li>Use native dialogs on a Mac desktop. Set up the <a href="01-installation.html">build tools</a> for your system before installing.</li>
+<li>To reproduce an earlier plot, open the original <code>ps_result.rds</code> with the original package version, groups and settings. We changed how Unknown modules are initialized and the order of calculations. Refitting with the same seed can change those modules, Activity, α and condition cost.</li>
+</ul>
+</main></body></html>

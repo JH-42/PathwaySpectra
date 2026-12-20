@@ -32,8 +32,10 @@ to the recorded analysis units. \code{NULL} uses recorded analysis metadata.}
 \item{method}{One of \code{"limma"}, \code{"edger"}, \code{"wilcoxon"}, \code{"welch_t"}, or
 \code{"none"}. limma uses \code{eBayes(trend=TRUE, robust=TRUE)} on recorded log
 expression. edgeR uses raw-count TMM normalization, \code{filterByExpr}, robust
-dispersion estimation and a robust quasi-likelihood test. Welch becomes
-a paired t-test when \code{paired_by} is supplied.
+dispersion estimation and a robust quasi-likelihood test. Some versions
+of limma and edgeR require statmod for these robust tests. If needed,
+run \code{install.packages("statmod")}.
+Welch becomes a paired t-test when \code{paired_by} is supplied.
 Wilcoxon uses the rank-sum test for independent units and the signed-rank
 test when \code{paired_by} is supplied.
 \code{"none"} saves descriptive effects without p-values.}

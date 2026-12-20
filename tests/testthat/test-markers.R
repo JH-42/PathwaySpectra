@@ -25,6 +25,21 @@ test_that("gene ranks use p then mean difference and preserve the testing family
   expect_identical(as.character(attr(untested, "ps_plot_data")$gene), "variable")
 })
 
+test_that("only a missing statmod error triggers the installation hint", {
+  requireNamespace <- function(...) FALSE
+  missing_package <- .ps_si_require_package
+  environment(missing_package) <- environment()
+  testthat::local_mocked_bindings(.ps_si_require_package = missing_package,
+                                  .package = "PathwaySpectra")
+
+  expect_identical(.ps_fm_statmod_hint(1), 1)
+  original <- simpleError("Invalid design")
+  expect_identical(tryCatch(.ps_fm_statmod_hint(stop(original)), error = identity), original)
+  failure <- tryCatch(.ps_fm_statmod_hint(stop("statmod package required but is not installed")),
+                      error = identity)
+  expect_match(conditionMessage(failure), "install.packages('statmod')", fixed = TRUE)
+})
+
 test_that("exact zero marker differences have a neutral direction", {
   markers <- small_markers()
   expect_identical(markers$table$direction[markers$table$gene == "tied"],

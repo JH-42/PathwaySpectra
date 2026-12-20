@@ -4,6 +4,7 @@
 </head>
 <body><nav><a href="../articles/quick-bulk-en.html">Quick bulk</a><a href="../articles/replot-en.html">Make one plot at a time</a><a href="../articles/quick-bulk-zh.html">中文教程</a></nav><main>
 <h2 id='ps_quick_bulk'>Fit bulk samples together and choose groups for each plot</h2><span id='topic+ps_quick_bulk'></span>
+
 <h3>Description</h3>
 
 <p>Call without arguments to fit samples or open a saved bulk fit. Each
@@ -37,7 +38,15 @@ as CSV before running the analysis.
   sample_test = NULL,
   sample_fdr = FALSE,
   cc_rank_top_n = 8L,
-  cc_rank_prefilter = NULL
+  cc_rank_prefilter = NULL,
+  gene = NULL,
+  phenotype = NULL,
+  split_method = "tertiles",
+  cutoff = NULL,
+  score_method = NULL,
+  cc_rank_scope = c("known", "known_unknown"),
+  gsea_module = NULL,
+  gsea_gene_sets = "fitted"
 )
 </code></pre>
 
@@ -162,22 +171,74 @@ when testing. In single-plot mode these settings preselect a menu option.</p>
 </td></tr>
 <tr><td><code id="ps_quick_bulk_:_cc_rank_top_n">cc_rank_top_n</code></td>
 <td>
-<p>Maximum number of certified pathways to show in the
-condition cost ranking plot. The default is 8. Supply a positive integer.</p>
+<p>Maximum number of certified programs to show in the
+condition cost ranking plot. The default is 8. This does not limit the CSV.</p>
 </td></tr>
 <tr><td><code id="ps_quick_bulk_:_cc_rank_prefilter">cc_rank_prefilter</code></td>
 <td>
-<p>By default, calculate condition cost for all Known
-pathways with an estimable mean Activity difference. To reduce runtime,
-supply a positive integer to select that many pathways with the largest
-absolute differences in mean Activity before computing condition cost.</p>
+<p>By default, compute condition cost for all programs
+in scope with an estimable mean Activity difference. Supply a positive
+integer to screen by absolute mean Activity difference before computing
+condition cost.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_gene">gene</code></td>
+<td>
+<p>One or more retained gene IDs. Use a vector or separate IDs
+with commas or spaces. A single gene uses its fitted expression.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_phenotype">phenotype</code></td>
+<td>
+<p>Continuous sample-table column for <a href="ps_group_bulk.html"><code>ps_group_bulk()</code></a>.
+For categorical labels use <code>group.by</code>, <code>group.1</code> and <code>group.2</code> instead.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_split_method">split_method</code></td>
+<td>
+<p>Split by <code>"tertiles"</code> (default), <code>"median"</code>, <code>"quartiles"</code>,
+<code>"cutoff"</code> or, for one gene, <code>"detected"</code>. See <a href="ps_group_bulk.html"><code>ps_group_bulk()</code></a>.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_cutoff">cutoff</code></td>
+<td>
+<p>Numeric threshold used with <code>split_method = "cutoff"</code>.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_score_method">score_method</code></td>
+<td>
+<p>For multiple genes, use <code>"mean_z"</code> (default) to
+standardize each gene across all fitted samples before averaging, or
+<code>"mean_expression"</code> to average the fitted expression values directly.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_cc_rank_scope">cc_rank_scope</code></td>
+<td>
+<p>Rank Known pathways only (<code>"known"</code>, the default) or
+rank them together with all retained Unknown modules (<code>"known_unknown"</code>).
+Background stays in the fit and is never ranked.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_gsea_module">gsea_module</code></td>
+<td>
+<p>A retained Unknown ID or <code>"all"</code> for every retained
+module. The default selects the module with the highest mean Activity
+across both groups, using only complete pairs for paired comparisons.</p>
+</td></tr>
+<tr><td><code id="ps_quick_bulk_:_gsea_gene_sets">gsea_gene_sets</code></td>
+<td>
+<p>Use the gene sets from the fit (<code>"fitted"</code>, the
+default) or GO Biological Process (<code>"go:bp"</code>). The first use of GO BP
+may require internet access.</p>
 </td></tr>
 </table>
 
 
 <h3>Details</h3>
 
-<p>The dialog saves the fit before asking which groups to compare.
+<p>Supply either <code>gene</code> or <code>phenotype</code> to compare High minus Low
+after fitting all selected samples. For these independent samples, raw
+counts use one group for edgeR filtering before TMM normalization.
+To keep a previous filtering design, supply its saved fit. Middle and
+missing values remain in the fit with zero contrast weight. The file
+<code>grouping.csv</code> lists values, thresholds and labels for every fitted sample.
+Analyze each cohort separately. If a grouping gene belongs to a pathway,
+their association may reflect this overlap.
+</p>
+<p>The dialog saves the fit before asking which plots to make.
 Draw one plot at a time, select a batch of plots or finish after saving.
 In single-plot mode, supplied group and pairing arguments set the first
 comparison. Passing <code>paired_by = NULL</code> explicitly chooses an unpaired
@@ -204,8 +265,9 @@ Single plots with tests include <code>statistics.csv</code>. In batch mode one c
 applies to distributions in <code>"basic"</code> and <code>"share"</code>. Their statistics
 tables end in <code style="white-space: pre;">&#8288;_statistics.csv&#8288;</code>. Lollipop plots stay descriptive.
 </p>
-<p>Counts are filtered by <code>group.by</code> using edgeR across all samples selected
-for fitting and converted to linear TMM-adjusted CPM. Only the chosen
+<p>For raw counts, edgeR filters the selected samples by <code>group.by</code> for
+categorical labels or as one group when deriving High and Low. Counts
+are converted to linear TMM-adjusted CPM before fitting. Only the chosen
 groups and, for paired analyses, complete pairs enter the comparison.
 Linear CPM/TPM and the converted counts are logged once
 during fitting. Prelogged input is used on its supplied scale.
@@ -230,23 +292,33 @@ the saved table and <code>output_summary.txt</code> for the reason.
 compensation plots.
 </p>
 </li>
-<li> <p><code>"cc_rank"</code>: rank pathways by certified condition cost. The plot shows
-the highest costs. <code>cc_rank.csv</code> lists every Known pathway, including
-failures, unavailable contrasts and pathways outside an optional
-prefilter. Only certified costs receive a rank. For example, use
-<code>cc_rank_top_n = 5</code> to display five pathways, or add
+<li> <p><code>"cc_rank"</code>: rank programs by certified condition cost. <code>cc_rank.csv</code>
+lists every program in scope, including failures and programs outside
+the optional prefilter. Only certified costs receive a rank.
+With <code>cc_rank_scope = "known_unknown"</code>, the <code>role</code> column identifies
+Known pathways and Unknown modules. Both use the same fitted model.
+Use <code>cc_rank_top_n = 5</code> to display five programs, or add
 <code>cc_rank_prefilter = 20</code> to compute costs for at most 20 candidates.
-Both settings apply only to <code>"cc_rank"</code>, including in <code>"all"</code>.
+These settings affect only <code>"cc_rank"</code>, including in <code>"all"</code>.
 </p>
 </li>
 <li> <p><code>"share"</code>: Known Share differences and the selected pathway's
 distribution. <code>"genes"</code>: gene differences within the selected pathway.
 </p>
 </li>
-<li> <p><code>"composition"</code>, <code>"unknown"</code>, <code>"gsea"</code> and <code>"phenotype"</code>: composition,
-Unknown components, enrichment of the Unknown module with the highest
-mean Activity across all included samples (requires
-fgsea) and phenotype plots.
+<li> <p><code>"composition"</code>, <code>"unknown"</code> and <code>"phenotype"</code>: composition, Unknown
+components and phenotype plots.
+</p>
+</li>
+<li> <p><code>"gsea"</code>: annotate Unknown modules by NMF loading with fgsea.
+This does not compare groups. The dialog shows CC ranks when
+available. For one module, see <code>unknown_gsea.csv</code> and
+<code>unknown_gsea_ranks.csv</code>. With <code>gsea_module = "all"</code>, start with
+<code>unknown_gsea_summary.csv</code>. If <code>top_term</code> is <code>NA</code>, check
+<code>significant</code>. A count of 0 means no evaluable term had FDR &lt; 0.05
+in that module. <code>NA</code> means the count is unavailable. Check <code>status</code>
+and <code>output_summary.txt</code> for details. Results near 0.05 may vary
+across R or fgsea versions.
 </p>
 </li>
 <li> <p><code>"stack"</code>, <code>"ledger"</code> and <code>"dumbbell"</code>: stacked bars, grouped bars
@@ -294,7 +366,8 @@ graphical dialogs or Tcl/Tk, interactive choices can use console prompts.
 <p>Invisibly, a list containing the output directory, fitted psobj,
 aligned metadata, chosen pathway, plots and <code>fit_rds</code> path. A new fit
 returns all selected samples. A batch run on a previously saved fit
-returns the subset used for the comparison. Interactive batch output
+returns the comparison subset for categorical groups and the full fit
+with labeled metadata for derived groups. Interactive batch output
 goes to a separate directory beside the fit.
 </p>
 

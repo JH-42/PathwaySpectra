@@ -21,7 +21,11 @@ test_that("pseudobulk accepts round-off within the raw-count tolerance", {
   sample_counts <- Matrix::Matrix(counts, sparse = TRUE)
   seu <- SeuratObject::CreateSeuratObject(sample_counts, meta.data = meta)
   sets <- list(A = paste0("g", 1:7), B = paste0("g", 8:14), C = paste0("g", 15:21))
-  fit <- suppressMessages(ps_fit_pseudobulk(seu, "sample", sets, k = 2L, verbose = FALSE))
+  fit <- suppressMessages(ps_fit_pseudobulk(
+    seu, "sample", sets, k = 2L, verbose = FALSE, nmf_algo = c(method = "HALS")
+  ))
+  expect_identical(fit$fit$parameters$nmf_algo, "HALS")
+  expect_identical(fit$fit$provenance$nmf_backend, "portable_hals")
 
   expect_identical(fit$aggregation$raw_count_sum_identity, TRUE)
   expect_identical(fit$aggregation$samples, 5L)

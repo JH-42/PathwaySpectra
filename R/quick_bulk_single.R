@@ -1,7 +1,9 @@
 # Keep the selected comparison while the user previews several plots.
 .ps_qb_single <- function(psobj, meta, sample_column, group.by, fit_rds, tr, language,
                           sample_test = "none", sample_fdr = FALSE, group.2 = NULL,
-                          group.1 = NULL, paired_by = NULL, ask_pair = TRUE, pathway = NULL) {
+                          group.1 = NULL, paired_by = NULL, ask_pair = TRUE, pathway = NULL,
+                          original_meta = meta) {
+  force(original_meta)
   kinds <- c("activity_difference", "activity_samples", "share_difference", "share_samples",
              "gene_box", "gene_lollipop", "observed", "alpha")
   labels <- if (language == "zh") {
@@ -26,6 +28,12 @@
   plot <- comparison <- NULL
   path <- pathway
 
+  # A failed preview or split leaves the last comparison available.
+  show_error <- function(e) {
+    message(conditionMessage(e))
+    NULL
+  }
+
   repeat {
     if (is.null(comparison)) {
       comparison <- .ps_qb_contrast(
@@ -46,7 +54,7 @@
     if (!length(plot)) break
     kind <- kinds[match(plot, labels)]
     market <- kind %in% c("observed", "alpha")
-    action <- NULL
+    view <- NULL
     if (paired && market) {
       message(tr("no_pair_quadrants"))
     } else {
@@ -82,26 +90,23 @@
       view <- tryCatch(
         .ps_qb_single_plot(fit, selected, contrast, kind, path, tops[[kind]], palette, tr,
                            if (can_style) style else "boxplot", stats$test, stats$fdr),
-        error = function(e) {
-          message(conditionMessage(e))
-          NULL
-        }
+        error = show_error
       )
-      if (!is.null(view)) {
-        print(view$p)
-        action <- .ps_qb_select_value(tr, "preview_title", c(saves, actions), allow_cancel = TRUE)
-        if (!length(action)) next
-        if (action %in% saves) {
-          if (action == "resize_plot") {
-            view$size <- tryCatch(.ps_qb_resize_plot(tr), error = function(e) {
-              message(conditionMessage(e))
-              NULL
-            })
-            if (is.null(view$size)) next
-          }
-          .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr)
-          action <- NULL
-        }
+    }
+
+    action <- NULL
+    if (!is.null(view)) {
+      print(view$p)
+      action <- .ps_qb_select_value(tr, "preview_title", c(saves, actions), allow_cancel = TRUE)
+      if (!length(action)) next
+      if (action == "resize_plot") {
+        view$size <- tryCatch(.ps_qb_resize_plot(tr), error = show_error)
+        if (is.null(view$size)) next
+      }
+      if (action %in% saves) {
+        if (!is.null(attr(meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(meta)
+        .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr)
+        action <- NULL
       }
     }
     if (is.null(action)) {
@@ -109,11 +114,27 @@
     }
     if (!length(action)) next
     if (action == "exit") break
-    if (action == "new_groups") {
-      comparison <- NULL
-      group.by <- group.2 <- group.1 <- paired_by <- NULL
-      ask_pair <- TRUE
+    if (action != "new_groups") next
+
+    request <- .ps_qb_group_request(original_meta, sample_column, tr)
+    if (is.null(request$group.by)) {
+      request["group.by"] <- NULL
+      grouped <- tryCatch(
+        .ps_qb_split_fit(psobj, original_meta, request, tr, TRUE),
+        error = show_error
+      )
+      if (is.null(grouped)) next
+      meta <- grouped
+      group.by <- "ps_group"
+      group.1 <- "High"
+      group.2 <- "Low"
+    } else {
+      meta <- original_meta
+      group.by <- request$group.by
+      group.1 <- group.2 <- NULL
     }
+    paired_by <- comparison <- NULL
+    ask_pair <- !is.null(request$group.by)
   }
   invisible(NULL)
 }
@@ -174,7 +195,13 @@
     }
     p <- draw("p", "ps_pathway_plot", data, c(contrast, opts, list(
       measure = if (startsWith(kind, "share")) "known_share" else "activity", palette = palette)))
-    size <- if (sample_plot) c(6.6, 3.9) else if (kind == "share_difference") c(7, max(4.8, top * .52)) else c(9, 8)
+    size <- if (sample_plot) {
+      c(6.6, 3.9)
+    } else if (kind == "share_difference") {
+      c(7, max(4.8, top * .52))
+    } else {
+      c(9, 8)
+    }
   }
   stats <- if (sample_test != "none") attr(p, "ps_data", exact = TRUE)
   list(p = p, lines = lines, size = size, statistics = stats)
@@ -183,7 +210,9 @@
 # Read the device only after the modal menu has closed.
 .ps_qb_resize_plot <- function(tr, read = readline) {
   device <- grDevices::dev.cur()
-  answer <- trimws(read(tr("resize_prompt")))
+  answer <- if (.ps_qb_mac()) {
+    trimws(.ps_qb_native(tr, "input", tr("resize_prompt"), ""))
+  } else trimws(read(tr("resize_prompt")))
   if (nzchar(answer)) {
     cm <- suppressWarnings(as.numeric(strsplit(answer, "[[:space:]]+")[[1L]]))
   } else {
@@ -208,12 +237,19 @@
   if (!dir.create(folder)) stop(tr("output_save_failed", folder), call. = FALSE)
   csv <- file.path(folder, "metadata.csv")
   utils::write.csv(meta, csv, row.names = FALSE, fileEncoding = "UTF-8", na = "")
+  if (!is.null(view$grouping)) {
+    utils::write.csv(view$grouping, file.path(folder, "grouping.csv"),
+                     row.names = FALSE, fileEncoding = "UTF-8")
+  }
   if (!is.null(view$statistics)) {
     utils::write.csv(view$statistics, file.path(folder, "statistics.csv"),
                      row.names = FALSE, fileEncoding = "UTF-8")
   }
   cm <- view$size * 2.54
   dimensions <- sprintf('width = %.8g, height = %.8g, units = "cm"', cm[1], cm[2])
+  pdf_hint <- if (.ps_qb_quartz()) {
+    'function(filename, ...) grDevices::quartz(type = "pdf", file = filename, ...)'
+  } else "grDevices::cairo_pdf"
   script <- c(
     paste("# PathwaySpectra", utils::packageVersion("PathwaySpectra")),
     "# Keep the original fit. If files move, update these two paths.",
@@ -229,11 +265,13 @@
     "rownames(meta) <- ids",
     "", "# Effect direction: group.1 minus group.2", view$lines, "print(p)", "",
     paste0('# ggplot2::ggsave("new.png", p, ', dimensions, ', dpi = 600, bg = "white")'),
-    paste0('# ggplot2::ggsave("new.pdf", p, ', dimensions, ', device = grDevices::cairo_pdf, bg = "white")')
+    paste0('# ggplot2::ggsave("new.pdf", p, ', dimensions, ', device = ', pdf_hint, ', bg = "white")')
   )
   writeLines(enc2utf8(script), file.path(folder, "replot.R"), useBytes = TRUE)
   for (ext in c("png", "pdf")) {
-    device <- if (ext == "pdf" && capabilities("cairo")) grDevices::cairo_pdf else ext
+    device <- if (ext == "pdf" && .ps_qb_quartz()) {
+      .ps_qb_quartz_pdf
+    } else if (ext == "pdf" && capabilities("cairo")) grDevices::cairo_pdf else ext
     ggplot2::ggsave(file.path(folder, paste0("plot.", ext)), plot = view$p, device = device,
                     width = view$size[1], height = view$size[2], dpi = 600, bg = "white")
   }

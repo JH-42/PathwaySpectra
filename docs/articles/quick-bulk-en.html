@@ -26,7 +26,7 @@ summary{color:var(--ink)}details{margin:.75rem 0}aside{margin-top:1rem;padding:.
 <nav><a href="home-en.html">Tutorial home</a><a class="tutorial-link" href="../docs/en/index.html"><span>Tutorials</span></a><a href="../docs/en/01-installation.html">Installation</a><a href="#reuse-fit"><strong>Change groups or plots</strong></a><small><a href="quick-bulk-zh.html">中文</a></small></nav>
 <main>
 <h1 id="run-your-first-bulk-analysis-with-menus">Analyze bulk RNA-seq data step by step</h1>
-<p>Run these lines in R or RStudio.</p>
+<p>Run these lines in R or RStudio. On your Mac desktop, the <a href="../docs/en/01-installation.html#mac-dialogs">native dialogs</a> work without XQuartz.</p>
 <pre class="r"><code>library(PathwaySpectra)
 ps_quick_bulk(language = "en")</code></pre>
 <p>If no dialog opens, follow the console prompts.</p>
@@ -35,7 +35,7 @@ ps_quick_bulk(language = "en")</code></pre>
 <p class="downloads"><a href="../data/mouse_lps/expression.csv" download="expression.csv">Expression matrix <code>expression.csv</code></a><a href="../data/mouse_lps/metadata.csv" download="metadata.csv">Sample table <code>metadata.csv</code></a></p>
 <ol>
 <li><strong>Select the files.</strong> Open the expression matrix first, then the sample table. The sample IDs in the table must match the column names in the matrix. Choose <code>sample_id</code> for this example.</li>
-<li><strong>Select samples to fit together.</strong> Choose <code>group</code> as the grouping column and leave all eight mice checked. In the console, press Enter to keep all samples. Enter sample numbers to exclude them. With three or more groups, fit them together and choose two for each plot.</li>
+<li><strong>Select samples to fit together.</strong> Select <strong>Existing group labels</strong>. Choose <code>group</code> and leave all eight mice checked. You can also <a href="../docs/en/bulk-grouping.html">group samples by gene expression or a clinical measure</a>. In the console, press Enter to keep all samples. Enter sample numbers to exclude them. With three or more groups, fit them together and choose two for each plot.</li>
 <li><strong>Check units, species and gene IDs.</strong> Choose <strong>Raw counts</strong>, <strong>Mouse</strong>, <strong>Gene symbols</strong> and <strong>Hallmark</strong>.
 <details>
 <summary>How do I prepare my own tables and choose units?</summary>
@@ -71,7 +71,7 @@ ps_quick_bulk(language = "en")</code></pre>
 <ol>
 <li>Run the same command again. Choose <strong>Open a saved fit to regroup and plot</strong> and select <code>ps_result.rds</code> in your previous results folder. You do not need to load the expression matrix again.</li>
 <li>To switch plots or group by another column, select <strong>Use the previous sample table</strong>. For new group labels, edit a copy of <code>aligned_metadata.csv</code> and select <strong>Choose a new sample table</strong>.</li>
-<li>Choose single-plot or batch mode, then the grouping column, reference, comparison and pairing. New plot folders appear beside the original RDS.</li>
+<li>For existing group labels, select the grouping column. Choose single-plot or batch mode, then the reference group, comparison group and pairing. New plot folders appear beside the original RDS.</li>
 </ol>
 <p>You can compare any two groups available in the fit. Choose <strong>New analysis</strong> to include samples missing from the fit.</p>
 <details>
@@ -150,21 +150,34 @@ ps_quick_bulk(language = "en")</code></pre>
 <tr><td>Known Share differences and distributions across samples or pairs</td><td><code>known_share_difference</code>, <code>known_share_samples</code></td></tr>
 <tr><td>Expression differences for genes in the selected pathway</td><td><code>gene_difference</code></td></tr>
 <tr><td>CC for one pathway by gene, sample and compensating component</td><td><code>cc_genes</code>, <code>cc_samples</code>, <code>cc_components</code></td></tr>
-<tr><td>Known pathways ranked by CC (top 8 shown by default)</td><td><code>cc_rank</code></td></tr>
+<tr><td>CC ranking with optional Unknown modules (top 8 shown by default)</td><td><code>cc_rank</code></td></tr>
 <tr><td>Overall composition and Unknown module proportions by group</td><td><code>composition</code>, <code>unknown</code></td></tr>
 <tr><td>Known Share as stacked bars, grouped bars and a dumbbell plot</td><td><code>share_stack</code>, <code>share_ledger</code>, <code>share_dumbbell</code></td></tr>
 <tr><td>Association between Activity and group membership</td><td><code>phenotype</code></td></tr>
 <tr><td>Activity correlations across both groups. The heatmap shows the eight eligible Known pathways with the largest absolute differences in mean Activity between groups. Both CSVs include all valid Known pathway pairs. The ECDF uses all their absolute correlations.</td><td><code>correlation</code>, <code>ecdf</code></td></tr>
-<tr><td>GSEA for the Unknown module with the highest mean Activity across all included samples. The analysis ranks genes by their loadings in this module and uses <code>fgsea</code> to test for enrichment without comparing groups.</td><td><code>unknown_gsea</code>, <code>unknown_gsea_ranks</code></td></tr>
+<tr><td><a href="#unknown-gsea">Run GSEA on one or all Unknown modules</a></td><td>For one module, see <code>unknown_gsea</code> and <code>unknown_gsea_ranks</code>. For all modules, start with <code>unknown_gsea_summary</code>.</td></tr>
 </tbody>
 </table>
 </details>
 <details id="four-concepts">
 <summary>Which plots show Share and CC?</summary>
 <p>Select Known Share differences to see whether a pathway gained Share as its Activity rose. The CC option for one pathway shows which genes contributed most to its condition cost.</p>
-<p>Select <strong>Compare pathways by condition cost (CC)</strong> to calculate CC for all known pathways. The plot shows the top 8 by default. You can change how many to show. For large gene set collections, you can first select pathways with the largest absolute differences in mean Activity between groups. CC ranks then apply only to that subset. <code>cc_rank.csv</code> lists every known pathway. Unselected pathways and those that fail numerical certification have no CC rank.</p>
-<p>In <code>ps_quick_bulk()</code>, set <code>plots = "cc_rank"</code> and <code>cc_rank_top_n = 10</code> to plot the top 10. Add <code>cc_rank_prefilter = 20</code> to compare only the 20 pathways selected by Activity.</p>
+<p id="cc-ranking">Choose <strong>Export several plots together</strong> and select <strong>Compare pathways by condition cost (CC)</strong>. Under <strong>Which programs should be ranked?</strong>, keep the default for Known pathways alone or choose <strong>Known pathways and Unknown modules</strong>.</p>
+<p>For the same fit and comparison without prefiltering, adding Unknown modules leaves the CC values and relative order of Known pathways unchanged. With prefiltering, every selected entry could be an Unknown module. Ranks do not measure percentage contributions. Check which samples drive the group difference before interpreting a top-ranked module. Background is excluded. α still uses eligible Known pathways.</p>
+<p>The plot shows the top 8 by default. Changing this number affects only the plot. To save time, prefilter by the absolute difference in mean Activity between groups. Only selected entries are scored. <code>cc_rank.csv</code> lists every entry in the chosen scope, with ranks only for certified scores. In the combined table, <code>role</code> distinguishes pathways from modules.</p>
+<p>In <code>ps_quick_bulk()</code>, add <code>plots = "cc_rank", cc_rank_scope = "known_unknown"</code> for the combined ranking. Use <code>cc_rank_top_n = 10</code> to show the top 10 and <code>cc_rank_prefilter = 20</code> to preselect 20 candidates.</p>
 <p><a href="../docs/en/28-explicit-groups-and-cost.html">Activity, Share, CC and α</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-guide">Known Share</a> · <a href="../docs/en/25-choosing-plots-and-share.html#share-denominators">Share denominators</a> · <a href="../docs/en/29-condition-cost.html#using-condition-cost">Condition cost</a> · <a href="../docs/en/24-alpha.html#using-alpha">How to use α</a> · <a href="../docs/en/18-plotting.html">Plotting in R</a></p>
+</details>
+<details>
+<summary>What functions might the Unknown modules have?</summary>
+<p id="unknown-gsea">Choose <strong>Export several plots together</strong> and select <strong>GSEA for Unknown modules (requires fgsea)</strong>. GSEA ranks genes by their weights in each module. It does not compare groups. <a href="../docs/en/01-installation.html#install-fgsea">Install fgsea</a></p>
+<ol>
+<li>Choose one module or <strong>All Unknown modules</strong>. The default is the module with the highest mean Activity across the samples being compared. If you also request a combined CC ranking, the menu shows available CC ranks.</li>
+<li>Keep the gene sets used in the fit or choose <strong>GO Biological Process</strong> for more specific functions. GO BP may need internet access the first time.</li>
+</ol>
+<p>Open <code>unknown_gsea_summary.csv</code> first. Each row represents one module. FDR is calculated separately for each module. The <code>top_term</code> column shows the significant term with the lowest FDR (FDR &lt; 0.05). Results near 0.05 may vary across R or fgsea versions.</p>
+<p>If <code>top_term</code> is <code>NA</code>, check <code>significant</code>. <strong>0</strong> means none of the terms that could be assessed were significant. <strong>NA</strong> means the count is unavailable. See <code>status</code> and <code>output_summary.txt</code> for details.</p>
+<p>In <code>ps_quick_bulk()</code>, add <code>plots = "gsea", gsea_module = "all"</code>. To use GO BP, also set <code>gsea_gene_sets = "go:bp"</code>. <a href="../docs/en/21-visualization-gallery.html#gsea_unknown">See a single module example</a></p>
 </details>
 <details>
 <summary>Dialog language and R commands</summary>

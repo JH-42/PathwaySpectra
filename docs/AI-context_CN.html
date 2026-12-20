@@ -96,6 +96,7 @@ contrast &lt;- PathwaySpectra::ps_pathway_plot(psobj, metadata = meta,
 <h2 id="作图与小样本规则">作图与小样本规则</h2>
 <ul>
 <li>通路图 <code>test</code>默认”wilcoxon”，支持”none”。基因先用 <code>ps_find_markers()</code>计算（method默认”limma”，另有”edger”/“wilcoxon”/“welch_t”/“none”），再用 <code>ps_gene_plot(markers, pathway=...)</code>绘图；绘图绝不重做DE。</li>
+<li>使用 limma 或 edgeR 做稳健基因检验时，部分版本还需 <code>statmod</code>。<a href="docs/zh/01-installation.html#marker-packages">按所用方法安装</a>。</li>
 <li>基因图默认BH q（<code>use_fdr=TRUE</code>），因为差异分析默认检验全部 PathwaySpectra 保留表达基因。通路和表型图默认未校正P（<code>FALSE</code>），用于先看效应量的探索性阅读；未校正P不控制多重比较，需要BH q时显式选 <code>TRUE</code>。</li>
 <li>通路圆点=<code>abs(plot_delta)</code>：median默认，mean须显式设置。通路差值用拟合 Activity 的单位。用 <code>ps_known_coefficient_share()</code> 提取 Known 通路的 Share。基因圆点=标准化效应绝对值；小样本显示Hedges’ g（配对g_z），保留d。CI由非中心t反演，目标为总体标准化效应δ，g/d共享该区间，不再乘J；要求相应正态/同方差假设，不是多重校正CI。</li>
 <li>limma在全部 PathwaySpectra 保留表达基因上用trend+robust建模，不是voom。edgeR需完整原始counts背景，不能从 CPM 恢复；模型用TMM+过滤+稳健QL。结果表及默认BH家族是 PathwaySpectra 保留且可检验的基因。<code>adjustment_scope="selected"</code>须明确标为选择家族。</li>

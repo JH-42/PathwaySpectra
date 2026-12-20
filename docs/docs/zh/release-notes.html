@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathwaySpectra 1.1.0 更新说明 · PathwaySpectra</title>
+<link rel="stylesheet" href="../../tutorial.css">
+<link rel="stylesheet" href="../../assets/tutorial-views.css">
+<script defer src="../../assets/tutorial-views.js"></script>
+<style>
+main h1{font-size:clamp(1.55rem,5vw,2rem)}
+main h2{font-size:1.32rem;margin:1.45rem 0 .65rem}
+pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;table-layout:fixed}
+th:first-child{width:35%}
+td small code{font-size:.85em;white-space:normal}
+td,th{overflow-wrap:anywhere}
+</style></head><body>
+<nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/release-notes.html">English</a></nav><main>
+<h1>PathwaySpectra 1.1.0 更新说明</h1>
+<ul>
+<li><a href="bulk-grouping.html">自动分组</a>。按一个或多个基因的表达量，或年龄等连续指标，比较高低两组。用已有拟合重新分组时，请保留全部样本编号。</li>
+<li><a href="../../articles/quick-bulk-zh.html#cc-ranking">按 CC 排名</a>时，默认只排已知通路，也可加入本次拟合保留的 Unknown 模块。</li>
+<li><a href="../../articles/quick-bulk-zh.html#unknown-gsea">用 GSEA 注释 Unknown 模块</a>。可选一个或全部模块，使用拟合时的基因集或 GO 生物过程。</li>
+<li>Mac 本机可直接使用原生弹窗。首次安装前请按系统准备<a href="01-installation.html">编译工具</a>。</li>
+<li>要重现之前的图，请用当时的包版本打开原来的 <code>ps_result.rds</code>，沿用原分组和设置。此次更新调整了 Unknown 模块的初始化和运算顺序。即使用同一种子重新拟合，Unknown、Activity、α 和条件代价也可能变化。</li>
+</ul>
+</main></body></html>

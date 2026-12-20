@@ -168,7 +168,7 @@ Other available functions
 </tr>
 <tr>
 <td>What unnamed patterns remain in the data, and what might they do?</td>
-<td>You can keep the Unknown programs and annotate their discovery loadings with <code>ps_gsea()</code>. This approach differs from standard GSEA ranked by differential expression.</td>
+<td>GSEA ranks genes by their weights in each module. It does not compare groups. <a href="../../articles/quick-bulk-en.html#unknown-gsea">Batch export</a> can annotate one or all modules using the fitted gene sets (default) or GO BP. A direct call to <code>ps_gsea()</code> defaults to GO BP.</td>
 <td><a href="21-visualization-gallery.html#unknown">Unknown plot</a> · <a href="21-visualization-gallery.html#gsea_unknown">Annotation plot</a></td>
 </tr>
 <tr>

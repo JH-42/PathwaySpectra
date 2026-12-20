@@ -169,7 +169,7 @@ write.csv(backup_table, &quot;backup_weighted_coefficient_change.csv&quot;, row.
 </tr>
 <tr>
 <td>数据中还剩下哪些未命名模式，它们可能起什么作用？</td>
-<td>可以保留 Unknown 模块，再用 <code>ps_gsea()</code> 注释它们的发现载荷。这种做法不同于基于表达差异排序的常规 GSEA。</td>
+<td>GSEA 按模块内的基因权重排序，不比较两组。<a href="../../articles/quick-bulk-zh.html#unknown-gsea">批量出图</a>时可注释一个或全部模块，默认沿用拟合时的基因集，也可选 GO BP。直接调用 <code>ps_gsea()</code> 时默认用 GO BP。</td>
 <td><a href="21-visualization-gallery.html#unknown">Unknown 图</a> · <a href="21-visualization-gallery.html#gsea_unknown">注释图</a></td>
 </tr>
 <tr>

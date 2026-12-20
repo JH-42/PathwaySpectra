@@ -68,8 +68,9 @@
 #' of it to one pathway, so interpret their Activity together.
 #' Nested collections such as GO cannot be fit directly when their columns are
 #' linearly dependent.
-#' Reactome fits can take hours. Use this preset only when the analysis needs
-#' Reactome.
+#' Reactome fits can take longer with the default NNLS solver. The optional
+#' sparse solver may be faster. To try it, run
+#' `options(PathwaySpectra.experimental_sparse_active = TRUE)` before fitting.
 #' @return A `psobj`.
 #'   Use [ps_known_coefficient_share()] with the fitted object to obtain
 #'   Share as reported in the paper. The `psobj$share` matrix reports
@@ -93,7 +94,7 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
   dots <- .ps_fap_check_extra_options(list(...), .ps_bulk_tau_allowed, "ps_fit_bulk")
   names(dots)[names(dots) == "detection_min_expression"] <- "detection_min_count"
   fit_options <- .ps_d_with_defaults(.ps_core_defaults, dots)
-  .ps_fap_check_fit_options(fit_options, detection_name = "detection_min_expression")
+  fit_options <- .ps_fap_check_fit_options(fit_options, detection_name = "detection_min_expression")
   if (!is.logical(log) || length(log) != 1L || is.na(log)) {
     stop("Set log=TRUE for unlogged CPM or TPM. Set log=FALSE for values already on the log2(CPM/TPM + 1) scale.",
          call. = FALSE)
@@ -227,6 +228,7 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
       length(pars$nmf_algo) != 1L || is.na(pars$nmf_algo) || !nzchar(pars$nmf_algo)) {
     stop("seed must be finite and nmf_algo must be one non-empty name.", call. = FALSE)
   }
+  pars$nmf_algo <- unname(pars$nmf_algo)
   invisible(pars)
 }
 
@@ -424,8 +426,10 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
   solver_roles <- as.character(parent$component_roles$component[parent$component_roles$role != "unallocated"])
   if (!identical(colnames(D), solver_roles))
     stop("The saved component roles do not match the dictionary columns.", call. = FALSE)
-  required <- rownames(D); observed_names <- rownames(expression)
-  missing <- setdiff(required, observed_names); observed <- required %in% observed_names
+  required <- rownames(D)
+  observed_names <- rownames(expression)
+  missing <- setdiff(required, observed_names)
+  observed <- required %in% observed_names
   fraction <- mean(observed)
   if (length(missing) && missing_genes == "error")
     stop("Required solver genes are missing. Set missing_genes = 'research_padding' to fill them with zero. Missing genes: ",
@@ -462,10 +466,13 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
   contribution <- .ps_da_contribution_mass(activity, D)
   closed <- .ps_da_closed_allocation(X, activity, D, residual_name = "Unallocated_Residual")
   coordinates <- .ps_fd_allocation_coords(activity, contribution, closed, parent$component_roles)
-  coverage_parent <- parent; coverage_parent$known_gene_sets_active <- derived$known_active
+  coverage_parent <- parent
+  coverage_parent$known_gene_sets_active <- derived$known_active
   diagnostic <- if (is.null(minimum_gene_coverage)) .80 else minimum_gene_coverage
   known_coverage <- .ps_fd_known_gene_coverage(coverage_parent, observed_names, diagnostic)
-  penalty <- if (length(missing)) colSums((as.matrix(D[missing, , drop = FALSE]) %*% t(activity))^2) else rep(0, length(ids))
+  penalty <- if (length(missing))
+    colSums((as.matrix(D[missing, , drop = FALSE]) %*% t(activity))^2) else
+    rep(0, length(ids))
   names(penalty) <- ids
   out <- list(schema = "PathwaySpectra_bulk_projection_v1", origin_api = "ps_project_bulk",
     input_scale = input_scale, dictionary_matrix = D, solver_expression = X,
@@ -500,7 +507,8 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
   if (is.null(gene_exclusions)) return(list(dictionary = D, known_active = parent$known_gene_sets_active,
     derivation = list(method = "parent_dictionary", gene_exclusions = NULL)))
   if (!is.list(gene_exclusions) || !length(gene_exclusions) || is.null(names(gene_exclusions)) ||
-      anyNA(names(gene_exclusions)) || any(!nzchar(names(gene_exclusions))) || anyDuplicated(names(gene_exclusions)))
+      anyNA(names(gene_exclusions)) || any(!nzchar(names(gene_exclusions))) ||
+      anyDuplicated(names(gene_exclusions)))
     stop("gene_exclusions must be a non-empty named list of active Known targets.", call. = FALSE)
   if (!is.list(parent$known_gene_sets_active) || !length(parent$known_gene_sets_active) ||
       !is.list(parent$unknown_core) || !is.numeric(parent$parameters$overlap_alpha) ||
@@ -652,7 +660,8 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
       any(shared_columns %in% c(unit, ".n_profiles")))
     stop("shared_columns must name distinct metadata attributes other than unit.", call. = FALSE)
   uid <- as.character(metadata[[unit]])
-  if (anyNA(uid) || any(!nzchar(trimws(uid)))) stop("unit identifiers cannot be missing or empty.", call. = FALSE)
+  if (anyNA(uid) || any(!nzchar(trimws(uid))))
+    stop("unit identifiers cannot be missing or empty.", call. = FALSE)
   units <- sort(unique(uid), method = "radix")
   meta <- data.frame(unit_id = units, row.names = units, stringsAsFactors = FALSE)
   names(meta) <- unit
@@ -701,6 +710,7 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
   "response", "response_column", "outcome", "group", "group_column",
   "label_column"
 )
+
 .ps_fap_check_project_options <- function(pars) {
   for (name in c("chunk_size", "num_cores")) {
     x <- pars[[name]]
@@ -824,7 +834,8 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
   excluded <- roles %in% c("background", "unallocated")
   if (identical(measure, "known_share")) excluded <- excluded | roles == "unknown"
   if (any(excluded)) {
-    support <- if (identical(measure, "known_share")) "Known pathways" else "Known pathways and retained Unknown modules"
+    support <- if (identical(measure, "known_share")) "Known pathways" else
+      "Known pathways and retained Unknown modules"
     stop(measure, " is available for ", support, ". Unsupported component(s): ",
          paste(components[excluded], collapse = ", "), ".", call. = FALSE)
   }
@@ -841,6 +852,7 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
     stop("Analysis view must identify its Known Activity columns.", call. = FALSE)
   invisible(x)
 }
+
 .ps_fap_limit_unknown_roles <- function(fit, roles) {
   role_names <- names(roles)
   roles <- as.character(roles)

@@ -58,18 +58,47 @@
 #'   Paired comparisons use signed-rank, paired t or paired limma tests.
 #' @param sample_fdr Show BH-adjusted q values instead of unadjusted P values
 #'   when testing. In single-plot mode these settings preselect a menu option.
-#' @param cc_rank_top_n Maximum number of certified pathways to show in the
-#'   condition cost ranking plot. The default is 8. Supply a positive integer.
-#' @param cc_rank_prefilter By default, calculate condition cost for all Known
-#'   pathways with an estimable mean Activity difference. To reduce runtime,
-#'   supply a positive integer to select that many pathways with the largest
-#'   absolute differences in mean Activity before computing condition cost.
+#' @param cc_rank_top_n Maximum number of certified programs to show in the
+#'   condition cost ranking plot. The default is 8. This does not limit the CSV.
+#' @param cc_rank_prefilter By default, compute condition cost for all programs
+#'   in scope with an estimable mean Activity difference. Supply a positive
+#'   integer to screen by absolute mean Activity difference before computing
+#'   condition cost.
+#' @param gene One or more retained gene IDs. Use a vector or separate IDs
+#'   with commas or spaces. A single gene uses its fitted expression.
+#' @param phenotype Continuous sample-table column for [ps_group_bulk()].
+#'   For categorical labels use `group.by`, `group.1` and `group.2` instead.
+#' @param split_method Split by `"tertiles"` (default), `"median"`, `"quartiles"`,
+#'   `"cutoff"` or, for one gene, `"detected"`. See [ps_group_bulk()].
+#' @param cutoff Numeric threshold used with `split_method = "cutoff"`.
+#' @param score_method For multiple genes, use `"mean_z"` (default) to
+#'   standardize each gene across all fitted samples before averaging, or
+#'   `"mean_expression"` to average the fitted expression values directly.
+#' @param cc_rank_scope Rank Known pathways only (`"known"`, the default) or
+#'   rank them together with all retained Unknown modules (`"known_unknown"`).
+#'   Background stays in the fit and is never ranked.
+#' @param gsea_module A retained Unknown ID or `"all"` for every retained
+#'   module. The default selects the module with the highest mean Activity
+#'   across both groups, using only complete pairs for paired comparisons.
+#' @param gsea_gene_sets Use the gene sets from the fit (`"fitted"`, the
+#'   default) or GO Biological Process (`"go:bp"`). The first use of GO BP
+#'   may require internet access.
 #' @return Invisibly, a list containing the output directory, fitted psobj,
 #'   aligned metadata, chosen pathway, plots and `fit_rds` path. A new fit
 #'   returns all selected samples. A batch run on a previously saved fit
-#'   returns the subset used for the comparison. Interactive batch output
+#'   returns the comparison subset for categorical groups and the full fit
+#'   with labeled metadata for derived groups. Interactive batch output
 #'   goes to a separate directory beside the fit.
-#' @details The dialog saves the fit before asking which groups to compare.
+#' @details Supply either `gene` or `phenotype` to compare High minus Low
+#'   after fitting all selected samples. For these independent samples, raw
+#'   counts use one group for edgeR filtering before TMM normalization.
+#'   To keep a previous filtering design, supply its saved fit. Middle and
+#'   missing values remain in the fit with zero contrast weight. The file
+#'   `grouping.csv` lists values, thresholds and labels for every fitted sample.
+#'   Analyze each cohort separately. If a grouping gene belongs to a pathway,
+#'   their association may reflect this overlap.
+#'
+#'   The dialog saves the fit before asking which plots to make.
 #'   Draw one plot at a time, select a batch of plots or finish after saving.
 #'   In single-plot mode, supplied group and pairing arguments set the first
 #'   comparison. Passing `paired_by = NULL` explicitly chooses an unpaired
@@ -96,8 +125,9 @@
 #'   applies to distributions in `"basic"` and `"share"`. Their statistics
 #'   tables end in `_statistics.csv`. Lollipop plots stay descriptive.
 #'
-#'   Counts are filtered by `group.by` using edgeR across all samples selected
-#'   for fitting and converted to linear TMM-adjusted CPM. Only the chosen
+#'   For raw counts, edgeR filters the selected samples by `group.by` for
+#'   categorical labels or as one group when deriving High and Low. Counts
+#'   are converted to linear TMM-adjusted CPM before fitting. Only the chosen
 #'   groups and, for paired analyses, complete pairs enter the comparison.
 #'   Linear CPM/TPM and the converted counts are logged once
 #'   during fitting. Prelogged input is used on its supplied scale.
@@ -112,19 +142,27 @@
 #'     the saved table and `output_summary.txt` for the reason.
 #'   * `"cc"`: condition cost for one pathway, with gene, sample and
 #'     compensation plots.
-#'   * `"cc_rank"`: rank pathways by certified condition cost. The plot shows
-#'     the highest costs. `cc_rank.csv` lists every Known pathway, including
-#'     failures, unavailable contrasts and pathways outside an optional
-#'     prefilter. Only certified costs receive a rank. For example, use
-#'     `cc_rank_top_n = 5` to display five pathways, or add
+#'   * `"cc_rank"`: rank programs by certified condition cost. `cc_rank.csv`
+#'     lists every program in scope, including failures and programs outside
+#'     the optional prefilter. Only certified costs receive a rank.
+#'     With `cc_rank_scope = "known_unknown"`, the `role` column identifies
+#'     Known pathways and Unknown modules. Both use the same fitted model.
+#'     Use `cc_rank_top_n = 5` to display five programs, or add
 #'     `cc_rank_prefilter = 20` to compute costs for at most 20 candidates.
-#'     Both settings apply only to `"cc_rank"`, including in `"all"`.
+#'     These settings affect only `"cc_rank"`, including in `"all"`.
 #'   * `"share"`: Known Share differences and the selected pathway's
 #'     distribution. `"genes"`: gene differences within the selected pathway.
-#'   * `"composition"`, `"unknown"`, `"gsea"` and `"phenotype"`: composition,
-#'     Unknown components, enrichment of the Unknown module with the highest
-#'     mean Activity across all included samples (requires
-#'     fgsea) and phenotype plots.
+#'   * `"composition"`, `"unknown"` and `"phenotype"`: composition, Unknown
+#'     components and phenotype plots.
+#'   * `"gsea"`: annotate Unknown modules by NMF loading with fgsea.
+#'     This does not compare groups. The dialog shows CC ranks when
+#'     available. For one module, see `unknown_gsea.csv` and
+#'     `unknown_gsea_ranks.csv`. With `gsea_module = "all"`, start with
+#'     `unknown_gsea_summary.csv`. If `top_term` is `NA`, check
+#'     `significant`. A count of 0 means no evaluable term had FDR < 0.05
+#'     in that module. `NA` means the count is unavailable. Check `status`
+#'     and `output_summary.txt` for details. Results near 0.05 may vary
+#'     across R or fgsea versions.
 #'   * `"stack"`, `"ledger"` and `"dumbbell"`: stacked bars, grouped bars
 #'     and dumbbell plots.
 #'   * `"correlation"` and `"ecdf"`: Pearson correlations of Known pathway
@@ -196,9 +234,28 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                           allow_fractional_counts = FALSE, language = "auto",
                           plots = NULL, pathway = NULL, pptx = NULL, fit_rds = NULL,
                           fit_samples = NULL, sample_test = NULL, sample_fdr = FALSE,
-                          cc_rank_top_n = 8L, cc_rank_prefilter = NULL) {
+                          cc_rank_top_n = 8L, cc_rank_prefilter = NULL,
+                          gene = NULL, phenotype = NULL,
+                          split_method = "tertiles", cutoff = NULL, score_method = NULL,
+                          cc_rank_scope = c("known", "known_unknown"),
+                          gsea_module = NULL, gsea_gene_sets = "fitted") {
   language <- .ps_qb_language(language)
   tr <- .ps_qb_text(language)
+  gene <- .ps_gb_genes(gene)
+  score_method <- .ps_gb_score_method(gene, score_method)
+  derived <- !is.null(gene) || !is.null(phenotype)
+  if (derived && (!is.null(group.by) || !is.null(group.1) || !is.null(group.2) ||
+                  !is.null(paired_by) || (!is.null(gene) && !is.null(phenotype)))) {
+    stop("Use gene or phenotype alone for an independent High vs Low comparison.",
+         call. = FALSE)
+  }
+  if (!derived && (!missing(split_method) || !is.null(cutoff))) {
+    stop("Supply gene or phenotype when specifying a split.", call. = FALSE)
+  }
+  scopes <- c("known", "known_unknown")
+  if (missing(cc_rank_scope)) cc_rank_scope <- scopes[1L]
+  .ps_qb_check_choice(cc_rank_scope, scopes, "cc_rank_scope", tr)
+  .ps_qb_check_choice(gsea_gene_sets, c("fitted", "go:bp"), "gsea_gene_sets", tr)
   if (any(plots %in% c("cc_rank", "all"))) {
     .ps_qb_check_cc_limits(cc_rank_top_n, cc_rank_prefilter)
   }
@@ -230,7 +287,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     message(tr("fit_samples", length(sample_ids)))
     metadata <- .ps_qb_saved_metadata(
       fit_rds, metadata, tr,
-      ask = interactive() && (is.null(group.by) || is.null(group.1) || is.null(group.2))
+      ask = interactive() && !derived && (is.null(group.by) || is.null(group.1) || is.null(group.2))
     )
     mandatory <- list(metadata = metadata, group.by = group.by, group.2 = group.2,
                       group.1 = group.1)
@@ -243,6 +300,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   fit_only <- !reuse && identical(plots, character())
   if (fit_only) mandatory[c("group.1", "group.2")] <- NULL
+  if (derived) mandatory[c("group.by", "group.1", "group.2")] <- NULL
   pending <- names(mandatory)[vapply(mandatory, is.null, logical(1L))]
   use_dialogs <- length(pending) > 0L
   if (use_dialogs && !interactive()) {
@@ -269,27 +327,39 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   metadata_table <- .ps_qb_align_metadata(metadata_table, sample_column, sample_ids, tr, reuse)
 
   metadata <- normalizePath(metadata, winslash = "/", mustWork = TRUE)
-  if (reuse && use_dialogs) {
-    unfitted <- setdiff(rownames(metadata_table), sample_ids)
-    if (length(unfitted)) message(tr("unfitted", paste(unfitted, collapse = ", ")))
-    available <- intersect(sample_ids, rownames(metadata_table))
-    metadata_table <- metadata_table[available, , drop = FALSE]
-    psobj <- .ps_qb_subset_fit(psobj, available, tr)
+  # Resolve the grouping source before selecting samples for the fit.
+  split_args <- NULL
+  if (derived) {
+    split_args <- list(gene = gene, phenotype = phenotype, split_method = split_method,
+                       cutoff = cutoff)
+    if (!is.null(score_method)) split_args$score_method <- score_method
+  } else if (is.null(group.by) && !fit_only) {
+    request <- .ps_qb_group_request(metadata_table, sample_column, tr)
+    group.by <- request$group.by
+    derived <- is.null(group.by)
+    if (derived) split_args <- request[setdiff(names(request), "group.by")]
   }
-  if (!reuse) {
+  if (!is.null(split_args$phenotype) && identical(split_args$phenotype, sample_column)) {
+    stop("Choose a phenotype other than the sample ID.", call. = FALSE)
+  }
+  if (derived && (!is.null(group.1) || !is.null(group.2) || !is.null(paired_by))) {
+    stop("Use independent samples for automatic High vs Low comparisons.", call. = FALSE)
+  }
+  if (!reuse && !derived) {
     group_columns <- setdiff(names(metadata_table), sample_column)
     if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
     .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
-    if (use_dialogs && is.null(fit_samples)) {
-      fit_samples <- .ps_qb_fit_samples(metadata_table, group.by, tr)
-    }
-    sample_ids <- .ps_qb_fit_ids(sample_ids, fit_samples, tr)
-    metadata_table <- metadata_table[sample_ids, , drop = FALSE]
   }
+
+  scope <- .ps_qb_sample_scope(
+    metadata_table, sample_ids, fit_samples, group.by, reuse, use_dialogs, tr
+  )
+  sample_ids <- scope$ids
+  metadata_table <- scope$metadata
 
   # Fully specified scripts can validate the comparison before fitting.
   contrast <- NULL
-  if (!use_dialogs && !fit_only) {
+  if (!use_dialogs && !fit_only && !derived) {
     contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
                                 group.2, group.1, paired_by, ask_pair = FALSE)
   }
@@ -327,7 +397,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       species = species, gene_id_type = gene_id_type,
       allow_fractional_counts = allow_fractional_counts, language = language
     )
-    groups <- metadata_table[[group.by]]
+    # Only observed design labels may guide filtering before a fit.
+    groups <- if (derived) rep("all", length(sample_ids)) else metadata_table[[group.by]]
     if (input_type == "counts" && (anyNA(groups) || any(!nzchar(trimws(groups))))) {
       stop(tr("fit_groups_missing"), call. = FALSE)
     }
@@ -351,6 +422,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     message(note)
   }
 
+  if (derived && !reuse) fit_options <- c(fit_options, split_args)
+  original_meta <- metadata_table
+  if (derived && fit_only) {
+    metadata_table <- .ps_qb_split_fit(psobj, original_meta, split_args, tr, FALSE)
+  }
+
   # Save all fitted samples before a dialog can be cancelled or a plot fails.
   if (!reuse && (use_dialogs || fit_only)) {
     fit_options$plots <- character()
@@ -364,15 +441,28 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     prepared <- NULL
   }
 
+  if (derived && !fit_only) {
+    metadata_table <- .ps_qb_split_fit(psobj, original_meta, split_args, tr, use_dialogs)
+    group.by <- "ps_group"
+    group.1 <- "High"
+    group.2 <- "Low"
+    if (!reuse && use_dialogs) {
+      utils::write.csv(.ps_qb_split_table(metadata_table),
+                       file.path(dirname(fit_rds), "grouping.csv"),
+                       row.names = FALSE, fileEncoding = "UTF-8")
+    }
+  }
   mode <- if (fit_only) "finish" else "batch"
-  if (use_dialogs && is.null(plots)) {
+  ask_plots <- use_dialogs && is.null(plots)
+  if (ask_plots) {
     mode <- .ps_qb_select_value(tr, "plot_mode", c("single", "batch", "finish"), "single")
   }
   if (mode == "single") {
     .ps_qb_single(
       psobj, metadata_table, sample_column, group.by, fit_rds, tr, language,
       sample_test, sample_fdr, group.2 = group.2, group.1 = group.1,
-      paired_by = paired_by, ask_pair = missing(paired_by), pathway = pathway
+      paired_by = paired_by, ask_pair = !derived && missing(paired_by), pathway = pathway,
+      original_meta = original_meta
     )
   }
   if (mode != "batch") {
@@ -382,7 +472,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
   if (is.null(contrast)) {
     contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
-                                group.2, group.1, paired_by, ask_pair = missing(paired_by))
+                                group.2, group.1, paired_by, ask_pair = !derived && missing(paired_by))
   }
   group.by <- contrast$group.by
   group.1 <- contrast$group.1
@@ -404,14 +494,22 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     n_samples = nrow(contrast_metadata)
   )
   if ("cc_rank" %in% selection$plots) {
-    if (use_dialogs && is.null(plots)) {
+    if (ask_plots) {
       .ps_qb_check_cc_limits(cc_rank_top_n, cc_rank_prefilter)
+      cc_rank_scope <- .ps_qb_select_value(tr, "cc_scope_title", scopes, cc_rank_scope)
       limits <- .ps_qb_cc_options(cc_rank_top_n, cc_rank_prefilter, language, tr)
       cc_rank_top_n <- limits$top_n
       cc_rank_prefilter <- limits$prefilter
     }
+    rerun_options$cc_rank_scope <- unname(cc_rank_scope)
     rerun_options$cc_rank_top_n <- cc_rank_top_n
     rerun_options["cc_rank_prefilter"] <- list(cc_rank_prefilter)
+  }
+  gsea_ids <- NULL
+  if ("gsea" %in% selection$plots) {
+    gsea_ids <- .ps_qb_gsea_ids(plot_fit, gsea_module, tr)
+    if (ask_plots && missing(gsea_gene_sets)) gsea_gene_sets <- NULL
+    if (!ask_plots) gsea_ids <- utils::head(gsea_ids, 1L)
   }
   if (any(selection$plots %in% c("basic", "share"))) {
     stats <- .ps_qb_sample_test(tr, !is.null(paired_by), nrow(contrast_metadata),
@@ -458,13 +556,27 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   rerun_options$pathway <- pathway
   rerun_options$pptx <- selection$pptx
 
+  full_fit <- if (derived) psobj else plot_fit
+  full_meta <- if (derived) metadata_table else contrast_metadata
   output <- .ps_qb_render_plots(
-    plot_fit, contrast_metadata, effects, rerun_options, tr, report
+    plot_fit, contrast_metadata, effects, rerun_options, tr, report,
+    full_fit = full_fit, full_meta = full_meta, gsea_ids = gsea_ids,
+    gsea_gene_sets = gsea_gene_sets
   )
+  rerun_options$gsea_module <- output$gsea_module
+  rerun_options$gsea_gene_sets <- output$gsea_gene_sets
+  if (length(gsea_ids) && is.null(output$gsea_module)) {
+    rerun_options$plots <- setdiff(rerun_options$plots, "gsea")
+  }
+  if (derived) {
+    # Replay the split on the full cohort, including middle and missing samples.
+    rerun_options[c("group.by", "group.1", "group.2")] <- NULL
+    rerun_options[names(split_args)] <- split_args
+  }
   if (is.null(prepared)) {
     fit_note <- tr("fit_used", fit_rds, metadata)
-    saved_fit <- plot_fit
-    saved_metadata <- contrast_metadata
+    saved_fit <- full_fit
+    saved_metadata <- full_meta
   } else {
     fit_note <- tr("fit_saved", fit_rds)
     saved_fit <- psobj
@@ -482,12 +594,57 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     message(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
   }
   message(tr("rerun"))
-  if (reuse) {
+  if (reuse && !derived) {
     psobj <- plot_fit
     metadata_table <- contrast_metadata
   }
   invisible(list(output_dir = output_dir, psobj = psobj, metadata = metadata_table,
                  pathway = pathway, plots = output$plots, fit_rds = fit_rds))
+}
+
+.ps_qb_sample_scope <- function(meta, ids, fit_samples, group.by, reuse, use_dialogs, tr) {
+  if (!reuse) {
+    if (use_dialogs && is.null(fit_samples)) {
+      fit_samples <- .ps_qb_fit_samples(meta, group.by, tr)
+    }
+    ids <- .ps_qb_fit_ids(ids, fit_samples, tr)
+    return(list(ids = ids, metadata = meta[ids, , drop = FALSE]))
+  }
+
+  # Limit the group picker to available samples, but keep all fitted IDs for validation.
+  if (use_dialogs && !is.null(group.by)) {
+    unfitted <- setdiff(rownames(meta), ids)
+    if (length(unfitted)) message(tr("unfitted", paste(unfitted, collapse = ", ")))
+    available <- intersect(ids, rownames(meta))
+    meta <- meta[available, , drop = FALSE]
+  }
+  list(ids = ids, metadata = meta)
+}
+
+.ps_qb_split_fit <- function(fit, metadata, args, tr, ask) {
+  grouped <- do.call(ps_group_bulk, c(list(fit = fit, metadata = metadata), args))
+  spec <- attr(grouped, "ps_grouping")
+  n <- table(factor(grouped$ps_group, levels = c("High", "Low")), useNA = "always")
+  high <- if (spec$method == "quartiles") ">=" else ">"
+  variable <- paste(spec$variable, collapse = ", ")
+  if (!is.null(spec$score_method)) variable <- paste(variable, tr(spec$score_method), sep = "\n")
+  label <- sprintf("%s\n%s\nLow <= %s   High %s %s\nHigh (n = %d) - Low (n = %d)\n%s",
+                   variable, tr(spec$method),
+                   format(spec$lower, digits = 7), high, format(spec$upper, digits = 7),
+                   n[1L], n[2L], tr("other_samples", n[3L]))
+  if (ask) .ps_qb_confirm_split(tr, label) else message(label)
+  grouped
+}
+
+.ps_qb_split_table <- function(meta) {
+  spec <- attr(meta, "ps_grouping")
+  result <- data.frame(
+    sample_id = rownames(meta), value = meta$ps_value, group = meta$ps_group,
+    source = spec$source, variable = paste(spec$variable, collapse = ", "),
+    method = spec$method, lower = spec$lower, upper = spec$upper, row.names = NULL
+  )
+  result$score_method <- spec$score_method
+  result
 }
 
 .ps_qb_fit_ids <- function(samples, fit_samples, tr) {
@@ -727,7 +884,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 .ps_qb_comparison <- function(meta, group_column, reference, comparison, paired_by, tr) {
   contrast_levels <- c(reference, comparison)
   selected <- meta[[group_column]] %in% contrast_levels
-  if (any(!selected)) message(tr("other_samples", sum(!selected)))
+  if (any(!selected) && is.null(attr(meta, "ps_grouping"))) {
+    message(tr("other_samples", sum(!selected)))
+  }
   meta <- meta[selected, , drop = FALSE]
   groups <- factor(meta[[group_column]], levels = contrast_levels)
 
@@ -842,7 +1001,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 # Pathway plots and source tables
 
-.ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report) {
+.ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report,
+                                full_fit = psobj, full_meta = metadata, gsea_ids = NULL,
+                                gsea_gene_sets = "fitted") {
   group.by <- options$group.by
   group.1 <- options$group.1
   group.2 <- options$group.2
@@ -889,18 +1050,34 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   for (key in setdiff(options$plots, "basic")) {
     if (key %in% pair_keys && is.null(correlations)) next
+    if (key == "gsea" && length(gsea_ids)) {
+      allow_cancel <- length(options$plots) > 1L
+      id <- .ps_qb_pick_gsea(gsea_ids, output$tables$cc_rank, tr, allow_cancel)
+      if (length(id) && is.null(gsea_gene_sets)) {
+        gsea_gene_sets <- .ps_qb_pick_gsea_sets(tr, allow_cancel)
+      }
+      if (!length(id) || !length(gsea_gene_sets)) {
+        report(tr("skipped", key, tr("cancelled")))
+        next
+      }
+      output$gsea_module <- id
+      output$gsea_gene_sets <- gsea_gene_sets
+    }
     message(tr("exporting", key))
     item <- .ps_qb_attempt(key, tr, report, {
       if (key %in% pair_keys) {
         .ps_qb_correlation(correlations, contrasts, key, language == "zh")
       } else if (key %in% c("cc", "cc_rank")) {
-        .ps_qb_cost(key, psobj, metadata, group.by, group.1, group.2,
+        .ps_qb_cost(key, full_fit, full_meta, group.by, group.1, group.2,
                     paired_by, pathway, contrasts,
-                    language, options$cc_rank_top_n, options$cc_rank_prefilter)
+                    language, options$cc_rank_top_n, options$cc_rank_prefilter,
+                    options$cc_rank_scope %||% "known")
       } else {
         .ps_qb_extra(key, psobj, metadata, group.by, group.1, group.2,
                      paired_by, pathway, language,
-                     markers = if (test == "none") markers, sample_test = test, sample_fdr = fdr)
+                     markers = if (test == "none") markers, sample_test = test,
+                     sample_fdr = fdr, gsea_module = output$gsea_module,
+                     gsea_gene_sets = gsea_gene_sets)
       }
     })
     if (is.null(item)) next
@@ -912,7 +1089,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     }
   }
   if (test != "none") {
-    for (name in intersect(names(output$plots), c("pathway_samples", "pathway_genes", "known_share_samples"))) {
+    sample_plots <- c("pathway_samples", "pathway_genes", "known_share_samples")
+    for (name in intersect(names(output$plots), sample_plots)) {
       output$tables[[paste0(name, "_statistics")]] <- attr(output$plots[[name]], "ps_data", exact = TRUE)
     }
   }
@@ -968,47 +1146,122 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   .ps_qb_view(name, p, view$table, c(6.6, 4.8), notes, view)
 }
 
-.ps_qb_unknown_gsea <- function(psobj, zh) {
+#######################################################
+############## Unknown module annotation ##############
+#######################################################
+
+.ps_qb_gsea_ids <- function(psobj, id, tr) {
   ids <- intersect(names(psobj$fit$unknown_core), ps_pathways(psobj, "unknown"))
+  if (!length(ids)) {
+    if (is.null(id) || identical(unname(id), "all")) return(character())
+    stop(tr("gsea_none"), call. = FALSE)
+  }
+  if (!is.null(id)) {
+    .ps_qb_check_choice(id, c(ids, "all"), "gsea_module", tr)
+    return(id[[1L]])
+  }
   averages <- colMeans(psobj$analysis_activity[, ids, drop = FALSE])
-  averages <- averages[is.finite(averages)]
-  if (!length(averages)) {
-    return(list(notes = if (zh) "\u6ca1\u6709\u53ef\u7528\u4e8e GSEA \u7684 Unknown \u6a21\u5757\u3002" else
-      "No retained Unknown module is available for GSEA."))
+  averages[!is.finite(averages)] <- NA_real_
+  names(averages)[order(-averages, method = "radix")]
+}
+
+.ps_qb_gsea_sets <- function(psobj, gene_sets, tr) {
+  if (!requireNamespace("fgsea", quietly = TRUE)) stop(tr("gsea_install"), call. = FALSE)
+  if (gene_sets == "fitted") {
+    if (!length(psobj$gene_sets)) stop(tr("gsea_sets"), call. = FALSE)
+    return(psobj$gene_sets)
   }
-  id <- names(averages)[which.max(averages)]
-  if (!requireNamespace("fgsea", quietly = TRUE)) {
-    return(list(notes = if (zh) "\u8bf7\u5b89\u88c5 fgsea \u540e\u518d\u4e3a Unknown \u6a21\u5757\u505a GSEA \u6ce8\u91ca\u3002" else
-      "Install fgsea to annotate the Unknown module with GSEA."))
+
+  # Resolve GO once, using the same identifier convention as ps_gsea().
+  source <- psobj$gene_sets_source
+  if (!isTRUE(source$species %in% c("human", "mouse"))) {
+    stop(tr("gsea_species"), call. = FALSE)
   }
-  if (!length(psobj$gene_sets)) {
-    return(list(notes = if (zh) "\u62df\u5408\u5bf9\u8c61\u672a\u4fdd\u5b58\u57fa\u56e0\u96c6\uff0c\u5df2\u8df3\u8fc7 GSEA\u3002" else
-      "GSEA skipped because the fitted gene sets are unavailable."))
-  }
-  result <- ps_gsea(psobj, pathway = id, gene_sets = psobj$gene_sets)
-  tab <- result$table
-  tab$leadingEdge <- vapply(tab$leadingEdge, paste, character(1L), collapse = ";")
-  tab$unknown_module <- rep(id, nrow(tab))
-  notes <- if (zh) {
-    sprintf("GSEA \u6309 %s \u7684 NMF \u8f7d\u8377\u6392\u5e8f\u3002\u8be5\u6a21\u5757\u5728\u5168\u90e8\u5165\u9009\u6837\u672c\u4e2d\u7684\u5e73\u5747 Activity \u6700\u9ad8\u3002\u6b64\u56fe\u4e0d\u6bd4\u8f83\u4e24\u7ec4\u3002", id)
-  } else {
-    sprintf("GSEA ranks genes by NMF loading in %s, the Unknown module with the highest mean Activity across included samples. It does not compare groups.", id)
-  }
-  if (!identical(result$status, "ok")) {
-    if (identical(result$status, "not_evaluable_no_pathways_after_overlap")) {
-      reason <- if (zh) "\u6ca1\u6709\u57fa\u56e0\u96c6\u6ee1\u8db3\u91cd\u53e0\u57fa\u56e0\u6570\u8981\u6c42\u3002" else
-        "No gene set met the overlap size limits."
-    } else {
-      reason <- result$status
-    }
-    notes <- c(notes, paste("GSEA:", reason))
-    result$plot <- NULL
-  }
-  out <- .ps_qb_view("unknown_gsea", result$plot, tab, c(6.8, 4.4), notes)
-  out$tables$unknown_gsea_ranks <- data.frame(
-    unknown_module = rep(id, length(result$ranks)), gene = names(result$ranks),
-    loading = unname(result$ranks)
+  verified <- isTRUE(source$id_type_basis %in% c("msigdbr_column", "user_declared"))
+  type <- if (verified && identical(source$gene_id_type, "ensembl")) "ensembl" else "symbol"
+  tryCatch(
+    .ps_fap_resolve_gene_sets("go:bp", source$species, type, gsea = TRUE)$value,
+    error = function(e) stop(tr("gsea_go_error"), " ", conditionMessage(e), call. = FALSE)
   )
+}
+
+.ps_qb_unknown_gsea <- function(psobj, language, id, gene_sets = "fitted") {
+  tr <- .ps_qb_text(language)
+  batch <- identical(id, "all")
+  ids <- if (batch) .ps_qb_gsea_ids(psobj, NULL, tr) else id
+  if (!length(ids)) return(list(notes = tr("gsea_none")))
+
+  summary <- data.frame(
+    unknown_module = ids, gene_sets = gene_sets, status = "unavailable",
+    tested = 0L, significant = NA_integer_, top_term = NA_character_,
+    NES = NA_real_, FDR = NA_real_
+  )
+  out <- list(plots = list(), tables = list(), sizes = list(), notes = character())
+  if (batch) out$notes <- tr("gsea_batch")
+  sets <- tryCatch(.ps_qb_gsea_sets(psobj, gene_sets, tr), error = identity)
+  if (inherits(sets, "error")) {
+    if (batch) out$tables$unknown_gsea_summary <- summary
+    out$notes <- c(out$notes, conditionMessage(sets))
+    return(out)
+  }
+
+  for (i in seq_along(ids)) {
+    module <- ids[[i]]
+    if (batch) message(tr("gsea_progress", module, i, length(ids)))
+    if (!grepl("^[A-Za-z0-9_]+$", module)) {
+      summary$status[i] <- "invalid_module_id"
+      out$notes <- c(out$notes, tr("skipped", module, tr("gsea_invalid_id")))
+      next
+    }
+    result <- tryCatch(ps_gsea(psobj, pathway = module, gene_sets = sets), error = identity)
+    if (inherits(result, "error")) {
+      summary$status[i] <- "error"
+      out$notes <- c(out$notes, tr("skipped", module, conditionMessage(result)))
+      next
+    }
+
+    key <- if (batch) paste0("unknown_gsea_", module) else "unknown_gsea"
+    tab <- result$table
+    tab$leadingEdge <- vapply(tab$leadingEdge, paste, character(1L), collapse = ";")
+    tab$unknown_module <- rep(module, nrow(tab))
+    out$tables[[key]] <- tab
+    out$tables[[paste0(key, "_ranks")]] <- data.frame(
+      unknown_module = rep(module, length(result$ranks)), gene = names(result$ranks),
+      loading = unname(result$ranks)
+    )
+    if (!batch) out$notes <- tr("gsea_loading", module)
+    if (result$status == "ok") {
+      out$plots[[key]] <- result$plot
+      out$sizes[[key]] <- c(6.8, 4.4)
+    }
+
+    summary$status[i] <- result$status
+    summary$tested[i] <- nrow(tab)
+    evaluable <- is.finite(tab$NES) & is.finite(tab$padj)
+    has_estimate <- any(evaluable)
+    if (nrow(tab) && !has_estimate) summary$status[i] <- "no_evaluable_fdr"
+    if (summary$status[i] != "ok") {
+      reason <- switch(
+        summary$status[i],
+        no_evaluable_fdr = tr("gsea_no_fdr"),
+        not_evaluable_no_pathways_after_overlap = tr("gsea_overlap"),
+        ok_table_plot_failed = tr("gsea_plot_failed", result$parameters$plot_error_message %||% ""),
+        result$parameters$error_message %||% result$status
+      )
+      out$notes <- c(out$notes, paste(module, reason))
+    }
+    if (!has_estimate) next
+
+    # ps_gsea orders each module by adjusted P value, then absolute NES.
+    hits <- which(evaluable & tab$padj < 0.05)
+    summary$significant[i] <- length(hits)
+    if (!length(hits)) next
+    best <- hits[[1L]]
+    summary$top_term[i] <- tab$pathway[best]
+    summary$NES[i] <- tab$NES[best]
+    summary$FDR[i] <- tab$padj[best]
+  }
+  if (batch) out$tables$unknown_gsea_summary <- summary
   out
 }
 
@@ -1083,14 +1336,17 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 .ps_qb_extra <- function(key, psobj, metadata, group.by, group.1, group.2,
                          paired_by, pathway, language, markers = NULL,
-                         sample_test = "none", sample_fdr = FALSE) {
+                         sample_test = "none", sample_fdr = FALSE, gsea_module = NULL,
+                         gsea_gene_sets = "fitted") {
   zh <- identical(language, "zh")
   paired <- !is.null(paired_by)
   if (key %in% c("quadrants", "observed")) {
     return(.ps_qb_market(psobj, metadata, group.by, group.1, group.2, paired,
                          pathway, key == "quadrants", zh))
   }
-  if (key == "gsea") return(.ps_qb_unknown_gsea(psobj, zh))
+  if (key == "gsea") {
+    return(.ps_qb_unknown_gsea(psobj, language, gsea_module, gsea_gene_sets))
+  }
   if (key == "share") {
     effects <- ps_pathway_plot(
       psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
@@ -1174,7 +1430,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 # Keep the original sample axis for both the single target and ranked comparisons.
 .ps_qb_cost <- function(key, psobj, metadata, group.by, group.1, group.2,
                         paired_by, pathway, ranked, language,
-                        top_n = 8L, prefilter = NULL) {
+                        top_n = 8L, prefilter = NULL, scope = "known") {
   key <- match.arg(key, c("cc", "cc_rank"))
   text <- function(en, zh) if (identical(language, "zh")) zh else en
   solve <- function(target) {
@@ -1184,6 +1440,18 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   roles <- psobj$fit$component_roles
   known <- roles$component[roles$role == "known"]
 
+  if (key == "cc_rank" && scope == "known_unknown") {
+    role <- .ps_fap_read_component_roles(psobj$fit, colnames(psobj$analysis_activity))
+    role <- role[role %in% c("known", "unknown")]
+    ids <- names(role)
+    # Use the same aligned group means and complete pairs as the pathway plot.
+    activity <- psobj$analysis_activity[rownames(metadata), ids, drop = FALSE]
+    tab <- .ps_pcon_gene_contrast_table(
+      activity, metadata, group.by, group.2, group.1, paired_by, test = "none"
+    )$table
+    ranked <- data.frame(pathway = tab$gene, plot_delta = tab$delta)
+    return(.ps_qb_cc_rank(ranked, ids, solve, text, top_n, prefilter, unname(role)))
+  }
   if (key == "cc_rank") {
     return(.ps_qb_cc_rank(ranked, known, solve, text, top_n, prefilter))
   }
@@ -1303,18 +1571,20 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
 }
 
-.ps_qb_cc_rank <- function(ranked, known, solve, text, top_n = 8L, prefilter = NULL) {
-  known <- unique(as.character(known))
-  activity <- .ps_qb_activity_order(ranked, known)
+.ps_qb_cc_rank <- function(ranked, programs, solve, text, top_n = 8L, prefilter = NULL,
+                           role = NULL) {
+  programs <- unique(as.character(programs))
+  activity <- .ps_qb_activity_order(ranked, programs)
   eligible <- names(activity)
   selected <- if (is.null(prefilter)) eligible else utils::head(eligible, prefilter)
-  delta <- unname(activity[known])
+  delta <- unname(activity[programs])
   ranks <- data.frame(
-    pathway = known, condition_status = ifelse(is.na(delta), "not_evaluable", "not_selected"),
+    pathway = programs, condition_status = ifelse(is.na(delta), "not_evaluable", "not_selected"),
     condition_reason = ifelse(is.na(delta), "No finite Activity contrast", "Outside Activity prefilter"),
     condition_cost = NA_real_, numerical_lower = NA_real_, numerical_upper = NA_real_,
-    activity_mean_difference = delta, activity_selection_rank = match(known, eligible)
+    activity_mean_difference = delta, activity_selection_rank = match(programs, eligible)
   )
+  if (!is.null(role)) ranks$role <- role
 
   # Keep only the summary of each solve. Write the results back in one pass.
   if (length(selected)) {
@@ -1323,7 +1593,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       .ps_qb_cc_summary(result, target)
     })
     costs <- do.call(rbind, summaries)
-    ranks[match(selected, known), names(costs)] <- costs
+    ranks[match(selected, programs), names(costs)] <- costs
   }
   missing_cost <- ranks$condition_status == "ok" & !is.finite(ranks$condition_cost)
   ranks$condition_status[missing_cost] <- "not_evaluable"
@@ -1335,27 +1605,33 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   ranks <- ranks[order(ranks$cc_rank, ranks$activity_selection_rank), , drop = FALSE]
   n_certified <- sum(certified)
   plotted <- utils::head(ranks, min(top_n, n_certified))
-  counts <- sprintf("%d Known | %d attempted | %d certified | %d shown",
-                    nrow(ranks), length(selected), n_certified, nrow(plotted))
+  scope <- if (is.null(role)) sprintf("%d Known", nrow(ranks)) else
+    sprintf("%d Known + %d Unknown", sum(role == "known"), sum(role == "unknown"))
+  counts <- sprintf("%s | %d attempted | %d certified | %d shown",
+                    scope, length(selected), n_certified, nrow(plotted))
   plots <- NULL
   if (n_certified) {
-    title <- if (is.null(prefilter)) "Known pathways ranked by condition cost" else
-      "Condition cost after screening by absolute mean Activity difference"
+    labels <- .ps_ph_short_component_names(plotted$pathway)
+    title <- "Known pathways ranked by condition cost"
+    if (!is.null(role)) {
+      title <- "Known pathways and Unknown modules ranked by condition cost"
+      labels <- paste0(labels, " [", tools::toTitleCase(plotted$role), "]")
+    }
+    if (!is.null(prefilter)) title <- "Condition cost after screening by absolute mean Activity difference"
     plots <- list(cc_rank = .ps_qb_cc_plot(
       plotted$pathway, plotted$condition_cost, title,
-      "Condition cost (change in residual sum of squares)", counts,
-      labels = .ps_ph_short_component_names(plotted$pathway)
+      "Condition cost (change in residual sum of squares)", counts, labels = labels
     ))
   }
   note <- text(
     paste0("cc_rank.csv: ", counts),
-    sprintf("cc_rank.csv: Known \u901a\u8def %d \u6761 | \u5c1d\u8bd5\u8ba1\u7b97 %d | \u8ba4\u8bc1\u901a\u8fc7 %d | \u5c55\u793a %d",
-            nrow(ranks), length(selected), n_certified, nrow(plotted))
+    sprintf("cc_rank.csv: %s | \u5c1d\u8bd5\u8ba1\u7b97 %d | \u8ba4\u8bc1\u901a\u8fc7 %d | \u5c55\u793a %d",
+            scope, length(selected), n_certified, nrow(plotted))
   )
   if (!is.null(prefilter)) {
     note <- c(note, sprintf(text(
-      "Activity prefilter: up to %d pathways by absolute mean difference.",
-      "\u6309 Activity \u5747\u503c\u5dee\u7684\u7edd\u5bf9\u503c\u9884\u7b5b\u524d %d \u6761\u901a\u8def\u3002"
+      "Activity prefilter: up to %d programs by absolute mean difference.",
+      "\u6309 Activity \u5747\u503c\u5dee\u7684\u7edd\u5bf9\u503c\u9884\u7b5b\u524d %d \u9879\u3002"
     ), prefilter))
   }
   list(plots = plots, tables = list(cc_rank = ranks),
@@ -1427,6 +1703,14 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   })
 }
 
+.ps_qb_quartz <- function() {
+  Sys.info()[["sysname"]] == "Darwin" && isTRUE(capabilities("aqua"))
+}
+
+.ps_qb_quartz_pdf <- function(filename, ...) {
+  grDevices::quartz(type = "pdf", file = filename, ...)
+}
+
 .ps_qb_write_output <- function(output_dir, psobj, aligned, prepared, output, options,
                                 tr, report, get_notes, summary_file, fit_note) {
   stage <- tempfile(".PS_results_", tmpdir = dirname(output_dir))
@@ -1447,6 +1731,10 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   csv(sample_table(psobj$analysis_activity), "Activity")
   csv(sample_table(ps_known_coefficient_share(psobj)), "known_share_percent")
+  if (!is.null(attr(aligned, "ps_grouping"))) {
+    csv(.ps_qb_split_table(aligned), "grouping")
+    aligned[c("ps_value", "ps_group")] <- NULL
+  }
   utils::write.csv(aligned, file.path(stage, "aligned_metadata.csv"),
                    row.names = FALSE, fileEncoding = "UTF-8", na = "")
   for (name in names(output$tables)) {
@@ -1459,7 +1747,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   plots <- output$plots
   dimensions <- output$sizes
-  pdf_device <- if (capabilities("cairo")) {
+  pdf_device <- if (.ps_qb_quartz()) {
+    .ps_qb_quartz_pdf
+  } else if (capabilities("cairo")) {
     grDevices::cairo_pdf
   } else {
     warning("Cairo is unavailable. Some symbols may display incorrectly in PDF output.",
@@ -1499,11 +1789,14 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     }
   }
   writeLines(utils::capture.output(utils::sessionInfo()), file.path(stage, "sessionInfo.txt"))
+  # source() must be able to read the comments in the current locale.
+  record_text <- tr
+  if (is.na(iconv(tr("record_title"), to = ""))) record_text <- .ps_qb_text("en")
   record <- if (is.null(prepared)) {
-    tr("record_reuse")
+    record_text("record_reuse")
   } else {
-    c(tr("record_title"), tr("record_output"), tr("record_seed"),
-      tr("record_sets", psobj$gene_sets_source$source))
+    c(record_text("record_title"), record_text("record_output"), record_text("record_seed"),
+      record_text("record_sets", psobj$gene_sets_source$source))
   }
   record <- c(record, "choices <-", utils::capture.output(dput(options)))
   if (!is.null(prepared)) {

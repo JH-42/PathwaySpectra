@@ -325,7 +325,8 @@ ps_share_stack_plot <- function(result,
 
   p_all <- ggplot2::ggplot(comb, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
     ggplot2::geom_col(na.rm = skip_missing) +
-    ggplot2::scale_fill_manual(values = cols_all, breaks = legend_levels, labels = .ps_ph_short_component_names, name = NULL) +
+    ggplot2::scale_fill_manual(values = cols_all, breaks = legend_levels,
+      labels = .ps_ph_short_component_names, name = NULL) +
     plot_theme
 
   kno2 <- if (denominator == "known") comb else allocation_cat %>%
@@ -355,7 +356,8 @@ ps_share_stack_plot <- function(result,
     show_percent <- is.finite(prop_max) && prop_max <= (1 + sqrt(.Machine$double.eps))
     if (show_percent) scale_factor <- 100
   }
-  unknown_axis <- if (show_percent) "Unknown module proportion (%)" else "Unknown module proportion (input units)"
+  unknown_axis <- if (show_percent) "Unknown module proportion (%)" else
+    "Unknown module proportion (input units)"
 
   unk <- allocation_cat %>%
     dplyr::filter(Category == "Unknown") %>%
@@ -392,7 +394,8 @@ ps_share_stack_plot <- function(result,
   p_unk <- ggplot2::ggplot(unk, ggplot2::aes(x = Group, y = Percentage, fill = Pathway)) +
     ggplot2::geom_col(na.rm = saved_is_percent) +
     ggplot2::scale_y_continuous(limits = c(0, y_upper), expand = ggplot2::expansion(mult = c(0, .02))) +
-    ggplot2::scale_fill_manual(values = pal_unk, breaks = unk_lv, labels = .ps_ph_short_component_names, name = NULL) +
+    ggplot2::scale_fill_manual(values = pal_unk, breaks = unk_lv,
+      labels = .ps_ph_short_component_names, name = NULL) +
     ggplot2::labs(title = "Unknown Module Proportions (per Group)",
                   x = "Group", y = "Percentage (%)") +
     plot_theme
@@ -487,7 +490,8 @@ ps_share_stack_plot <- function(result,
     title = paste("Top", n_top, "Known pathways"), y = known_axis
   )
   out$known_only_100 <- out$known_only_100 + ggplot2::labs(
-    title = if (denominator == "known") "Known pathway composition" else "Composition within selected Known pathways",
+    title = if (denominator == "known") "Known pathway composition" else
+      "Composition within selected Known pathways",
     y = if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)")
   out$unknown <- out$unknown + ggplot2::labs(
     title = if (denominator == "known" && is.null(saved_pm))
@@ -514,7 +518,9 @@ ps_share_stack_plot <- function(result,
     specs <- list(
       allpath = list("Category", "Percentage", known_axis, colors),
       known_only = list("Category", "Percentage", known_axis, colors),
-      known_only_100 = list("Category", "Percentage", if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)", colors),
+      known_only_100 = list("Category", "Percentage",
+        if (denominator == "known") known_axis else "Allocation share within selected Known pathways (%)",
+        colors),
       unknown = list("Pathway", "Percentage", unknown_axis, unk_colors),
       allpath_bar_err = list("Category", "mean_prop", mean_axis, colors),
       allpath_stacked100 = list("Category", "pct_within_cat", "Group share within each program (%)", colors)
@@ -705,7 +711,8 @@ ps_share_stack_plot <- function(result,
     ggplot2::geom_col(ggplot2::aes(fill = .ps_color, alpha = .ps_alpha), width = 0.72) +
     ggplot2::scale_fill_identity() +
     ggplot2::scale_alpha_identity() +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.12)), labels = .ps_ph_format_number) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.12)),
+      labels = .ps_ph_format_number) +
     ggplot2::labs(x = xlab, y = NULL, title = title) +
     plot_theme
   if (nrow(d) && !tolower(item) %in% c("gene", "gene_id", "gene_symbol", "symbol", "entrez", "ensembl")) {
@@ -826,8 +833,10 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
                            pair_use = c("pairwise.complete.obs", "complete.obs"),
                            pair_pathways = NULL, pair_min_n = 3L,
                            heatmap_colors = NULL, plot_theme = theme_yting()) {
-  if (!is.null(pair_matrix) && !missing(proportion_matrix)) stop("Supply either proportion_matrix or pair_matrix, not both.", call. = FALSE)
-  if (is.null(pair_matrix) && missing(proportion_matrix)) stop("Pair mode requires a sample matrix or a saved pair_matrix.", call. = FALSE)
+  if (!is.null(pair_matrix) && !missing(proportion_matrix))
+    stop("Supply either proportion_matrix or pair_matrix, not both.", call. = FALSE)
+  if (is.null(pair_matrix) && missing(proportion_matrix))
+    stop("Pair mode requires a sample matrix or a saved pair_matrix.", call. = FALSE)
   input <- .ps_pcor_correlation_input(
     if (is.null(pair_matrix)) proportion_matrix else NULL, pair_matrix,
     pair_pathways, method, match.arg(pair_use, c("pairwise.complete.obs", "complete.obs")), pair_min_n
@@ -852,7 +861,8 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
 .ps_pcor_correlation_input <- function(x, pair_matrix, pathways, method, use, min_n) {
   provided <- !is.null(pair_matrix)
   input <- if (provided) pair_matrix else x
-  if (!is.matrix(input) || !is.numeric(input)) stop("pair input must be a numeric matrix", call. = FALSE)
+  if (!is.matrix(input) || !is.numeric(input))
+    stop("pair input must be a numeric matrix", call. = FALSE)
   ids <- colnames(input)
   if (is.null(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) {
     stop("pair input must have unique, non-missing pathway column names", call. = FALSE)
@@ -878,7 +888,8 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
       stop("pair_matrix must be symmetric, including its missing-value pattern", call. = FALSE)
     }
     diagonal <- diag(input)
-    if (any(is.finite(diagonal) & abs(diagonal - 1) > 1e-10)) stop("pair_matrix diagonal must be one or NA", call. = FALSE)
+    if (any(is.finite(diagonal) & abs(diagonal - 1) > 1e-10))
+      stop("pair_matrix diagonal must be one or NA", call. = FALSE)
     input <- input[selected, selected, drop = FALSE]
     return(list(matrix = input, filter = filter, source = "provided_matrix",
                   n_samples = NA_integer_, sample_ids = NULL, sample_indices = NULL,
@@ -1103,7 +1114,8 @@ ps_diff_plot <- function(
   mat <- if (unified) {
     if (use == "proportion") ps_known_coefficient_share(result) else result$analysis_activity
   } else {
-    if (use == "proportion" && !within_known) .ps_pcom_saved_proportions(result) else result$raw_activity_matrix
+    if (use == "proportion" && !within_known)
+      .ps_pcom_saved_proportions(result) else result$raw_activity_matrix
   }
   if (is.null(mat)) {
     if (!unified && use == "proportion" && within_known)
@@ -1179,7 +1191,8 @@ ps_diff_plot <- function(
 
   if (!is.null(pathways)) {
     keep <- intersect(colnames(Delta), pathways)
-    if (length(keep) == 0) stop("none of the specified pathways found in matrix colnames", call. = FALSE)
+    if (length(keep) == 0)
+      stop("none of the specified pathways found in matrix colnames", call. = FALSE)
     Delta <- Delta[, keep, drop = FALSE]
   } else {
     score <- colSums(abs(Delta), na.rm = TRUE)

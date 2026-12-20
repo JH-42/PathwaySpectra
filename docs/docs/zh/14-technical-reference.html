@@ -282,7 +282,7 @@ save_view(p, &quot;pathway_delta_violin&quot;)</code></pre>
 <details class="reference-topic">
 <summary><h2 id="6-在不改动已拟合通路的前提下查看基因">6. 在不改动已拟合通路的前提下查看基因</h2></summary>
 <p><a id="tutorial-section-07"></a> <a id="6-inspect-genes-without-changing-the-fitted-pathway"></a> <a id="6-查看模块内部基因"></a></p>
-<p>默认的基因检验使用 limma。缺少该包时，在 R Console 运行 <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>。</p>
+<p>下例用 Wilcoxon 检验。limma 是默认检验。使用 limma 或 edgeR 时，部分版本还需 <code>statmod</code>。<a href="01-installation.html#marker-packages">按所选方法安装</a>。</p>
 <p>只需用 <code>ps_find_markers()</code> 计算一次，即可将同一结果复用于棒棒糖图和箱线图，切换图表不会重新运行 DE。limma 会拟合 PathwaySpectra 保留的每一个表达基因（trend+robust）。edgeR 则需要原始计数，并在完整计数背景下建模。默认情况下，BH 校正覆盖 PathwaySpectra 保留的所有可检验基因。若使用 <code>adjustment_scope="selected"</code>，报告时写明 FDR 的范围是所选基因。详见<a href="26-my-data-workflow.html#gene-tests">四种方法</a>。</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = group_column,
   group.2 = reference_group, group.1 = comparison_group,
@@ -631,7 +631,7 @@ ggplot2::ggsave(file.path(figure_folder, &quot;figure.pdf&quot;), plot = p,
 <details class="reference-topic">
 <summary><h2 id="效应量区间与基因检验">15. 效应量、区间与基因检验</h2></summary>
 <p><a id="effects-and-tests"></a> <a id="effects-intervals-and-gene-tests"></a> <a id="效应区间与基因检验"></a></p>
-<p>通路棒棒糖图默认使用 Wilcoxon 检验进行组间比较，表型图默认使用 Pearson 相关评估关联，两者默认都显示未经多重检验校正的 P 值。分析基因时，请先运行 <code>ps_find_markers()</code>（默认方法需要 limma，可运行 <code>BiocManager::install("limma", ask = FALSE, update = FALSE)</code>），基因图则默认以 BH q 值展示已保存的结果。若只需不含 P 值或 q 值的描述性基因结果，请使用 <code>method="none"</code>。</p>
+<p>通路棒棒糖图默认使用 Wilcoxon 检验进行组间比较，表型图默认使用 Pearson 相关评估关联，两者默认都显示未经多重检验校正的 P 值。分析基因时，请先安装<a href="01-installation.html#marker-packages">基因检验所需的包</a>，再运行 <code>ps_find_markers()</code>。基因图默认以 BH q 值展示已保存的结果。若只需不含 P 值或 q 值的描述性基因结果，请使用 <code>method="none"</code>。</p>
 <p>小样本情况下，图形标签使用 Hedges’ g，表格仍同时保留 d，配对效应则基于参与者内部的差值计算。反演非中心 t 分布可得到总体标准化效应量的 95% 置信区间。该区间对 d 和 g 相同且不作多重检验校正，前提是独立分组服从正态分布且方差齐性，或配对差值服从正态分布。在通路图上，点的大小仍以原始单位表示 <code>abs(plot_delta)</code>。详见<a href="26-my-data-workflow.html#gene-tests">定义与计数 DE 路线</a>。关于 Activity、Share 和 α，见<a href="20-model-and-estimands.html">模型与估计目标</a>。</p>
 </details>
 <hr />

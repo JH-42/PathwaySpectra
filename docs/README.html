@@ -11,7 +11,7 @@
 <p>When pathways share genes, PathwaySpectra estimates their contributions jointly.</p>
 <p><a href="assets/concepts-en.png" data-image-zoom aria-haspopup="dialog"><img src="assets/concepts-en.png" width="560" alt="What Activity, Share, condition cost and α mean"></a></p>
 <h2 id="installation">Installation</h2>
-<p>We recommend R 4.6.</p>
+<p>We recommend R 4.6. Before installing from GitHub, set up <a href="docs/en/01-installation.html#manual-installation-on-windows">Rtools on Windows</a>, <a href="docs/en/01-installation.html#mac-dialogs">Command Line Tools on macOS</a> or <a href="docs/en/01-installation.html#linux">build tools on Linux</a>.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
@@ -19,17 +19,20 @@ library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <p>To export plots as <strong>editable PowerPoint slides (.pptx)</strong>, run this once.</p>
 <pre class="r"><code>install.packages(&quot;export&quot;)</code></pre>
-<p>If installation needs extra steps on <a href="docs/en/01-installation.html#manual-installation-on-windows">Windows</a>, <a href="docs/en/01-installation.html#manual-installation-on-macos">macOS</a> or <a href="docs/en/01-installation.html#linux">Linux</a>, see the installation tutorial.</p>
+
 <a id="usage"></a>
 <h2 id="quick-start">Quick start</h2>
 <p>Run this command in an interactive R session.</p>
 <pre class="r"><code>PathwaySpectra::ps_quick_bulk()</code></pre>
-<p>Select the expression matrix and sample table. All samples are fitted together by default, and you choose two groups when plotting.</p>
+<p>Select your expression matrix and sample table. Compare existing groups or <a href="docs/en/bulk-grouping.html">define high and low groups by gene expression or a numeric trait</a>. All samples are fitted together by default.</p>
+<p>On a Mac, open R.app to use the native dialogs without XQuartz.</p>
 <img src="assets/quick-bulk/en/05-reference.png" alt="Choosing the reference group in PathwaySpectra" />
 <h2 id="optional-packages">Optional packages</h2>
+<p>To annotate Unknown modules with GSEA, <a href="docs/en/01-installation.html#install-fgsea">install fgsea</a>.</p>
 <p>On Windows, if export, flextable, gdtools or Seurat fails to install, try the precompiled packages.</p>
 <pre class="r"><code>install.packages(c(&quot;officer&quot;, &quot;flextable&quot;, &quot;export&quot;), type = &quot;binary&quot;)
 install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;binary&quot;)</code></pre>
 <h2 id="citation-and-support">Citation and support</h2>
 <p>Run <code>citation("PathwaySpectra")</code> to see how to cite the package. Report problems on <a href="https://github.com/JH-42/PathwaySpectra/issues">GitHub Issues</a>. PathwaySpectra is distributed under the <a href="LICENSE">GPL-3.0 license</a>.</p>
+<p><a href="docs/en/release-notes.html">What’s new in 1.1.0</a></p>
 </main></body></html>

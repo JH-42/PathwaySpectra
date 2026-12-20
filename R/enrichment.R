@@ -668,7 +668,9 @@ ps_gsea <- function(
     ggplot2::geom_vline(
       xintercept = 0, linetype = 2, colour = "#8C939D", linewidth = .35
     ) +
-    ggplot2::scale_colour_manual(values = pal, labels = c(up = "Positive NES", down = "Negative NES", neutral = "Zero NES"),
+    ggplot2::scale_colour_manual(
+      values = pal,
+      labels = c(up = "Positive NES", down = "Negative NES", neutral = "Zero NES"),
       guide = if (length(shown_directions) > 1L) "legend" else "none") +
     ggplot2::scale_alpha_manual(
       values = c(

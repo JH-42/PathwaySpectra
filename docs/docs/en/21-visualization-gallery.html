@@ -355,6 +355,8 @@ ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &
 <p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in unknown module 1" width="663"></p>
 <p>Use genes with high weights to explore the module’s possible functions. MYC Targets V1 ranks first here (NES = 1.692).</p>
 <p>Tied scores for 23.93% of genes can affect the enrichment ranking.</p>
+<p>This example uses the first module in ID order. To annotate another module, copy its ID from the <code>pathway</code> column in the combined <code>cc_rank.csv</code> table. To check them all, choose <strong>All Unknown modules</strong> in <a href="../../articles/quick-bulk-en.html#unknown-gsea">batch export</a> and open <code>unknown_gsea_summary.csv</code>.</p>
+<p>If <code>top_term</code> is <code>NA</code>, check <code>significant</code>. A count of 0 means no evaluable term had FDR &lt; 0.05. <code>NA</code> means the count is unavailable. See <code>status</code> and <code>output_summary.txt</code> for details.</p>
 <pre class="r"><code>unknown_id &lt;- sort(ps_pathways(psobj, &quot;unknown&quot;), method = &quot;radix&quot;)[[1L]]
 ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
 <p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>

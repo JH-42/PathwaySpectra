@@ -71,6 +71,7 @@ stopifnot(!anyDuplicated(colnames(counts)), setequal(colnames(counts), rownames(
 <p>CSV 文件的第一列保存细胞条形码，读入后会作为行名，因此 <code>metadata</code> 中的每一行都对应一个细胞。这两行代码合起来用于校验条形码。如果 CSV 文件中存在重复的条形码，由于行名必须唯一，<code>read.csv()</code> 会直接报错并停止运行。如果表达矩阵中存在重复条形码，或者矩阵与元数据中的细胞列表并非完全一致，第二行代码就会报错并停止运行。</p>
 <p><a id="step-4-preprocess"></a></p>
 <h3 id="第-4-步预处理">第 4 步：预处理</h3>
+<p>Seurat 官方教程　<a href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">PBMC 3K 单样本分析</a></p>
 <pre class="r"><code>seu &lt;- CreateSeuratObject(counts = counts, project = &quot;PBMC3k&quot;, min.cells = 0, min.features = 0, meta.data = metadata[colnames(counts), , drop = FALSE])
 seu[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(seu, pattern = &quot;^MT-&quot;)
 seu &lt;- subset(seu, subset = nFeature_RNA &gt; 200 &amp; nFeature_RNA &lt; 2500 &amp; percent.mt &lt; 5)</code></pre>

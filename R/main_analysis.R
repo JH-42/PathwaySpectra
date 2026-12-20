@@ -111,7 +111,7 @@
   out <- Matrix::Matrix(counts, sparse = TRUE) %*%
     Matrix::Diagonal(x = as.numeric(scale_factor) / as.numeric(lib))
   dimnames(out) <- dimnames(counts)
-  out@x <- log2(out@x + 1)
+  out@x <- .ps_pp_log2(out@x + 1)
   out
 }
 
@@ -141,7 +141,7 @@
   if (length(shared_solver)) {
     observed <- Matrix::Matrix(counts[shared_solver, , drop = FALSE], sparse = TRUE) %*%
       Matrix::Diagonal(x = as.numeric(scale_factor) / as.numeric(library_size))
-    observed@x <- log2(observed@x + 1)
+    observed@x <- .ps_pp_log2(observed@x + 1)
     if (identical(shared_solver, solver_genes) &&
         inherits(expression, "dgCMatrix") && inherits(observed, "dgCMatrix")) {
       # Match sparse count rows to the dictionary's gene order.
@@ -482,7 +482,13 @@
     input_scale = c("raw_counts", "log_expression"),
     reactome = FALSE
 ) {
-  if (reactome) message("Reactome: fitting with this preset is very slow and can take hours.")
+  if (reactome && !isTRUE(getOption("PathwaySpectra.experimental_sparse_active", FALSE))) {
+    message(
+      "Reactome fits can take longer with the default NNLS solver. ",
+      "To try the faster sparse solver, set ",
+      "options(PathwaySpectra.experimental_sparse_active = TRUE) before fitting."
+    )
+  }
   input_scale <- match.arg(input_scale)
   fixed_recipe_requested <- list(tau=tau,min_core_genes=min_core_genes,
                                  dedup_jaccard=dedup_jaccard)
@@ -507,12 +513,15 @@
   )
   solver_genes <- rownames(counts)[detection$pass[rownames(counts)]]
   if (length(solver_genes) < max(10L, min_core_genes)) {
-    stop("At least ", max(10L, min_core_genes), " genes must pass detection QC. ", length(solver_genes), " passed.", call. = FALSE)
+    stop("At least ", max(10L, min_core_genes), " genes must pass detection QC. ",
+         length(solver_genes), " passed.", call. = FALSE)
   }
-  known_active <- lapply(known_identity, intersect, y = solver_genes)
+  known_active <- .ps_gs_map(known_identity, solver_genes)
   inactive_known <- names(known_active)[!lengths(known_active)]
   known_active <- known_active[lengths(known_active) > 0L]
-  if (!length(known_active)) stop("No Known pathway has genes passing detection QC. Checked ", length(known_identity), " pathways.", call. = FALSE)
+  if (!length(known_active))
+    stop("No Known pathway has genes passing detection QC. Checked ",
+         length(known_identity), " pathways.", call. = FALSE)
 
   normalized_all <- if (identical(input_scale, "raw_counts")) {
     .ps_fd_log_cpm(counts, scale_factor = 1e6)
@@ -533,7 +542,8 @@
     discovery_genes <- setdiff(discovery_genes, excluded_nmf)
   }
   if (length(discovery_genes) < max(5L, min_core_genes)) {
-    stop("At least ", max(5L, min_core_genes), " genes must remain for NMF discovery. ", length(discovery_genes), " remain.", call. = FALSE)
+    stop("At least ", max(5L, min_core_genes), " genes must remain for NMF discovery. ",
+         length(discovery_genes), " remain.", call. = FALSE)
   }
   discovery_expression <- solver_expression[discovery_genes, , drop = FALSE]
   rank <- .ps_fd_select_rank(discovery_expression, k)
@@ -553,10 +563,12 @@
     num_cores = as.integer(num_cores)
   )
   nmf_threads <- nmf$backend_ncores_passed
+  nmf_backend <- nmf$backend
+  nmf$backend <- NULL
   nmf$backend_ncores_passed <- NULL
   rm(discovery_expression)
   invisible(gc())
-  known_discovery <- lapply(known_active, intersect, y = discovery_genes)
+  known_discovery <- .ps_gs_map(known_active, discovery_genes)
   known_discovery <- known_discovery[lengths(known_discovery) > 0L]
   novelty <- .ps_gs_match_unknown_modules(
     nmf_gene_sets = nmf$gene_sets,
@@ -587,12 +599,17 @@
     solver_genes,
     unique(c(known_active_union, unlist(unknown_core, use.names = FALSE)))
   )
-  if (!length(background_genes)) stop("No genes remain for Background_noncore after assigning ", length(solver_genes), " solver genes.", call. = FALSE)
+  if (!length(background_genes))
+    stop("No genes remain for Background_noncore after assigning ",
+         length(solver_genes), " solver genes.", call. = FALSE)
   if (reactome) {
     started <- proc.time()[["elapsed"]]
-    cleanup <- .ps_r_reduce_reactome(known_active)
+    cleanup <- .ps_fd_cached("reactome", known_active, function() {
+      .ps_r_reduce_exact(known_active, fallback = .ps_r_reduce_reactome)
+    })
     known_active <- cleanup$known
-    merged_identity <- lapply(cleanup$merged_groups, function(group) unique(unlist(known_identity[group], use.names = FALSE)))
+    merged_identity <- lapply(cleanup$merged_groups, function(group)
+      unique(unlist(known_identity[group], use.names = FALSE)))
     known_identity <- c(known_identity, merged_identity)
     cleanup$known <- NULL
     cleanup$seconds <- proc.time()[["elapsed"]] - started
@@ -604,29 +621,12 @@
   }
   combined <- c(known_active, unknown_core, list(Background_noncore = background_genes))
   if (anyDuplicated(names(combined))) stop("combined dictionary names are not unique")
-  dictionary <- .ps_da_build_dictionary(
-    combined, solver_genes, overlap_alpha = overlap_alpha
-  )
+  dictionary <- .ps_fd_checked_dictionary(combined, solver_genes, overlap_alpha)
   overlap_counts <- attr(dictionary, "overlap_counts")
-  preflight_singular <- svd(as.matrix(dictionary), nu = 0, nv = 0)$d
-  preflight_tolerance <- max(dim(dictionary)) * max(preflight_singular) *
-    .Machine$double.eps
-  if (sum(preflight_singular > preflight_tolerance) != ncol(dictionary)) {
-    stop("The dictionary is rank deficient. ", sum(preflight_singular > preflight_tolerance), " of ", ncol(dictionary), " columns are independent. ",
-         "See the Reactome details in ?ps_fit_bulk. ",
-         "Nested collections such as GO cannot be fit directly when their columns are linearly dependent.", call. = FALSE)
-  }
   # Reclaim discovery intermediates before fitting Activity.
   invisible(gc())
   nnls_blocks <- .ps_fd_split_nnls_blocks(solver_expression)
-  direct_activity <- .ps_fd_fit_nnls_blocks(
-    solver_expression, nnls_blocks,
-    function(expression) .ps_fd_solve_direct_nnls(
-      expression, dictionary, num_cores = num_cores, return_provenance = TRUE,
-      allow_fallback = FALSE
-    ),
-    "nnls_provenance", "backend", "bppnnls"
-  )
+  direct_activity <- .ps_fd_direct_blocks(solver_expression, nnls_blocks, dictionary, num_cores)
   direct_nnls_provenance <- attr(direct_activity, "nnls_provenance")
   attr(direct_activity, "nnls_provenance") <- NULL
   contribution <- .ps_da_contribution_mass(direct_activity, dictionary)
@@ -761,9 +761,14 @@
     provenance = list(
       api = "ps_tau_sc_fit",
       solver_revision = as.character(utils::packageVersion("PathwaySpectra")),
+      nmf_backend = nmf_backend,
       direct_nnls = direct_nnls_provenance,
       nnls_rhs_block_sizes = lengths(nnls_blocks),
-      native_nnls_threads = .ps_sw_solver_threads("bppnnls", num_cores),
+      native_nnls_threads = if (identical(direct_nnls_provenance$backend, "sparse_active")) {
+        list(backend = "sparse_active", requested = num_cores, workers = 1L)
+      } else {
+        .ps_sw_solver_threads("bppnnls", num_cores)
+      },
       fixed_parameters = list(
         tau = list(status = "fixed", value = 0.08,
           requested_value = fixed_recipe_requested$tau, execution_value = tau,

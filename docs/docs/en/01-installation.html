@@ -8,31 +8,36 @@
 <p><a id="recommended-install"></a> <a id="tutorial-section-09"></a></p>
 <a id="install-pathwayspectra"></a>
 <a id="github-install"></a> <a id="install-from-github"></a> <a id="installing-from-github"></a>
-<p>Install <a href="https://www.r-project.org/">R</a> (4.6 recommended). RStudio is optional. On Linux, check the <a href="#linux">system requirements</a> first.</p>
+<p>Install <a href="https://www.r-project.org/">R</a> (4.6 recommended). RStudio is optional. Both GitHub and local source installations require build tools. Choose your operating system below.</p>
 <details>
-<summary>Installing R on Windows or macOS</summary>
+<summary>Installing R on Windows</summary>
 <p><a id="tutorial-section-03"></a> <a id="manual-windows-installation"></a></p>
 <h2 id="manual-installation-on-windows">Manual installation on Windows</h2>
 <ol type="1">
 <li>Go to <a href="https://cran.r-project.org/bin/windows/base/">CRAN’s Windows R page</a>.</li>
 <li>Click <strong>Download R … for Windows</strong> and save the <code>.exe</code> installer.</li>
 <li>Open the installer and accept the defaults.</li>
-<li>Open R or RStudio.</li>
+<li>Install <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a> for your version of R, then open R or RStudio.</li>
 </ol>
+</details>
+<details>
+<summary>Set up R and native dialogs on a Mac</summary>
 <p><a id="tutorial-section-04"></a> <a id="manual-macos-installation"></a></p>
 <h2 id="manual-installation-on-macos">Manual installation on macOS</h2>
-<ol type="1">
+<ol id="mac-dialogs" type="1">
 <li>Check your chip and system version under <strong>Apple menu → About This Mac</strong>.</li>
 <li>Download a compatible <code>.pkg</code> from <a href="https://cran.r-project.org/bin/macosx/">CRAN’s macOS page</a>. Choose <strong>arm64</strong> for Apple silicon or <strong>x86_64</strong> for Intel.</li>
-<li>Open the <code>.pkg</code> and install R.</li>
+<li>Install R, then run <code>xcode-select --install</code> in Terminal to install <a href="https://mac.r-project.org/tools/">Apple’s Command Line Tools</a>.</li>
+<li>Open R.app or RStudio and run the <a href="#package-install">installation commands below</a> in the Console. Then run <code>PathwaySpectra::ps_quick_bulk(language = "en")</code>.</li>
 </ol>
-<p>On Linux, follow <a href="https://cran.r-project.org/bin/linux/">CRAN’s distribution-specific instructions</a> and check that the required dependencies support your versions of R and Bioconductor.</p>
+<p>The native dialogs work on your Mac desktop without XQuartz. Over SSH, follow the prompts in the console.</p>
 </details>
 <details>
 <summary>Linux setup before installation (apt or conda)</summary>
-<p id="linux"><strong>Ubuntu or Debian with sudo.</strong> Follow the CRAN instructions for <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu</a> or <a href="https://cran.r-project.org/bin/linux/debian/">Debian</a> to add the R apt repository first so that apt installs R 4.6.x. Run the following command in a terminal, then run the R commands below. This route was tested on Ubuntu 24.04.</p>
+<p>Installing from source on Linux requires C and C++ compilers and <code>make</code>. Follow <a href="https://cran.r-project.org/bin/linux/">CRAN’s instructions for your distribution</a> and check that your R and Bioconductor versions support the packages you need.</p>
+<p id="linux"><strong>Ubuntu or Debian with sudo.</strong> Follow the CRAN instructions for <a href="https://cran.r-project.org/bin/linux/ubuntu/">Ubuntu</a> or <a href="https://cran.r-project.org/bin/linux/debian/">Debian</a> to add the R apt repository first so that apt installs R 4.6.x. Run the following command in a terminal, then run the R commands below.</p>
 <pre class="bash"><code>sudo apt-get install -y r-base r-base-dev cmake git libuv1-dev libcurl4-openssl-dev libssl-dev libxml2-dev libfontconfig1-dev libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev libwebp-dev libhdf5-dev libhwloc-dev</code></pre>
-<p><strong>Conda without sudo.</strong> Run these commands in Bash. Allow about 2.9 GB in your home directory. This route was tested on Ubuntu 24.04.</p>
+<p><strong>Conda without sudo.</strong> Run these commands in Bash. Allow about 2.9 GB in your home directory.</p>
 <pre class="bash"><code>curl -fsSLo Miniforge3.sh &quot;https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh&quot;
 bash Miniforge3.sh -b -p &quot;$HOME/miniforge3&quot;
 eval &quot;$(&quot;$HOME/miniforge3/bin/conda&quot; shell.bash hook)&quot;
@@ -40,16 +45,16 @@ conda create -y -n ps -c conda-forge --override-channels r-base=4.6 compilers ma
 conda activate ps
 Rscript -e &#39;options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;)); install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;)); BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)&#39;
 Rscript -e &#39;library(PathwaySpectra); packageVersion(&quot;PathwaySpectra&quot;)&#39;</code></pre>
-<p>Install the R dependencies for PathwaySpectra in R as shown above and avoid <code>conda install r-rcppplanc</code> because NMF with the prebuilt conda-forge package we tested (<code>2.0.16 r45h1fcd065_0</code>) did not use the random seed set in R and produced different results from the tutorial.</p>
+<p>Install PathwaySpectra and its dependencies from within R in this environment.</p>
 <p>Run <code>conda activate ps</code> before each session. To make conda available in new terminals, run <code>"$HOME/miniforge3/bin/conda" init bash</code> once. Keep system R and conda R in separate terminals. R builds packages from source in this environment. To compile in parallel, set <code>options(Ncpus = 4)</code> at the start of the R installation command. <code>Rscript</code> can return exit code 0 even if a package fails to install, so use the final <code>library(PathwaySpectra)</code> command to check that the package loads.</p>
 </details>
-<p>Run this block in the R Console. Skip it if you used the conda commands above, which already install and load PathwaySpectra.</p>
+<p id="package-install">Run this block in the R Console. Skip it if you used the conda commands above, which already install and load PathwaySpectra.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
-<aside>When the last line prints <code>1.0.0.1</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
+<aside>When the last line prints <code>1.1.0</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
 <details>
 <summary>Where is the Console? Using R with or without RStudio</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -118,7 +123,7 @@ Screenshots of the download page, RStudio, the file chooser and the R Console
 <img src="../../assets/getting_started_ui/03_file_choose.png" alt="File chooser launched from the R Console" />
 <figcaption aria-hidden="true">File chooser launched from the R Console</figcaption>
 </figure>
-<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.0.0.1.tar.gz</code> in the same window.</p>
+<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.1.0.tar.gz</code> in the same window.</p>
 <figure>
 <img src="../../assets/getting_started_ui/04_r_console_en.png" alt="R Console upon startup" />
 <figcaption aria-hidden="true">R Console upon startup</figcaption>
@@ -156,8 +161,8 @@ install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;b
 <td><code>Seurat</code> and <code>SeuratObject</code>, detailed in the <a href="../../reader_stage/docs/en/07-single-cell-10x.html">single-cell analysis tutorial</a> and <a href="08-spatial-10x.html">spatial analysis tutorial</a></td>
 </tr>
 <tr>
-<td>Gene-level tests with the default method (<a href="14-technical-reference.html">Chapter 14</a>, <a href="26-my-data-workflow.html#gene-tests">Chapter 26</a>)</td>
-<td><code>limma</code></td>
+<td>Gene tests with <a href="26-my-data-workflow.html#gene-tests"><code>ps_find_markers()</code></a></td>
+<td><code>limma</code> (default) or <code>edgeR</code> (raw counts). Some versions also need <a href="#marker-packages"><code>statmod</code></a>.</td>
 </tr>
 <tr>
 <td>Gene-set enrichment (<a href="13-real-data-workflow.html">Chapters 13</a>, <a href="14-technical-reference.html">14</a> and <a href="21-visualization-gallery.html">21</a>)</td>
@@ -166,6 +171,10 @@ install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;b
 <tr>
 <td>Gallery scripts (<a href="21-visualization-gallery.html">Chapters 21</a> and <a href="22-single-cell-visualization.html">22</a>)</td>
 <td><code>ragg</code> and <code>openssl</code>. The Chapter 21 script also uses <code>digest</code> and <code>Matrix</code>.</td>
+</tr>
+<tr>
+<td>Combined condition cost figures (<a href="29-condition-cost.html">Chapter 29</a>)</td>
+<td><code>install.packages(c("patchwork", "ragg", "export"))</code></td>
 </tr>
 <tr>
 <td>Single-cell aggregation with <code>supercell = TRUE</code> (<a href="17-run-ps.html">Chapter 17</a> and the <a href="../../reader_stage/docs/en/kang-multi-donor.html">Kang tutorial</a>)</td>
@@ -185,12 +194,17 @@ R version and dependencies for installing from a local source archive
 </details>
 <p>If needed, choose your institution’s CRAN mirror and set its Bioconductor mirror with <code>options(BioC_mirror = "...")</code>.</p>
 <p>For <code>RcppPlanc</code> errors, see its <a href="https://github.com/welch-lab/RcppPlanc#installation">upstream installation instructions</a>. Source builds may require <a href="https://cran.r-project.org/bin/windows/Rtools/">Rtools</a> on Windows or compiler tools on macOS.</p>
-<p>For the enrichment figures in the <a href="13-real-data-workflow.html">Riaz pretreatment exercise (Chapter 13)</a>, also install <code>fgsea</code>.</p>
+<p id="marker-packages">For robust gene tests in <code>ps_find_markers()</code>, use the command for your method if any required packages are missing.</p>
+<ul>
+<li>limma · <code>BiocManager::install(c("limma", "statmod"), ask = FALSE, update = FALSE)</code></li>
+<li>edgeR · <code>BiocManager::install(c("edgeR", "statmod"), ask = FALSE, update = FALSE)</code></li>
+</ul>
+<p id="install-fgsea">Install <code>fgsea</code> to annotate Unknown modules or draw the <a href="13-real-data-workflow.html">Riaz enrichment plots in Chapter 13</a>.</p>
 <pre class="r"><code>BiocManager::install(&quot;fgsea&quot;, ask = FALSE, update = FALSE)</code></pre>
 </details>
 <details>
 <summary>R versions, raw counts and Hallmark gene sets</summary>
-<p>We recommend R 4.6. PathwaySpectra was developed with R 4.3.1 and tested with R 4.6.2 on Windows and Linux. PathwaySpectra uses edgeR to process raw counts.</p>
+<p>Raw counts require <code>edgeR</code>.</p>
 <p>The <code>hallmark</code> preset uses msigdbr and may need internet access on first use. The <a href="../../articles/home-en.html#example-hallmark-sets">homepage example</a> includes a fixed copy. Some symbols have changed between releases, including <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 to RIGI</a>. In the examples we checked, the leading pathways were similar. Small differences can change the sign or quadrant of a pathway with α close to zero.</p>
 </details>
 <p><a id="source-backup"></a></p>
@@ -199,11 +213,11 @@ R version and dependencies for installing from a local source archive
 <summary>
 Install from a local archive
 </summary>
-<p><a href="../../dist/PathwaySpectra_1.0.0.1.tar.gz">Open the included source archive</a> or <a href="https://jh-42.github.io/PathwaySpectra/dist/PathwaySpectra_1.0.0.1.tar.gz">download it from the tutorial site</a>. After cloning the repository, run the code below from its root. The archive is in <code>docs/dist/</code>. If you saved it elsewhere, use its full path or select it with <code>archive &lt;- file.choose()</code>.</p>
-<p>Keep the <code>.tar.gz</code> extension. Installing from this file does not require access to the PathwaySpectra GitHub repository. If you have missing dependencies, R may download them from CRAN or Bioconductor. The last install line adds <code>edgeR</code> for raw counts.</p>
+<p><a href="../../dist/PathwaySpectra_1.1.0.tar.gz" download>Download the source archive</a> and keep the <code>.tar.gz</code> extension. If you unpacked the offline tutorial, select the archive in <code>docs/dist</code>.</p>
+<p>You need the build tools listed above. R may connect to the internet to install missing dependencies.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
-archive &lt;- &quot;docs/dist/PathwaySpectra_1.0.0.1.tar.gz&quot;
+archive &lt;- file.choose()
 remotes::install_local(archive, dependencies = NA, upgrade = &quot;never&quot;,
   build = FALSE, repos = BiocManager::repositories())
 BiocManager::install(&quot;edgeR&quot;, ask = FALSE, update = FALSE)

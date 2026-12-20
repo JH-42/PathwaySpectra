@@ -26,7 +26,8 @@
   }, error = function(e) {
     if (inherits(e, "ps_native_control_error") && !inherits(e, "ps_native_worker_exit")) stop(e)
     list(value = NULL, error = conditionMessage(e), kkt = NULL,
-         reason = if (inherits(e, "ps_native_worker_exit")) "NATIVE_WORKER_EXIT" else "BACKEND_OR_VALIDATION_FAILURE")
+         reason = if (inherits(e, "ps_native_worker_exit")) "NATIVE_WORKER_EXIT" else
+           "BACKEND_OR_VALIDATION_FAILURE")
   })
 }
 
@@ -49,7 +50,7 @@
 # Accumulate gene overlap counts before weighting each row of the binary dictionary.
 .ps_da_build_dictionary <- function(gene_sets, genes, overlap_alpha = 0) {
   genes <- as.character(genes)
-  hits <- lapply(gene_sets, function(x) intersect(as.character(x), genes))
+  hits <- .ps_gs_map(gene_sets, genes)
   keep <- lengths(hits) > 0L
   if (!any(keep)) {
     stop("No pathway has a matching gene in the expression matrix.")
@@ -287,6 +288,34 @@
   out
 }
 
+#######################################################
+############## Direct NNLS fitting ####################
+#######################################################
+
+.ps_fd_direct_blocks <- function(expression, blocks, dictionary, num_cores) {
+  sparse_error <- NULL
+  if (isTRUE(getOption("PathwaySpectra.experimental_sparse_active", FALSE))) {
+    attempt <- tryCatch(.ps_fd_sparse_blocks(expression, blocks, dictionary), error = identity)
+    if (!inherits(attempt, "error")) return(attempt)
+    sparse_error <- conditionMessage(attempt)
+    warning("Reverting to direct PS NNLS: ", sparse_error, call. = FALSE)
+  }
+
+  # Retry all blocks together so a fit never mixes solvers.
+  activity <- .ps_fd_fit_nnls_blocks(
+    expression, blocks,
+    function(x) .ps_fd_solve_direct_nnls(
+      x, dictionary, num_cores = num_cores, return_provenance = TRUE,
+      allow_fallback = FALSE
+    ),
+    "nnls_provenance", "backend", "bppnnls"
+  )
+  if (!is.null(sparse_error)) {
+    attr(activity, "nnls_provenance")$sparse_error <- sparse_error
+  }
+  activity
+}
+
 # Each column is an independent fit. Blocking bounds the dense right-hand side.
 .ps_fd_split_nnls_blocks <- function(expression) {
   n_units <- ncol(expression)
@@ -341,4 +370,78 @@
   output <- do.call(rbind, estimates)
   attr(output, provenance_name) <- reference
   output
+}
+
+#######################################################
+############## Sparse active-set NNLS #################
+#######################################################
+
+.ps_fd_sparse_blocks <- function(expression, blocks, dictionary) {
+  if (!inherits(dictionary, "dgCMatrix")) stop("Expected a sparse CSC dictionary.")
+  gram <- Matrix::crossprod(dictionary)
+  factors <- new.env(parent = emptyenv())
+  .ps_fd_fit_nnls_blocks(
+    expression, blocks,
+    function(x) .ps_fd_sparse_nnls(x, dictionary, gram, factors),
+    "nnls_provenance", "backend", "sparse_active"
+  )
+}
+
+.ps_fd_sparse_nnls <- function(x, dictionary, gram, factors) {
+  n_samples <- ncol(x)
+  n_programs <- ncol(dictionary)
+  if (max(nrow(x), n_programs) * as.double(n_samples) > .Machine$integer.max) {
+    stop("Sparse NNLS block exceeds native indexing limits.")
+  }
+  rhs <- as.matrix(Matrix::crossprod(dictionary, x))
+  warm <- .C(
+    C_solvecd, nrow(dictionary), n_programs, n_samples, dictionary@p, dictionary@i,
+    dictionary@x, as.double(t(as.matrix(x))), A = double(n_samples * n_programs),
+    0L, 160L, 1e-12
+  )
+  coef <- t(matrix(warm$A, n_samples, n_programs))
+  active <- coef > 0
+  pending <- seq_len(n_samples)
+  scale <- pmax(apply(abs(rhs), 2, max), .Machine$double.xmin)
+  tolerance <- 64 * .Machine$double.eps * scale
+
+  # Repeat the restricted solve only for samples whose active set changed.
+  for (iteration in seq_len(24L)) {
+    for (sample_id in pending) {
+      support <- which(active[, sample_id])
+      coef[, sample_id] <- 0
+      if (!length(support)) next
+      factor <- .ps_fd_support_factor(gram, support, factors)
+      target <- rhs[support, sample_id, drop = FALSE]
+      coef[support, sample_id] <- as.numeric(Matrix::solve(factor, target, system = "A"))
+    }
+    gradient <- as.matrix(gram %*% coef) - rhs
+    updated <- (coef > 0) | (!active & gradient < rep(-tolerance, each = n_programs))
+    pending <- which(colSums(updated != active) > 0L)
+    active <- updated
+    if (!length(pending)) break
+  }
+
+  if (length(pending) || any(!is.finite(coef)) || any(coef < 0)) stop("Unstable support")
+  cutoff <- 64 * .Machine$double.eps * apply(coef, 2, max)
+  coef[coef <= rep(cutoff, each = n_programs)] <- 0
+  kkt <- .ps_nc_check_nnls_kkt(dictionary, x, coef, gram = gram)
+  if (!isTRUE(kkt$pass)) stop("Sparse solution failed KKT")
+  activity <- t(coef)
+  dimnames(activity) <- list(colnames(x), colnames(dictionary))
+  attr(activity, "nnls_provenance") <- list(
+    backend = "sparse_active", fallback_reason = NULL, fallback_error = NULL, kkt = kkt
+  )
+  activity
+}
+
+.ps_fd_support_factor <- function(gram, support, factors) {
+  # Within one fit, reuse a factor only when the actual indices also match.
+  key <- digest::digest(support, algo = "xxhash64")
+  cached <- factors[[key]]
+  if (!is.null(cached) && identical(cached$idx, support)) return(cached$factor)
+
+  factor <- Matrix::Cholesky(gram[support, support, drop = FALSE], LDL = FALSE, super = FALSE)
+  if (length(factors) < 96L) factors[[key]] <- list(idx = support, factor = factor)
+  factor
 }

@@ -226,17 +226,26 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
   # null device lacks system font metrics for Arial and non-Latin labels.
   previous <- as.integer(grDevices::dev.cur())
   file <- tempfile("ps-stack-width-", fileext = ".png")
-  type <- if (capabilities("cairo")) "cairo" else getOption("bitmapType")
+  on.exit(unlink(file), add = TRUE)
+  type <- if (.ps_qb_quartz()) {
+    "quartz"
+  } else if (capabilities("cairo")) {
+    "cairo"
+  } else {
+    getOption("bitmapType")
+  }
   grDevices::png(file, width = 7, height = recommended_height, units = "in",
                  res = 96, type = type)
   measure_device <- as.integer(grDevices::dev.cur())
+  if (measure_device == previous || measure_device == 1L) {
+    stop("Could not open a PNG device to measure the stacked plot.", call. = FALSE)
+  }
   on.exit({
-    grDevices::dev.off(measure_device)
-    unlink(file)
+    if (measure_device %in% grDevices::dev.list()) grDevices::dev.off(measure_device)
     if (previous != 1L && previous %in% grDevices::dev.list()) {
       grDevices::dev.set(previous)
     }
-  }, add = TRUE)
+  }, add = TRUE, after = FALSE)
   gt <- ggplot2::ggplotGrob(p)
   p$facet$outer_height <- grid::convertHeight(sum(gt$heights), "inches", valueOnly = TRUE)
   attr(p, "ps_recommended_width_in") <- grid::convertWidth(sum(gt$widths),
@@ -844,8 +853,10 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
       ggplot2::geom_vline(
         xintercept = 0, linetype = 2, colour = "#8C939D", linewidth = .35
       ) +
-      ggplot2::scale_colour_manual(values = pal, labels = colour_labels, name = NULL, guide = if (direction_guide == "legend") ggplot2::guide_legend(
-        order = 1, nrow = group_key_rows, override.aes = list(size = 2.5, alpha = 1)) else "none") +
+      ggplot2::scale_colour_manual(
+        values = pal, labels = colour_labels, name = NULL,
+        guide = if (direction_guide == "legend") ggplot2::guide_legend(
+          order = 1, nrow = group_key_rows, override.aes = list(size = 2.5, alpha = 1)) else "none") +
       { if (test != "none") ggplot2::scale_alpha_manual(
         values = c(significant = 1, not_significant = alpha_non_sig,
                    not_evaluable = .14, effect_only = 1), labels = sig_labels,
@@ -853,7 +864,8 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
       ) } +
       ggplot2::scale_size_continuous(name = paste0("|", measure_label, " difference|"), range = c(2, 5),
         breaks = .ps_ph_size_legend_breaks,
-        limits = if (all(plot_tab$point_size == 0)) c(0, 1) else NULL, guide = ggplot2::guide_legend(order = 3, nrow = 1)) +
+        limits = if (all(plot_tab$point_size == 0)) c(0, 1) else NULL,
+        guide = ggplot2::guide_legend(order = 3, nrow = 1)) +
       ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names) +
       ggplot2::scale_x_continuous(labels = .ps_ph_format_number,
                                  expand = ggplot2::expansion(mult = c(if (delta_range[1L] < 0) .30 else .06,
@@ -957,7 +969,9 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     )
   if (plot_type == "boxplot") {
     p <- p + ggplot2::geom_boxplot(
-      data = drawn, outlier.shape = NA, width = if (length(unique(drawn$group)) == 1L) .30 else .52, alpha = .28, linewidth = .52
+      data = drawn, outlier.shape = NA,
+      width = if (length(unique(drawn$group)) == 1L) .30 else .52,
+      alpha = .28, linewidth = .52
     )
   } else {
     p <- p + ggplot2::geom_violin(
@@ -1465,7 +1479,8 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
   plot_tab$display_label <- switch(
     label,
     effect = ifelse(is.finite(plot_tab$display_effect),
-                    sprintf(paste0(effect_symbol, "=%.2f"), plot_tab$display_effect), paste0(effect_symbol, "=NE")),
+                    sprintf(paste0(effect_symbol, "=%.2f"), plot_tab$display_effect),
+                    paste0(effect_symbol, "=NE")),
     p = ifelse(is.finite(plot_tab$p_value),
                paste0("p=", .ps_ph_format_pvalue(plot_tab$p_value)), "p=NE"),
     fdr = ifelse(is.finite(plot_tab$q_value),
@@ -1508,7 +1523,8 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
       effect = ifelse(is.finite(plot_tab$display_effect),
                       paste0(effect_symbol, " = ", .ps_ph_format_fixed(plot_tab$display_effect)), ""),
       p = ifelse(is.finite(plot_tab$p_value), paste0("p = ", .ps_ph_format_pvalue(plot_tab$p_value)), ""),
-      fdr = ifelse(is.finite(plot_tab$q_value), paste0("BH q = ", .ps_ph_format_pvalue(plot_tab$q_value)), ""),
+      fdr = ifelse(is.finite(plot_tab$q_value),
+        paste0("BH q = ", .ps_ph_format_pvalue(plot_tab$q_value)), ""),
       none = ""
     )
     opacity <- if (test == "none") {
@@ -1553,7 +1569,9 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
         xintercept = 0, linetype = 2, colour = "grey50", linewidth = .3
       ) +
       ggplot2::labs(
-        x = if (axis_label == "Expression") "Mean expression difference" else "Mean expression difference (log2)", y = NULL, colour = NULL,
+        x = if (axis_label == "Expression") "Mean expression difference" else
+          "Mean expression difference (log2)",
+        y = NULL, colour = NULL,
         alpha = if (use_fdr) "BH q" else "Unadjusted p",
         title = gene_title, subtitle = subtitle
       ) + .ps_ph_plot_theme() +

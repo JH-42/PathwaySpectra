@@ -30,7 +30,7 @@
 <ul>
 <li>TNF-α：<a href="../../assets/condition_cost/TNF_condition_cost.csv">50 条通路的排名与条件代价</a> · <a href="../../assets/condition_cost/TNF_gene_terms.csv">图中基因贡献</a></li>
 <li>LY294002 的<a href="../../assets/condition_cost/LY294002_condition_cost.csv">50 条通路的排名与条件代价</a>、<a href="../../assets/condition_cost/LY294002_gene_terms.csv">图中基因贡献</a>和<a href="../../assets/condition_cost/LY294002_signed_total.csv">全基因贡献合计</a></li>
-<li><a href="../../scripts/draw_ly_condition_cost.R">绘制 LY294002 图</a></li>
+<li><a href="../../scripts/draw_ly_condition_cost.R">绘制 LY294002 图</a>需安装 <code>patchwork</code>、<code>ragg</code> 和 <code>export</code>。</li>
 </ul>
 </details>
 <p><a id="scope-and-sources"></a></p>
@@ -43,6 +43,7 @@
 </details>
 <p><a id="native-api"></a></p>
 <h2 id="在自己的数据上计算">在自己的数据上计算</h2>
+<p>想一次比较多条通路？用<a href="../../articles/quick-bulk-zh.html#cc-ranking">批量出图</a>按 CC 排名，还可以加入 Unknown 模块。</p>
 <p>下面用 <code>psobj</code> 表示拟合对象。请根据自己的数据修改目标通路、样本编号列、分组列和组名。</p>
 <pre class="r"><code>cost &lt;- ps_condition_cost(
   psobj, target = &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;,

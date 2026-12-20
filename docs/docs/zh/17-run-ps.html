@@ -206,6 +206,7 @@ psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark_symbol_preset_7.5.1.gmt&
 <p><a id="advanced-shortcut-i-already-have-a-seurat-object"></a> <a id="进阶捷径我已经有-seurat-对象"></a></p>
 <h2 id="进阶快捷方式我已有-seurat-对象">进阶快捷方式：我已有 Seurat 对象</h2>
 <p>读入含原始 RNA counts 和 <code>sample_id</code> 的 Seurat 对象，样本 ID 应对应生物学样本。本例使用人类基因 Symbol。默认聚合需要 SuperCell 和 mcRigor。按<a href="../../reader_stage/docs/zh/07-single-cell-10x.html#supercell-dependencies">单细胞依赖配置</a>安装。有多个计数图层时，先看<a href="#multiple-samples">下方的输入准备步骤</a>。</p>
+<p>还没有 Seurat 对象？参考 Seurat 官方教程　<a href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">PBMC 3K 单样本分析</a> · <a href="https://satijalab.org/seurat/articles/integration_introduction">多样本整合</a>（可选）</p>
 <pre class="r"><code>library(PathwaySpectra)
 
 # 读取 Seurat 对象

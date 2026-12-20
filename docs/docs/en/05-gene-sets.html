@@ -14,7 +14,7 @@
 <ul>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/26771021/">Hallmark</a> covers 50 common biological processes. Start here for an overview. <code>gene_sets = "hallmark"</code> (default)</li>
 <li><a href="https://academic.oup.com/nar/article/28/1/27/2384332">KEGG Legacy</a> covers classic metabolic and signaling pathways. <code>gene_sets = "kegg"</code></li>
-<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> breaks broad processes into more specific steps. <code>gene_sets = "reactome"</code></li>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/37941124/">Reactome</a> breaks broad processes into more specific steps. <code>gene_sets = "reactome"</code><br>Reactome fits can take longer with the default solver. To try the faster sparse NNLS solver, run <code>options(PathwaySpectra.experimental_sparse_active = TRUE)</code> before fitting.</li>
 </ul>
 <h2 id="downloads">Gene sets for human samples</h2>
 <p>Run <code>getwd()</code> in R. Save the GMT file in that folder without changing its name. These gene sets use human gene symbols.</p>

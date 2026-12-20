@@ -265,6 +265,7 @@ What did the pathway tests show in these mice?
 </details>
 <p><a id="gene-tests"></a></p>
 <h2 id="which-member-genes-differ">Which member genes differ?</h2>
+<p>Some versions of limma need <code>statmod</code> for this gene test. If needed, run <code>BiocManager::install(c("limma", "statmod"), ask = FALSE, update = FALSE)</code>.</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
   group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;limma&quot;, pathway = target)
 saveRDS(gene_markers, file.path(out_dir, &quot;gene_markers.rds&quot;))
@@ -313,6 +314,7 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 Optional: use edgeR only with raw counts from the same samples
 </summary>
 <p>For edgeR gene tests, supply raw counts with samples and gene IDs matching the fit.</p>
+<p>If the test needs <code>statmod</code>, run <code>BiocManager::install(c("edgeR", "statmod"), ask = FALSE, update = FALSE)</code>.</p>
 <pre class="r"><code># counts is the original count matrix retained at the start
 count_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;group&quot;,
   group.2 = &quot;d0&quot;, group.1 = &quot;d0.5&quot;, method = &quot;edger&quot;,
