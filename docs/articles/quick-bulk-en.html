@@ -60,6 +60,7 @@ ps_quick_bulk(language = "en")</code></pre>
 </div>
 </details>
 <aside id="open-the-results-folder">Before plotting, PathwaySpectra saves <code>ps_result.rds</code>, <code>aligned_metadata.csv</code>, <code>Activity.csv</code> and <code>known_share_percent.csv</code> for all checked samples in <code>PS_results_*</code> beside the expression file. For example, open <code>PS_plot_activity_difference_20261214_153012/plot.png</code> for a single plot or <code>PS_plots_*/pathway_effects.png</code> for the first recommended batch plot.</aside>
+<p>With <code>export</code> installed, saving a plot from the preview also creates an editable <code>plot.pptx</code> alongside the PNG and PDF.</p>
 <details id="quadrant-options">
 <summary>Batch export, suggested plots, source data and PowerPoint</summary>
 <p>Sample plots in the basic and Share sets default to no test. The <a href="replot-en.html#sample-tests">test options are the same as for single plots</a>. In scripts, add <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> to show BH q values. Statistics tables end in <code>_statistics.csv</code>.</p>

@@ -48,6 +48,8 @@
 #'   uses the default pathway.
 #' @param pptx Save editable PowerPoint slides in addition to PNG and PDF.
 #'   The default is TRUE when the optional export package is available.
+#'   Both preview save options create `plot.pptx` unless disabled with `pptx = FALSE`
+#'   or export is unavailable. Other files are kept if slide export fails.
 #' @param fit_rds Path to a saved bulk `ps_result.rds`. Use a trusted file.
 #'   Change groups or pairing using samples included in the fit. Omit
 #'   expression, input type, species, gene ID type, gene sets and fit_samples.
@@ -464,7 +466,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       psobj, metadata_table, sample_column, group.by, fit_rds, tr, language,
       sample_test, sample_fdr, group.2 = group.2, group.1 = group.1,
       paired_by = paired_by, ask_pair = !derived && missing(paired_by), pathway = pathway,
-      original_meta = original_meta
+      original_meta = original_meta, pptx = pptx
     )
   }
   if (mode != "batch") {
@@ -1749,6 +1751,25 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   grDevices::quartz(type = "pdf", file = filename, ...)
 }
 
+.ps_qb_write_pptx <- function(plot, file, size) {
+  previous_devices <- grDevices::dev.list()
+  previous_active <- grDevices::dev.cur()
+  on.exit({
+    for (device in setdiff(grDevices::dev.list(), previous_devices)) {
+      grDevices::dev.off(device)
+    }
+    if (previous_active %in% grDevices::dev.list()) {
+      grDevices::dev.set(previous_active)
+    }
+  }, add = TRUE, after = FALSE)
+  # Some exporters draw on the active device while measuring the plot.
+  grDevices::pdf(file = NULL)
+  suppressMessages(utils::capture.output(export::graph2ppt(
+    x = plot, file = file, width = size[1L], height = size[2L],
+    margins = 0, vector.graphic = TRUE, upscale = FALSE, append = FALSE
+  )))
+}
+
 .ps_qb_write_output <- function(output_dir, psobj, aligned, prepared, output, options,
                                 tr, report, get_notes, summary_file, fit_note) {
   stage <- tempfile(".PS_results_", tmpdir = dirname(output_dir))
@@ -1794,18 +1815,6 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
             call. = FALSE)
     "pdf"
   }
-  previous_devices <- grDevices::dev.list()
-  previous_active <- grDevices::dev.cur()
-  on.exit({
-    for (device in setdiff(grDevices::dev.list(), previous_devices)) {
-      grDevices::dev.off(device)
-    }
-    if (previous_active %in% grDevices::dev.list()) {
-      grDevices::dev.set(previous_active)
-    }
-  }, add = TRUE, after = FALSE)
-  # Some exporters draw on the active device while measuring the plot.
-  if (length(plots)) grDevices::pdf(file = NULL)
   for (name in names(plots)) {
     size <- dimensions[[name]]
     for (ext in c("png", "pdf")) {
@@ -1818,12 +1827,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     }
     if (options$pptx) {
       file <- file.path(stage, paste0(name, ".pptx"))
-      .ps_qb_attempt(basename(file), tr, report, {
-        suppressMessages(utils::capture.output(export::graph2ppt(
-          x = plots[[name]], file = file, width = size[1L], height = size[2L],
-          margins = 0, vector.graphic = TRUE, upscale = FALSE, append = FALSE
-        )))
-      }, file)
+      .ps_qb_attempt(basename(file), tr, report, .ps_qb_write_pptx(plots[[name]], file, size), file)
     }
   }
   writeLines(utils::capture.output(utils::sessionInfo()), file.path(stage, "sessionInfo.txt"))

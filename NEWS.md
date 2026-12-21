@@ -2,6 +2,8 @@
 
 ## Guided bulk analysis
 
+- With `export` installed, both save options in the single-plot preview
+  now include an editable `plot.pptx` alongside the PNG and PDF.
 - Fixed a display issue in RGui on Windows that could leave the sample
   selection window blank in `ps_quick_bulk()`.
 - Tk dialogs now give long titles more room and show the OK and Cancel

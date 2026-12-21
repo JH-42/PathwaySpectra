@@ -61,6 +61,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 </div>
 </details>
 <aside id="打开结果文件夹">作图前，程序会在表达矩阵旁的 <code>PS_results_*</code> 保存全部勾选样本的 <code>ps_result.rds</code>、<code>aligned_metadata.csv</code>、<code>Activity.csv</code> 和 <code>known_share_percent.csv</code>。打开这个文件夹即可查看图片。单图路径示例为 <code>PS_plot_activity_difference_20261214_153012/plot.png</code>，批量推荐图先看 <code>PS_plots_*/pathway_effects.png</code>。</aside>
+<p>装好 <code>export</code> 后，逐张保存时会在 PNG 和 PDF 旁自动生成可编辑的 <code>plot.pptx</code>。</p>
 <details id="quadrant-options">
 <summary>批量出图的推荐项、作图数据和 PowerPoint</summary>
 <p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。</p>

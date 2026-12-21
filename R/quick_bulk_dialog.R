@@ -568,13 +568,17 @@
   any(plots %in% c("basic", "quadrants", "observed", "cc", "share", "genes"))
 }
 
+.ps_qb_check_pptx <- function(pptx, tr) {
+  if (!is.null(pptx) && (!is.logical(pptx) || length(pptx) != 1L || is.na(pptx))) {
+    stop(tr("choice_invalid", "pptx", "TRUE, FALSE"), call. = FALSE)
+  }
+}
+
 .ps_qb_plot_options <- function(plots, pathway, pptx, use_dialogs, paired, language, tr,
                                 n_samples = Inf) {
   labels <- .ps_qb_choices(language)
   keys <- names(labels)
-  if (!is.null(pptx) && (!is.logical(pptx) || length(pptx) != 1L || is.na(pptx))) {
-    stop(tr("choice_invalid", "pptx", "TRUE, FALSE"), call. = FALSE)
-  }
+  .ps_qb_check_pptx(pptx, tr)
   available <- !identical(pptx, FALSE) && if (use_dialogs && is.null(plots)) {
     nzchar(system.file(package = "export"))
   } else {

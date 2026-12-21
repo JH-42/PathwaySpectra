@@ -97,6 +97,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 <li id="sample-tests">逐样本图默认不检验。独立样本每组至少 2 份，可选 Wilcoxon 秩和检验、Welch t 检验或 limma。至少 3 个完整配对时，可选 Wilcoxon 符号秩检验、配对 t 检验或配对 limma。可显示原始 P 值或 BH q 值，结果保存为 <code>statistics.csv</code>。<details><summary>怎么计算？</summary><p>选 Wilcoxon 时，两组各少于 50 份且无并列值，用精确检验，否则用带连续性校正的正态近似。配对时看差值的绝对值，零差值也算并列。limma 只用可检验的通路拟合。</p></details></li>
 <li>选「保存这张图」用推荐尺寸。选<strong>「调整尺寸后保存」</strong>可拖动 R 图窗或 RStudio 的 Plots 面板，再回控制台按回车。只调 Zoom 窗口无效。窗口宽或高超过 50 cm 时会等比缩小。也可输入 <code>18 12</code>，按宽 18 cm、高 12 cm 保存。</li>
 </ol>
+<p>两种保存方式都会生成 PNG 和 PDF。安装 <code>export</code> 后，同一文件夹里还会多一份可编辑的 <code>plot.pptx</code>。不需要幻灯片时，用 <code>ps_quick_bulk(pptx = FALSE)</code>。</p>
 <p>如果调用 <code>ps_quick_bulk()</code> 后进入单图模式，传入的组别和配对参数用于首次比较，<code>pathway</code> 预选通路，之后都可在菜单中更改。</p>
 <aside>下一张选「沿用比较，另选图或样式」或「更换比较」。画完选「退出」。每次保存都在 RDS 旁新建文件夹，例如 <code>PS_plot_activity_difference_20261214_153012</code>，里面有 <code>plot.png</code>、<code>plot.pdf</code>、本次比较的 <code>metadata.csv</code> 和可编辑的单图脚本 <code>replot.R</code>。请保留原 RDS。</aside>
 <p>要一次导出多张图或计算 CC，请选<a href="quick-bulk-zh.html#reuse-fit">「批量出图」</a>。CC 需要额外的约束拟合。</p>

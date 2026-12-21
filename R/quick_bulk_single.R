@@ -5,7 +5,8 @@
 .ps_qb_single <- function(psobj, meta, sample_column, group.by, fit_rds, tr, language,
                           sample_test = "none", sample_fdr = FALSE, group.2 = NULL,
                           group.1 = NULL, paired_by = NULL, ask_pair = TRUE, pathway = NULL,
-                          original_meta = meta) {
+                          original_meta = meta, pptx = NULL) {
+  .ps_qb_check_pptx(pptx, tr)
   force(original_meta)
   kinds <- c("activity_difference", "activity_samples", "share_difference", "share_samples",
              "gene_box", "gene_lollipop", "observed", "alpha")
@@ -132,7 +133,7 @@
       if (is.null(view$size)) next
     }
     if (!is.null(attr(current$meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(current$meta)
-    .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr)
+    .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr, pptx)
     action <- next_action()
   }
   invisible(NULL)
@@ -238,7 +239,7 @@
   round(cm / 2.54, 12L)
 }
 
-.ps_qb_save_single <- function(view, fit_rds, meta, sample_column, kind, tr) {
+.ps_qb_save_single <- function(view, fit_rds, meta, sample_column, kind, tr, pptx = NULL) {
   folder <- .ps_qb_output_path(fit_rds, NULL, tr, prefix = paste0("PS_plot_", kind, "_"))
   if (!dir.create(folder)) stop(tr("output_save_failed", folder), call. = FALSE)
   csv <- file.path(folder, "metadata.csv")
@@ -273,6 +274,13 @@
     paste0('# ggplot2::ggsave("new.png", p, ', dimensions, ', dpi = 600, bg = "white")'),
     paste0('# ggplot2::ggsave("new.pdf", p, ', dimensions, ', device = ', pdf_hint, ', bg = "white")')
   )
+  slides <- !identical(pptx, FALSE)
+  if (slides) {
+    script <- c(script,
+      sprintf('# export::graph2ppt(p, file = "new.pptx", width = %.12g, height = %.12g,',
+              view$size[1], view$size[2]),
+      '#                   margins = 0, vector.graphic = TRUE, upscale = FALSE, append = FALSE)')
+  }
   writeLines(enc2utf8(script), file.path(folder, "replot.R"), useBytes = TRUE)
   for (ext in c("png", "pdf")) {
     device <- if (ext == "pdf" && .ps_qb_quartz()) {
@@ -280,6 +288,12 @@
     } else if (ext == "pdf" && capabilities("cairo")) grDevices::cairo_pdf else ext
     ggplot2::ggsave(file.path(folder, paste0("plot.", ext)), plot = view$p, device = device,
                     width = view$size[1], height = view$size[2], dpi = 600, bg = "white")
+  }
+  if (slides && requireNamespace("export", quietly = TRUE)) {
+    file <- file.path(folder, "plot.pptx")
+    .ps_qb_attempt("plot.pptx", tr, .ps_qb_progress, .ps_qb_write_pptx(view$p, file, view$size), file)
+  } else if (slides) {
+    .ps_qb_progress(tr("no_export"))
   }
   .ps_qb_progress(tr("plot_saved", cm[1], cm[2], folder))
 }

@@ -143,7 +143,9 @@ uses the default pathway.</p>
 <tr><td><code id="ps_quick_bulk_:_pptx">pptx</code></td>
 <td>
 <p>Save editable PowerPoint slides in addition to PNG and PDF.
-The default is TRUE when the optional export package is available.</p>
+The default is TRUE when the optional export package is available.
+Both preview save options create <code>plot.pptx</code> unless disabled with <code>pptx = FALSE</code>
+or export is unavailable. Other files are kept if slide export fails.</p>
 </td></tr>
 <tr><td><code id="ps_quick_bulk_:_fit_rds">fit_rds</code></td>
 <td>

@@ -94,7 +94,9 @@ from all fitted Known pathways. Canceling that selection
 uses the default pathway.}
 
 \item{pptx}{Save editable PowerPoint slides in addition to PNG and PDF.
-The default is TRUE when the optional export package is available.}
+The default is TRUE when the optional export package is available.
+Both preview save options create \code{plot.pptx} unless disabled with \code{pptx = FALSE}
+or export is unavailable. Other files are kept if slide export fails.}
 
 \item{fit_rds}{Path to a saved bulk \code{ps_result.rds}. Use a trusted file.
 Change groups or pairing using samples included in the fit. Omit

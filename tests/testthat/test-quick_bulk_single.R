@@ -51,7 +51,7 @@ test_that("single-plot cancellation keeps the comparison and saved statistics re
   }
   on.exit(grDevices::dev.off(preview_device), add = TRUE)
   .ps_qb_single(fit$psobj, fit$metadata, "Study ID", "Group",
-                fit$fit_rds, .ps_qb_text("en"), "en")
+                fit$fit_rds, .ps_qb_text("en"), "en", pptx = FALSE)
   expect_identical(grDevices::dev.cur(), preview_device)
   expect_equal(menu, length(cancel) + 1L)
   folder <- list.files(fit$output_dir, "^PS_plot_activity_samples_", full.names = TRUE)
@@ -217,4 +217,46 @@ test_that("cancelling a new comparison or choosing a constant column keeps the p
   expected <- list(group.by = "group", group.2 = "Pre", group.1 = "Post", paired_by = NULL)
   expect_identical(previews, rep(list(list(expected, meta$id)), 3L))
   expect_equal(i, length(answers))
+})
+
+test_that("preview slides use the selected size and preserve the active device", {
+  skip_if_not_installed("export")
+  grDevices::pdf(NULL)
+  active <- grDevices::dev.cur()
+  on.exit(grDevices::dev.off(active), add = TRUE)
+  file <- tempfile(fileext = ".pptx")
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(mpg, wt)) + ggplot2::geom_point()
+  .ps_qb_write_pptx(p, file, c(5, 3))
+  expect_identical(grDevices::dev.cur(), active)
+  slide <- "ppt/slides/slide1.xml"
+  expect_true(slide %in% utils::unzip(file, list = TRUE)$Name)
+  xml <- paste(readLines(unz(file, slide), warn = FALSE), collapse = "")
+  expect_match(xml, "<p:sp>")
+})
+
+test_that("a missing or failed slide export keeps the other preview files", {
+  save <- .ps_qb_save_single
+  available <- FALSE
+  environment(save) <- list2env(list(
+    requireNamespace = function(...) available,
+    .ps_qb_write_pptx = function(plot, file, size) {
+      writeLines("partial", file)
+      stop("test export failure")
+    }
+  ), parent = environment(save))
+  dir <- tempfile()
+  dir.create(dir)
+  fit <- file.path(dir, "fit.rds")
+  saveRDS(NULL, fit)
+  view <- list(p = ggplot2::ggplot(), size = c(4, 3))
+  tr <- .ps_qb_text("en")
+  meta <- data.frame(id = "s1")
+  expect_message(save(view, fit, meta, "id", "missing", tr), "PowerPoint requires export")
+  available <- TRUE
+  expect_message(save(view, fit, meta, "id", "failed", tr, TRUE), "test export failure")
+  for (folder in list.dirs(dir, recursive = FALSE)) {
+    expect_setequal(list.files(folder), c("plot.png", "plot.pdf", "metadata.csv", "replot.R"))
+    replay <- readLines(file.path(folder, "replot.R"), encoding = "UTF-8")
+    expect_true(any(grepl("width = 4, height = 3", replay, fixed = TRUE)))
+  }
 })
