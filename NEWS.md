@@ -1,3 +1,20 @@
+# PathwaySpectra 1.1.1
+
+## Guided bulk analysis
+
+- Fixed a display issue in RGui on Windows that could leave the sample
+  selection window blank in `ps_quick_bulk()`.
+- Tk dialogs now give long titles more room and show the OK and Cancel
+  buttons in a consistent order.
+- RGui now shows progress messages while the analysis runs.
+- On macOS, clicking OK without selecting an item from a menu now prompts
+  you to make a selection.
+- If you leave the gene or cutoff field blank, the dialog prompts you to
+  enter a value.
+- If you cancel a change of groups or select an invalid grouping column
+  during plot preview, you can continue with the previous comparison.
+- PathwaySpectra now uses `normLibSizes()` for TMM normalization when available to avoid a rename notice from edgeR.
+
 # PathwaySpectra 1.1.0
 
 ## Grouping bulk samples

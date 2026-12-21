@@ -32,12 +32,17 @@ function run(argv) {
   } else if (kind === 'choice') {
     const menu = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(0, 0, 440, 28), false)
     menu.addItemWithTitle('—')
+    const required = args.pop()
     const labels = args.slice(1)
     labels.forEach((label, index) => menu.addItemWithTitle(String(index + 1)))
     labels.forEach((label, index) => { menu.itemAtIndex(index + 1).title = label })
     menu.selectItemAtIndex(Number(args[0]))
     alert.accessoryView = menu
-    result = () => menu.indexOfSelectedItem > 0 ? menu.indexOfSelectedItem : null
+    result = () => {
+      if (menu.indexOfSelectedItem > 0) return menu.indexOfSelectedItem
+      alert.informativeText = required
+      return null
+    }
   } else if (kind === 'checks') {
     const count = Number(args[1]), defaults = args[2], locked = args[3]
     const reset = args[7], labels = args.slice(8)

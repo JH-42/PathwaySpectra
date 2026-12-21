@@ -59,6 +59,14 @@ test_that("normalized expression is returned as supplied without evaluating the 
   }
 })
 
+test_that("TMM preserves the original edgeR factors without the rename notice", {
+  skip_if_not_installed("edgeR")
+  dge <- edgeR::DGEList(counts = small_bulk_input()$expression)
+  original <- suppressMessages(edgeR::calcNormFactors(dge, method = "TMM"))
+  expect_silent(observed <- .ps_tmm(dge))
+  expect_identical(observed, original)
+})
+
 test_that("quick bulk counts reproduce the edgeR preprocessing and emit the complete bundle", {
   skip_if_not_installed("edgeR")
   run <- quick_bulk_test_inputs("counts")

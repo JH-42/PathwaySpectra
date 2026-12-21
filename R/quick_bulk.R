@@ -1,4 +1,6 @@
-# Bulk analysis and saved fits
+##################################################
+############## Guided bulk analysis ##############
+##################################################
 
 #' Fit bulk samples together and choose groups for each plot
 #'
@@ -284,7 +286,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     psobj <- .ps_qb_load_fit(fit_rds, tr)
     fit_rds <- normalizePath(fit_rds, winslash = "/", mustWork = TRUE)
     sample_ids <- rownames(psobj$analysis_activity)
-    message(tr("fit_samples", length(sample_ids)))
+    .ps_qb_progress(tr("fit_samples", length(sample_ids)))
     metadata <- .ps_qb_saved_metadata(
       fit_rds, metadata, tr,
       ask = interactive() && !derived && (is.null(group.by) || is.null(group.1) || is.null(group.2))
@@ -402,9 +404,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     if (input_type == "counts" && (anyNA(groups) || any(!nzchar(trimws(groups))))) {
       stop(tr("fit_groups_missing"), call. = FALSE)
     }
-    message(tr("processing"))
+    .ps_qb_progress(tr("processing"))
     prepared <- .ps_qb_prepare_expression(expression_data, input_type, factor(groups), tr)
-    message(tr("fitting"))
+    .ps_qb_progress(tr("fitting"))
     psobj <- tryCatch(
       suppressMessages(ps_fit_bulk(prepared$expression, gene_sets = gene_sets, species = species,
                                   log = input_type != "log2", gene_id_type = gene_id_type,
@@ -434,8 +436,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     fit_note <- tr("fit_saved", fit_rds)
     .ps_qb_write_output(output_dir, psobj, metadata_table, prepared, list(), fit_options,
                         tr, message, character, FALSE, fit_note)
-    message(fit_note)
-    message(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
+    .ps_qb_progress(fit_note)
+    .ps_qb_progress(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
     metadata <- file.path(output_dir, "aligned_metadata.csv")
     output_dir <- NULL
     prepared <- NULL
@@ -534,7 +536,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     message(tr("export_optional"))
   }
 
-  message(tr("rendering"))
+  .ps_qb_progress(tr("rendering"))
   effects <- .ps_qb_attempt("pathway_effects", tr, report, ps_pathway_plot(
     plot_fit, contrast_metadata, group.by = group.by,
     group.2 = group.2, group.1 = group.1, paired_by = paired_by,
@@ -584,16 +586,16 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   .ps_qb_write_output(output_dir, saved_fit, saved_metadata, prepared, output, rerun_options,
                       tr, report, function() notes, summary_file, fit_note)
-  message(fit_note)
-  message(tr("results", output_dir))
+  .ps_qb_progress(fit_note)
+  .ps_qb_progress(tr("results", output_dir))
   n_ref <- sum(contrast_metadata[[group.by]] == group.2)
   n_cmp <- sum(contrast_metadata[[group.by]] == group.1)
-  message(tr("comparison_summary", group.1, group.2, group.2, n_ref, group.1, n_cmp),
-          if (!is.null(paired_by)) tr("pair_summary", n_ref))
+  .ps_qb_progress(tr("comparison_summary", group.1, group.2, group.2, n_ref, group.1, n_cmp),
+                  if (!is.null(paired_by)) tr("pair_summary", n_ref))
   if (!is.null(prepared)) {
-    message(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
+    .ps_qb_progress(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
   }
-  message(tr("rerun"))
+  .ps_qb_progress(tr("rerun"))
   if (reuse && !derived) {
     psobj <- plot_fit
     metadata_table <- contrast_metadata
@@ -601,6 +603,15 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   invisible(list(output_dir = output_dir, psobj = psobj, metadata = metadata_table,
                  pathway = pathway, plots = output$plots, fit_rds = fit_rds))
 }
+
+.ps_qb_progress <- function(...) {
+  message(...)
+  if (interactive()) utils::flush.console()
+}
+
+###########################################################
+############## Sample selection and grouping ##############
+###########################################################
 
 .ps_qb_sample_scope <- function(meta, ids, fit_samples, group.by, reuse, use_dialogs, tr) {
   if (!reuse) {
@@ -693,7 +704,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
        group.1 = group.1, paired_by = paired_by)
 }
 
-# Saved fit validation and sample selection
+########################################
+############## Saved fits ##############
+########################################
 
 .ps_qb_load_fit <- function(fit_rds, tr) {
   label <- tr("fit_file")
@@ -799,7 +812,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   psobj
 }
 
-# Input files and sample identifiers
+########################################################
+############## Input files and sample IDs ##############
+########################################################
 
 .ps_qb_read_table <- function(path, kind, tr, language) {
   label <- tr(kind)
@@ -838,7 +853,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
 }
 
-# Sample alignment and comparison groups
+##############################################################
+############## Sample alignment and comparisons ##############
+##############################################################
 
 .ps_qb_saved_metadata <- function(fit_rds, metadata, tr, ask) {
   previous <- file.path(dirname(fit_rds), "aligned_metadata.csv")
@@ -945,7 +962,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   file.path(normalizePath(parent, winslash = "/", mustWork = TRUE), basename(output_dir))
 }
 
-# Expression input and count normalization
+################################################################
+############## Expression and count normalization ##############
+################################################################
 
 .ps_qb_expression_matrix <- function(table, genes, retained_ids, tr) {
   # Validate only the samples selected for fitting.
@@ -976,6 +995,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   allow
 }
 
+.ps_tmm <- function(dge) {
+  if ("normLibSizes" %in% getNamespaceExports("edgeR")) {
+    return(edgeR::normLibSizes(dge, method = "TMM"))
+  }
+  edgeR::calcNormFactors(dge, method = "TMM")
+}
+
 .ps_qb_prepare_expression <- function(expression, input_type, groups, tr) {
   if (input_type != "counts") {
     filter <- data.frame(gene_id = rownames(expression), kept = rep(TRUE, nrow(expression)))
@@ -992,14 +1018,16 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   if (any(dge$samples$lib.size <= 0)) {
     stop(tr("empty_after_filter"), call. = FALSE)
   }
-  dge <- edgeR::calcNormFactors(dge, method = "TMM")
+  dge <- .ps_tmm(dge)
   tmm <- data.frame(sample_id = rownames(dge$samples), dge$samples, row.names = NULL)
   filter <- data.frame(gene_id = rownames(expression), kept = keep)
   linear_cpm <- edgeR::cpm(dge, log = FALSE, normalized.lib.sizes = TRUE)
   list(expression = linear_cpm, filter = filter, tmm = tmm)
 }
 
-# Pathway plots and source tables
+#############################################################
+############## Pathway plots and source tables ##############
+#############################################################
 
 .ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report,
                                 full_fit = psobj, full_meta = metadata, gsea_ids = NULL,
@@ -1063,7 +1091,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       output$gsea_module <- id
       output$gsea_gene_sets <- gsea_gene_sets
     }
-    message(tr("exporting", key))
+    .ps_qb_progress(tr("exporting", key))
     item <- .ps_qb_attempt(key, tr, report, {
       if (key %in% pair_keys) {
         .ps_qb_correlation(correlations, contrasts, key, language == "zh")
@@ -1097,7 +1125,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   output
 }
 
-# Additional pathway and gene views
+#######################################################
+############## Pathway association plots ##############
+#######################################################
 
 .ps_qb_view <- function(name, plot, table, size, notes = character(), object = NULL) {
   named <- function(value) {
@@ -1207,7 +1237,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
   for (i in seq_along(ids)) {
     module <- ids[[i]]
-    if (batch) message(tr("gsea_progress", module, i, length(ids)))
+    if (batch) .ps_qb_progress(tr("gsea_progress", module, i, length(ids)))
     if (!grepl("^[A-Za-z0-9_]+$", module)) {
       summary$status[i] <- "invalid_module_id"
       out$notes <- c(out$notes, tr("skipped", module, tr("gsea_invalid_id")))
@@ -1264,6 +1294,10 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   if (batch) out$tables$unknown_gsea_summary <- summary
   out
 }
+
+###############################################################
+############## Correlations and other plot types ##############
+###############################################################
 
 # Keep the largest finite contrast per pathway. Break ties in dictionary order.
 .ps_qb_activity_order <- function(contrasts, known) {
@@ -1425,7 +1459,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   stop("Unsupported quick bulk plot: ", key, call. = FALSE)
 }
 
-# Condition cost and signed contributions
+#####################################################################
+############## Condition cost and signed contributions ##############
+#####################################################################
 
 # Keep the original sample axis for both the single target and ranked comparisons.
 .ps_qb_cost <- function(key, psobj, metadata, group.by, group.1, group.2,
@@ -1686,7 +1722,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   c(6.5, max(2.6, 1.3 + 0.25 * nrow(plot$data)))
 }
 
-# Output files and replay script
+############################################################
+############## Output files and replay script ##############
+############################################################
 
 # Keep optional plots and exports independent of the fit and of each other.
 .ps_qb_attempt <- function(key, tr, report, expr, file = NULL) {

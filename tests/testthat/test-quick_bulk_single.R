@@ -186,3 +186,35 @@ test_that("oversize windows shrink proportionally and explicit dimensions stay v
   expect_equal(size * 2.54, c(50, 25))
   expect_error(.ps_qb_resize_plot(tr, function(...) "60 30"), "1 to 50")
 })
+
+test_that("cancelling a new comparison or choosing a constant column keeps the previous contrast", {
+  meta <- data.frame(id = letters[1:4], group = rep(c("Pre", "Post"), each = 2), batch = "one")
+  rownames(meta) <- meta$id
+  previews <- list()
+  testthat::local_mocked_bindings(
+    ps_pathways = function(...) "A",
+    .ps_qb_subset_fit = function(...) list(),
+    .ps_qb_mac = function() FALSE,
+    .ps_qb_graphics_enabled = function() FALSE,
+    .ps_qb_console_choice = function(tr, choices, preselect) {
+      i <<- i + 1L
+      if (i > length(answers)) stop("Unexpected menu")
+      choices[answers[i]]
+    },
+    .ps_qb_single_plot = function(psobj, meta, contrast, ...) {
+      previews[[length(previews) + 1L]] <<- list(contrast, rownames(meta))
+      list(p = NULL)
+    },
+    .package = "PathwaySpectra"
+  )
+  # Change groups, cancel at the reference menu, then try the constant column.
+  answers <- c(1, 1, 1, 4, 1, 1, 0, 1, 1, 1, 4, 1, 2, 1, 1, 1, 5)
+  i <- 0L
+  invisible(capture.output(suppressMessages(
+    .ps_qb_single(list(), meta, "id", "group", NULL, .ps_qb_text("en"), "en",
+                  group.2 = "Pre", group.1 = "Post", ask_pair = FALSE)
+  )))
+  expected <- list(group.by = "group", group.2 = "Pre", group.1 = "Post", paired_by = NULL)
+  expect_identical(previews, rep(list(list(expected, meta$id)), 3L))
+  expect_equal(i, length(answers))
+})

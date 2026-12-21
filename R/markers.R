@@ -1,3 +1,7 @@
+#######################################################
+############## Gene expression contrasts ##############
+#######################################################
+
 #' Calculate and save an explicit gene contrast before plotting
 #'
 #' @param psobj A fitted `psobj`. Inferential contrasts require independent
@@ -236,7 +240,7 @@ ps_find_markers <- function(psobj, metadata,
     keep <- edgeR::filterByExpr(dge, design = design)
     if (!any(keep))
       stop("No count genes pass edgeR filterByExpr; no QL contrast can be fitted.", call. = FALSE)
-    dge <- edgeR::calcNormFactors(dge[keep, , keep.lib.sizes = FALSE], method = "TMM")
+    dge <- .ps_tmm(dge[keep, , keep.lib.sizes = FALSE])
     dge <- .ps_fm_statmod_hint(edgeR::estimateDisp(dge, design, robust = TRUE))
     fit <- .ps_fm_statmod_hint(edgeR::glmQLFit(dge, design, robust = TRUE))
     ql <- edgeR::glmQLFTest(fit, coef = ncol(design))$table
@@ -343,6 +347,10 @@ ps_find_markers <- function(psobj, metadata,
   out
 }
 
+###############################################################
+############## Marker selection and study design ##############
+###############################################################
+
 # Some versions need statmod only when enough genes reach the robust fit.
 .ps_fm_statmod_hint <- function(expr) {
   withCallingHandlers(expr, error = function(e) {
@@ -415,6 +423,10 @@ ps_find_markers <- function(psobj, metadata,
   if (!is.null(requested)) return(requested)
   !ties && length(ref) < 50L && length(cmp) < 50L
 }
+
+######################################################
+############## Marker result validation ##############
+######################################################
 
 .ps_fm_check_test_family <- function(tab, family, method) {
   in_family <- tab$gene %in% family

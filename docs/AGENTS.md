@@ -1,4 +1,4 @@
-# PathwaySpectra 1.1.0: guide for AI agents
+# PathwaySpectra 1.1.1: guide for AI agents
 
 Read this file before helping a user analyze data with PathwaySpectra (PS). Full details are in `AI-context.html` (Chinese: `AI-context_CN.html`) and the tutorial in `docs/en/`.
 

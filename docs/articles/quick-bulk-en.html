@@ -37,7 +37,7 @@ ps_quick_bulk(language = "en")</code></pre>
 <p class="downloads"><a href="../data/mouse_lps/expression.csv" download="expression.csv">Expression matrix <code>expression.csv</code></a><a href="../data/mouse_lps/metadata.csv" download="metadata.csv">Sample table <code>metadata.csv</code></a></p>
 <ol>
 <li><strong>Select the files.</strong> Open the expression matrix first, then the sample table. The sample IDs in the table must match the column names in the matrix. Choose <code>sample_id</code> for this example.</li>
-<li><strong>Select samples to fit together.</strong> Select <strong>Existing group labels</strong>. Choose <code>group</code> and leave all eight mice checked. You can also <a href="../docs/en/bulk-grouping.html">group samples by gene expression or a clinical measure</a>. In the console, press Enter to keep all samples. Enter sample numbers to exclude them. With three or more groups, fit them together and choose two for each plot.</li>
+<li><strong>Select samples to fit together.</strong> Select <strong>Existing group labels</strong>. Choose <code>group</code>, leave all eight mice checked and click <strong>OK</strong>. You can also <a href="../docs/en/bulk-grouping.html">group samples by gene expression or a clinical measure</a>. In the console, press Enter to keep all samples. Enter sample numbers to exclude them. With three or more groups, fit them together and choose two for each plot.</li>
 <li><strong>Check units, species and gene IDs.</strong> Choose <strong>Raw counts</strong>, <strong>Mouse</strong>, <strong>Gene symbols</strong> and <strong>Hallmark</strong>.
 <details>
 <summary>How do I prepare my own tables and choose units?</summary>
@@ -49,7 +49,7 @@ ps_quick_bulk(language = "en")</code></pre>
 </details></li>
 <li><strong>Choose what to do next.</strong> Select <a href="replot-en.html#dialogs">Preview and save one plot at a time</a>, <strong>Export several plots together</strong> or <strong>Finish without plotting</strong>.</li>
 <li><strong>Choose two groups and pairing.</strong> For these mice select reference <code>d0</code>, comparison <code>d0.5</code> and <strong>No</strong> for pairing. Differences are comparison minus reference. For the same patients before and after treatment, choose <strong>Yes</strong> and select the pair ID column. Only complete pairs enter this comparison. The full fit stays intact.</li>
-<li><strong>Choose a plot.</strong> Try <strong>Activity mean difference</strong> with the default number of pathways and palette. Keep the same comparison to try another plot or style. Choose <strong>Change comparison</strong> to switch groups and <strong>Exit</strong> when finished. For batch export, start with the suggested plots.</li>
+<li><strong>Choose a plot.</strong> Try <strong>Activity mean difference</strong> with the default number of pathways and palette. Keep the same comparison to try another plot or style. Choose <strong>Change comparison</strong> to switch groups. Cancel to keep the previous comparison. Choose <strong>Exit</strong> when finished. For batch export, start with the suggested plots.</li>
 </ol>
 <details>
 <summary>See the dialogs</summary>

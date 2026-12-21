@@ -41,13 +41,31 @@ test_that("GSEA allows selecting all modules and the annotation source in both l
   }
 })
 
+test_that("Mac grouping retries a blank entry and respects cancellation", {
+  tr <- .ps_qb_text("en")
+  replies <- list("  ", "0", character())
+  attempt <- 0L
+  testthat::local_mocked_bindings(
+    .ps_qb_mac = function() TRUE,
+    .ps_qb_native = function(tr, kind, title, initial, prompt) {
+      attempt <<- attempt + 1L
+      expect_identical(title, tr("enter_cutoff"))
+      if (attempt == 2L) expect_match(prompt, tr("split_required"), fixed = TRUE)
+      replies[[attempt]]
+    }
+  )
+  expect_identical(.ps_qb_split_input(tr, "split_value"), 0)
+  expect_error(.ps_qb_split_input(tr, "split_value"), "canceled")
+})
+
 test_that("both CC scopes are available in English and Chinese across menu backends", {
   testthat::local_mocked_bindings(
     .ps_qb_mac = function() backend == "mac",
     .ps_qb_graphics_enabled = function() backend == "tk",
     .ps_qb_tk_up = function() TRUE,
-    .ps_qb_native = function(tr, kind, title, default, choices, ...) {
+    .ps_qb_native = function(tr, kind, title, default, choices, required, ...) {
       expect_identical(kind, "choice")
+      expect_identical(required, tr("selection_required"))
       expect_equal(default, 1L)
       expect_identical(choices, c(tr("known"), tr("known_unknown")))
       "2"
@@ -194,7 +212,7 @@ test_that("split cancellation is distinct from a failed Tk dialog", {
   testthat::local_mocked_bindings(
     .ps_qb_graphics_enabled = function() TRUE,
     .ps_qb_tk_up = function() TRUE,
-    .ps_qb_tk_split = function(tr, prompt, confirm = FALSE) {
+    .ps_qb_tk_split = function(tr, prompt, confirm = FALSE, title = NULL) {
       if (is.null(result)) stop("No Tk")
       if (confirm) result else character()
     },

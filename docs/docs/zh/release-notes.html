@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PathwaySpectra 1.1.0 更新说明 · PathwaySpectra</title>
+<title>PathwaySpectra 1.1.1 更新说明 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,14 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/release-notes.html">English</a></nav><main>
-<h1>PathwaySpectra 1.1.0 更新说明</h1>
+<h1>PathwaySpectra 1.1.1 更新说明</h1>
+<ul>
+<li>在 Windows RGui 里使用<a href="../../articles/quick-bulk-zh.html">弹窗分析</a>时，打开样本选择窗口就能看到样本列表和按钮。运行进度显示在控制台。</li>
+<li>Tk 弹窗为长标题留出更多空间，「确定」统一放在「取消」左边。在 Mac 上没选菜单项就点「确定」，会提示先选一项。</li>
+<li>基因或阈值留空时，弹窗会提示补填。预览图时取消更换分组，可以沿用原来的比较继续画图。</li>
+<li>TMM 标准化优先使用 <code>edgeR::normLibSizes()</code>，旧版 edgeR 仍可用 <code>edgeR::calcNormFactors()</code>。</li>
+</ul>
+<h2>PathwaySpectra 1.1.0</h2>
 <ul>
 <li><a href="bulk-grouping.html">自动分组</a>。按一个或多个基因的表达量，或年龄等连续指标，比较高低两组。用已有拟合重新分组时，请保留全部样本编号。</li>
 <li><a href="../../articles/quick-bulk-zh.html#cc-ranking">按 CC 排名</a>时，默认只排已知通路，也可加入本次拟合保留的 Unknown 模块。</li>

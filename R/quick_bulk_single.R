@@ -1,4 +1,7 @@
-# Keep the selected comparison while the user previews several plots.
+#################################################
+############## Single plot preview ##############
+#################################################
+
 .ps_qb_single <- function(psobj, meta, sample_column, group.by, fit_rds, tr, language,
                           sample_test = "none", sample_fdr = FALSE, group.2 = NULL,
                           group.1 = NULL, paired_by = NULL, ask_pair = TRUE, pathway = NULL,
@@ -25,121 +28,120 @@
   actions <- c("same_groups", "new_groups", "exit")
   style <- "boxplot"
   color <- palettes[1L]
-  plot <- comparison <- NULL
+  plot <- NULL
   path <- pathway
 
   # A failed preview or split leaves the last comparison available.
   show_error <- function(e) {
-    message(conditionMessage(e))
+    .ps_qb_progress(conditionMessage(e))
     NULL
   }
 
+  prepare <- function(data, column, ref = NULL, cmp = NULL, pair = NULL, ask = TRUE) {
+    comparison <- .ps_qb_contrast(data, sample_column, column, tr, ref, cmp, pair, ask)
+    selected <- comparison$metadata
+    fit <- .ps_qb_subset_fit(psobj, rownames(selected), tr)
+    contrast <- comparison[-1L]
+    groups <- selected[[contrast$group.by]]
+    ref <- contrast$group.2
+    cmp <- contrast$group.1
+    .ps_qb_progress(tr("comparison_summary", cmp, ref, ref, sum(groups == ref), cmp, sum(groups == cmp)),
+                    if (!is.null(contrast$paired_by)) tr("pair_summary", nrow(selected) / 2))
+    list(meta = data, selected = selected, fit = fit, contrast = contrast)
+  }
+
+  change_groups <- function() {
+    request <- .ps_qb_group_request(original_meta, sample_column, tr)
+    if (!is.null(request$group.by)) return(prepare(original_meta, request$group.by))
+    request["group.by"] <- NULL
+    grouped <- .ps_qb_split_fit(psobj, original_meta, request, tr, TRUE)
+    prepare(grouped, "ps_group", "Low", "High", ask = FALSE)
+  }
+
+  next_action <- function() {
+    .ps_qb_select_value(tr, "next_title", actions, allow_cancel = TRUE)
+  }
+
+  current <- prepare(meta, group.by, group.2, group.1, paired_by, ask_pair)
+  action <- "same_groups"
   repeat {
-    if (is.null(comparison)) {
-      comparison <- .ps_qb_contrast(
-        meta, sample_column, group.by, tr, group.2, group.1, paired_by, ask_pair
-      )
-      selected <- comparison$metadata
-      fit <- .ps_qb_subset_fit(psobj, rownames(selected), tr)
-      contrast <- comparison[-1L]
-      paired <- !is.null(contrast$paired_by)
-      groups <- selected[[contrast$group.by]]
-      ref <- contrast$group.2
-      cmp <- contrast$group.1
-      message(tr("comparison_summary", cmp, ref, ref, sum(groups == ref), cmp, sum(groups == cmp)),
-              if (paired) tr("pair_summary", nrow(selected) / 2))
+    if (identical(action, "exit")) break
+    if (identical(action, "new_groups")) {
+      candidate <- tryCatch(change_groups(), error = show_error)
+      if (!is.null(candidate)) current <- candidate
+      action <- "same_groups"
     }
+
+    selected <- current$selected
+    contrast <- current$contrast
+    paired <- !is.null(contrast$paired_by)
 
     plot <- .ps_qb_select(tr, "single_title", labels, plot, allow_cancel = TRUE)
     if (!length(plot)) break
     kind <- kinds[match(plot, labels)]
-    market <- kind %in% c("observed", "alpha")
-    view <- NULL
-    if (paired && market) {
-      message(tr("no_pair_quadrants"))
-    } else {
-      if (!endsWith(kind, "_difference")) {
-        choice <- .ps_qb_select(tr, "single_path", paths, path, allow_cancel = TRUE)
-        if (!length(choice)) next
-        path <- choice
-      }
-      can_style <- !paired || nrow(selected) >= 6L
-      if (can_style && endsWith(kind, "_samples")) {
-        choice <- .ps_qb_select_value(tr, "style_title", c("boxplot", "violin"), style,
-                                      allow_cancel = TRUE)
-        if (!length(choice)) next
-        style <- choice
-      }
-      if (kind %in% names(tops)) {
-        top <- .ps_qb_select(tr, "top_title", c("3", "5", "6", "8", "10", "12"),
-                             as.character(tops[[kind]]), allow_cancel = TRUE)
-        if (!length(top)) next
-        tops[[kind]] <- as.integer(top)
-      }
-      stats <- list(test = "none", fdr = FALSE)
-      if (endsWith(kind, "_samples") || kind == "gene_box") {
-        stats <- .ps_qb_sample_test(tr, paired, nrow(selected), previous$test, previous$fdr,
-                                    allow_cancel = TRUE)
-        if (is.null(stats)) next
-        if (can_style) previous <- stats
-      }
-      choice <- .ps_qb_select(tr, "palette_title", palettes, color, allow_cancel = TRUE)
+    if (paired && kind %in% c("observed", "alpha")) {
+      .ps_qb_progress(tr("no_pair_quadrants"))
+      action <- next_action()
+      next
+    }
+
+    if (!endsWith(kind, "_difference")) {
+      choice <- .ps_qb_select(tr, "single_path", paths, path, allow_cancel = TRUE)
       if (!length(choice)) next
-      color <- choice
-      palette <- if (color != palettes[1L]) color
-      view <- tryCatch(
-        .ps_qb_single_plot(fit, selected, contrast, kind, path, tops[[kind]], palette, tr,
-                           if (can_style) style else "boxplot", stats$test, stats$fdr),
-        error = show_error
-      )
+      path <- choice
+    }
+    can_style <- !paired || nrow(selected) >= 6L
+    if (can_style && endsWith(kind, "_samples")) {
+      choice <- .ps_qb_select_value(tr, "style_title", c("boxplot", "violin"), style,
+                                    allow_cancel = TRUE)
+      if (!length(choice)) next
+      style <- choice
+    }
+    if (kind %in% names(tops)) {
+      top <- .ps_qb_select(tr, "top_title", c("3", "5", "6", "8", "10", "12"),
+                           as.character(tops[[kind]]), allow_cancel = TRUE)
+      if (!length(top)) next
+      tops[[kind]] <- as.integer(top)
+    }
+    stats <- list(test = "none", fdr = FALSE)
+    if (endsWith(kind, "_samples") || kind == "gene_box") {
+      stats <- .ps_qb_sample_test(tr, paired, nrow(selected), previous$test, previous$fdr,
+                                  allow_cancel = TRUE)
+      if (is.null(stats)) next
+      if (can_style) previous <- stats
+    }
+    choice <- .ps_qb_select(tr, "palette_title", palettes, color, allow_cancel = TRUE)
+    if (!length(choice)) next
+    color <- choice
+    palette <- if (color != palettes[1L]) color
+    view <- tryCatch(
+      .ps_qb_single_plot(current$fit, selected, contrast, kind, path, tops[[kind]], palette, tr,
+                         if (can_style) style else "boxplot", stats$test, stats$fdr),
+      error = show_error
+    )
+    if (is.null(view)) {
+      action <- next_action()
+      next
     }
 
-    action <- NULL
-    if (!is.null(view)) {
-      print(view$p)
-      action <- .ps_qb_select_value(tr, "preview_title", c(saves, actions), allow_cancel = TRUE)
-      if (!length(action)) next
-      if (action == "resize_plot") {
-        view$size <- tryCatch(.ps_qb_resize_plot(tr), error = show_error)
-        if (is.null(view$size)) next
-      }
-      if (action %in% saves) {
-        if (!is.null(attr(meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(meta)
-        .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr)
-        action <- NULL
-      }
+    print(view$p)
+    action <- .ps_qb_select_value(tr, "preview_title", c(saves, actions), allow_cancel = TRUE)
+    if (!length(action) || !action %in% saves) next
+    if (action == "resize_plot") {
+      view$size <- tryCatch(.ps_qb_resize_plot(tr), error = show_error)
+      if (is.null(view$size)) next
     }
-    if (is.null(action)) {
-      action <- .ps_qb_select_value(tr, "next_title", actions, allow_cancel = TRUE)
-    }
-    if (!length(action)) next
-    if (action == "exit") break
-    if (action != "new_groups") next
-
-    request <- .ps_qb_group_request(original_meta, sample_column, tr)
-    if (is.null(request$group.by)) {
-      request["group.by"] <- NULL
-      grouped <- tryCatch(
-        .ps_qb_split_fit(psobj, original_meta, request, tr, TRUE),
-        error = show_error
-      )
-      if (is.null(grouped)) next
-      meta <- grouped
-      group.by <- "ps_group"
-      group.1 <- "High"
-      group.2 <- "Low"
-    } else {
-      meta <- original_meta
-      group.by <- request$group.by
-      group.1 <- group.2 <- NULL
-    }
-    paired_by <- comparison <- NULL
-    ask_pair <- !is.null(request$group.by)
+    if (!is.null(attr(current$meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(current$meta)
+    .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr)
+    action <- next_action()
   }
   invisible(NULL)
 }
 
-# Generate an ordinary R call from the same arguments used in the preview.
+##################################################
+############## Plot and replay code ##############
+##################################################
+
 # Only fixed function and variable names become symbols. Labels stay strings.
 .ps_qb_single_plot <- function(psobj, meta, contrast, kind, path, top, palette, tr,
                                style = "boxplot", sample_test = "none", sample_fdr = FALSE) {
@@ -206,6 +208,10 @@
   stats <- if (sample_test != "none") attr(p, "ps_data", exact = TRUE)
   list(p = p, lines = lines, size = size, statistics = stats)
 }
+
+#############################################
+############## Resize and save ##############
+#############################################
 
 # Read the device only after the modal menu has closed.
 .ps_qb_resize_plot <- function(tr, read = readline) {
@@ -275,5 +281,5 @@
     ggplot2::ggsave(file.path(folder, paste0("plot.", ext)), plot = view$p, device = device,
                     width = view$size[1], height = view$size[2], dpi = 600, bg = "white")
   }
-  message(tr("plot_saved", cm[1], cm[2], folder))
+  .ps_qb_progress(tr("plot_saved", cm[1], cm[2], folder))
 }

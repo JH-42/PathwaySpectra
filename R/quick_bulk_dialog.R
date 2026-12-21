@@ -1,4 +1,6 @@
-# Language and file selection
+#########################################################
+############## Language and file selection ##############
+#########################################################
 
 .ps_qb_language <- function(language, preferences = c(
     Sys.getenv(c("LANGUAGE", "LC_ALL", "LC_MESSAGES")),
@@ -94,7 +96,7 @@
   message(title)
   choice <- if (.ps_qb_mac()) {
     index <- .ps_qb_native(tr, "choice", title, if (is.null(preselect)) 0L else match(preselect, choices, 0L),
-                           choices, optional = allow_cancel)
+                           choices, tr("selection_required"), optional = allow_cancel)
     choices[as.integer(index)]
   } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
     tryCatch(.ps_qb_tk_choice(tr, title, choices, preselect), error = function(e) NULL)
@@ -108,6 +110,12 @@
   dialog <- tcltk::tktoplevel()
   on.exit(try(tcltk::tkdestroy(dialog), silent = TRUE), add = TRUE)
   tcltk::tkwm.title(dialog, title)
+  if (.Platform$OS.type == "windows") {
+    # Reserve space for the window icon and caption buttons at the current DPI.
+    caption <- as.integer(tcltk::tcl("font", "measure", "TkCaptionFont", title))
+    controls <- as.numeric(tcltk::tkwinfo("fpixels", dialog, "2.1i"))
+    tcltk::tkwm.minsize(dialog, ceiling(caption + controls), 1)
+  }
   answer <- character()
   cancel <- function() tcltk::tkdestroy(dialog)
   accept <- function() {
@@ -174,6 +182,10 @@
   unname(values[match(selected, labels)])
 }
 
+################################################
+############## Groups and samples ##############
+################################################
+
 .ps_qb_group_request <- function(meta, sample_column, tr) {
   request <- list(group.by = NULL, gene = NULL, phenotype = NULL,
                   split_method = "tertiles", cutoff = NULL)
@@ -223,18 +235,25 @@
 
 .ps_qb_split_input <- function(tr, key, read = readline) {
   prompt <- tr(key)
+  title <- tr(if (key == "split_ids") "enter_gene" else "enter_cutoff")
   repeat {
     value <- if (.ps_qb_mac()) {
-      .ps_qb_native(tr, "input", prompt, "")
+      .ps_qb_native(tr, "input", title, "", prompt)
     } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
-      tryCatch(.ps_qb_tk_split(tr, prompt), error = function(e) NULL)
+      tryCatch(.ps_qb_tk_split(tr, prompt, title = title), error = function(e) NULL)
     } else NULL
-    if (is.null(value)) {
+    console <- is.null(value)
+    if (console) {
       message(prompt)
       value <- read(tr("split_prompt"))
     }
     value <- trimws(value)
-    if (!length(value) || !nzchar(value)) stop(tr("cancelled"), call. = FALSE)
+    if (!length(value)) stop(tr("cancelled"), call. = FALSE)
+    if (!nzchar(value)) {
+      if (console) stop(tr("cancelled"), call. = FALSE)
+      prompt <- paste(tr("split_required"), tr(key), sep = "\n")
+      next
+    }
     if (key == "split_ids") {
       ids <- tryCatch(.ps_gb_genes(value), error = function(e) NULL)
       if (length(ids)) return(ids)
@@ -261,13 +280,19 @@
   invisible(TRUE)
 }
 
-.ps_qb_tk_split <- function(tr, prompt, confirm = FALSE) {
+.ps_qb_tk_split <- function(tr, prompt, confirm = FALSE, title = tr("enter_gene")) {
   window <- tcltk::tktoplevel()
   on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
-  tcltk::tkwm.title(window, tr(if (confirm) "split_confirm" else "split_source"))
+  tcltk::tkwm.title(window, if (confirm) tr("split_confirm") else title)
+  if (confirm) tcltk::tkwm.minsize(window, 360, 1)
   answer <- if (confirm) FALSE else character()
   cancel <- function() tcltk::tkdestroy(window)
   accept <- function() {
+    if (!confirm && !nzchar(trimws(tcltk::tclvalue(value)))) {
+      tcltk::tkconfigure(label, text = paste(prompt, tr("split_required"), sep = "\n"))
+      tcltk::tkfocus(entry)
+      return(invisible(NULL))
+    }
     answer <<- if (confirm) TRUE else tcltk::tclvalue(value)
     tcltk::tkdestroy(window)
   }
@@ -321,6 +346,7 @@
 .ps_qb_tk_samples <- function(labels, tr) {
   window <- tcltk::tktoplevel()
   on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
+  tcltk::tkwm.withdraw(window)
   tcltk::tkwm.title(window, tr("sample_selection"))
   values <- lapply(labels, function(label) tcltk::tclVar("1"))
   answer <- NULL
@@ -343,10 +369,12 @@
   button <- function(key, action) tcltk::ttkbutton(bar, text = tr(key), command = action)
   tcltk::tkgrid(button("select_all", function() set_all("1")),
                 button("clear_all", function() set_all("0")),
-                button("cancel", cancel), button("ok", accept), padx = 4)
-  scroll <- tcltk::ttkscrollbar(window, command = function(...) tcltk::tkyview(canvas, ...))
+                button("ok", accept), button("cancel", cancel), padx = 4)
+  # Keep scrolling inside Tk so redraws do not call back into R.
+  scroll <- tcltk::ttkscrollbar(window)
   canvas <- tcltk::tkcanvas(window, highlightthickness = 0,
-                            yscrollcommand = function(...) tcltk::tkset(scroll, ...))
+                            yscrollcommand = paste(scroll$ID, "set"))
+  tcltk::tkconfigure(scroll, command = paste(canvas$ID, "yview"))
   tcltk::tkpack(scroll, side = "right", fill = "y")
   tcltk::tkpack(canvas, fill = "both", expand = TRUE)
   frame <- tcltk::ttkframe(canvas)
@@ -361,9 +389,8 @@
   height <- as.integer(tcltk::tkwinfo("reqheight", frame))
   tcltk::tkconfigure(canvas, width = max(380L, width), height = min(380L, height),
                      scrollregion = paste(0, 0, width, height))
-  tcltk::tkbind(window, "<MouseWheel>", function(D) {
-    tcltk::tkyview(canvas, "scroll", -sign(as.numeric(D)), "units")
-  })
+  wheel <- paste(canvas$ID, "yview scroll [expr {(%D < 0) - (%D > 0)}] units")
+  tcltk::tkbind(window, "<MouseWheel>", wheel)
   .ps_qb_tk_wait(window, first, accept, cancel)
   answer
 }
@@ -382,7 +409,9 @@
   tcltk::tkwait.window(window)
 }
 
-# Plot selection in the dialog and console
+############################################
+############## Plot selection ##############
+############################################
 
 # Keep the same option order in both interfaces.
 .ps_qb_choices <- function(language) {
@@ -495,7 +524,7 @@
   tcltk::tkgrid(
     button("select_all", function() set_plots(names(labels))),
     button("recommended", function() set_plots(names(labels)[defaults[names(labels)]])),
-    button("cancel", cancel), button("ok", accept), padx = 4
+    button("ok", accept), button("cancel", cancel), padx = 4
   )
   .ps_qb_tk_wait(window, first, accept, cancel)
   answer
@@ -598,7 +627,10 @@
   .ps_qb_select_value(tr, "gsea_sets_title", c("fitted", "go:bp"), "fitted", allow_cancel)
 }
 
-# Rank by condition cost after an optional Activity screen.
+####################################################
+############## Condition cost ranking ##############
+####################################################
+
 .ps_qb_cc_options <- function(cc_rank_top_n, cc_rank_prefilter, language, tr) {
   title <- .ps_qb_choices(language)[["cc_rank"]]
   if (.ps_qb_mac()) {
@@ -694,8 +726,8 @@
   }
   bar <- tcltk::ttkframe(body)
   tcltk::tkgrid(bar, columnspan = 2, sticky = "e")
-  tcltk::tkgrid(tcltk::ttkbutton(bar, text = tr("cancel"), command = cancel),
-                tcltk::ttkbutton(bar, text = tr("ok"), command = accept), padx = 4)
+  tcltk::tkgrid(tcltk::ttkbutton(bar, text = tr("ok"), command = accept),
+                tcltk::ttkbutton(bar, text = tr("cancel"), command = cancel), padx = 4)
   .ps_qb_tk_wait(window, display, accept, cancel)
   answer
 }
@@ -723,7 +755,9 @@
   list(test = tests[i], fdr = adjust[i])
 }
 
-# English and Chinese messages
+##########################################################
+############## English and Chinese messages ##############
+##########################################################
 
 .ps_qb_copy <- list(
   gsea_install = c("Install fgsea to annotate Unknown modules.",
@@ -804,7 +838,11 @@
   single_title = c("Choose one plot", "\u9009\u62e9\u4e00\u5f20\u56fe"),
   single_path = c("Choose a Known pathway", "\u9009\u62e9\u4e00\u6761\u5df2\u77e5\u901a\u8def"),
   style_title = c("Plot style", "\u56fe\u5f62\u6837\u5f0f"),
-  top_title = c("Top N", "Top N"),
+  top_title = c("Top N", "\u663e\u793a\u524d\u51e0\u6761"),
+  enter_gene = c("Enter genes", "\u8f93\u5165\u57fa\u56e0"),
+  selection_required = c("Please select an option.", "\u8bf7\u9009\u62e9\u4e00\u9879\u3002"),
+  enter_cutoff = c("Enter a cutoff", "\u8f93\u5165\u9608\u503c"),
+  split_required = c("Please fill in this field.", "\u8bf7\u586b\u5199\u540e\u518d\u786e\u5b9a\u3002"),
   palette_title = c("Palette", "\u914d\u8272"),
   ps_default = c("PS default", "PS \u9ed8\u8ba4"),
   boxplot = c("Boxplot", "\u7bb1\u7ebf\u56fe"),
@@ -1113,7 +1151,7 @@
     "\u8bf7\u5c06%s\u53e6\u5b58\u4e3a CSV\u3002\u53c2\u89c1\u6559\u7a0b\u7b2c 19 \u7ae0\uff1a%s"
   ),
   file_type = c(
-    "Choose a CSV, TSV, or tab-delimited TXT file for %s.",
+    "Choose a CSV, TSV or tab-delimited TXT file for %s.",
     "\u8bf7\u9009\u62e9 CSV\u3001TSV \u6216\u5236\u8868\u7b26\u5206\u9694\u7684 TXT \u4f5c\u4e3a%s\u6587\u4ef6\u3002"
   ),
   file_missing = c("Cannot find the %s file: %s", "\u627e\u4e0d\u5230%s\u6587\u4ef6\uff1a%s"),

@@ -38,7 +38,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 <p class="downloads"><a href="../data/mouse_lps/expression.csv" download="expression.csv">下载表达矩阵 <code>expression.csv</code></a><a href="../data/mouse_lps/metadata.csv" download="metadata.csv">下载样本表 <code>metadata.csv</code></a></p>
 <ol>
 <li><strong>选择文件。</strong>先选表达矩阵，再选样本表。表中的样本 ID 要与表达矩阵的列名对应。示例选 <code>sample_id</code>。</li>
-<li><strong>勾选要一起拟合的样本。</strong>先选「按样本表中已有的分组」，再选 <code>group</code>，保留默认勾选的 8 只小鼠。也可以<a href="../docs/zh/bulk-grouping.html">按基因表达量或临床指标自动分组</a>。在控制台直接按回车可保留全部样本，输入序号会排除对应样本。三组以上也可以一起拟合，作图时再选两组。</li>
+<li><strong>勾选要一起拟合的样本。</strong>先选「按样本表中已有的分组」，再选 <code>group</code>，保留默认勾选的 8 只小鼠，点「确定」。也可以<a href="../docs/zh/bulk-grouping.html">按基因表达量或临床指标自动分组</a>。在控制台直接按回车可保留全部样本，输入序号会排除对应样本。三组以上也可以一起拟合，作图时再选两组。</li>
 <li><strong>核对单位、物种和基因 ID。</strong>示例依次选「原始 counts」「小鼠」「基因符号」「Hallmark 基因集」。
 <details>
 <summary>用自己的数据，怎么准备表格和选择单位？</summary>
@@ -50,7 +50,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 </details></li>
 <li><strong>选择出图方式。</strong>拟合完成后选<a href="replot-zh.html#dialogs">「逐张预览并保存」</a>，或选「批量出图」一次导出多张。只需拟合结果时选「结束，不出图」。</li>
 <li><strong>选两组和配对方式。</strong>示例对照组选 <code>d0</code>，比较组选 <code>d0.5</code>，配对选「否」。差值为比较组减对照组。同一患者治疗前后各一份样本时，选「是」并指定配对 ID 列。只有完整配对进入本次比较，整批拟合保持不变。</li>
-<li><strong>选图。</strong>逐张预览时可先选「Activity 均值差棒棒糖」，保留默认条数和配色。想换图或分组，用「沿用比较，另选图或样式」或「更换比较」，画完选「退出」。批量出图时可保留推荐项。</li>
+<li><strong>选图。</strong>逐张预览时可先选「Activity 均值差棒棒糖」，保留默认条数和配色。想换图或分组，用「沿用比较，另选图或样式」或「更换比较」。取消换组后仍可用原分组画图。画完选「退出」。批量出图时可保留推荐项。</li>
 </ol>
 <details>
 <summary>对照弹窗截图</summary>

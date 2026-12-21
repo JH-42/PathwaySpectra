@@ -1,1 +1,1 @@
-1363de5fc92c8a34955ea307dc4f921dfc1be0a1fd22daaadfc372bb9a272ba3  PathwaySpectra_1.1.0.tar.gz
+0db8aab312fb0e2b64d0136bccdec08d136b9a04ab62e80500477829d8101207  PathwaySpectra_1.1.1.tar.gz

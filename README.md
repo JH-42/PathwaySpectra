@@ -13,6 +13,10 @@ PathwaySpectra identifies which pathways change between groups and which genes c
 
 When pathways share genes, PathwaySpectra estimates their contributions jointly.
 
+## What's new
+
+**1.1.1** fixes a blank sample selection window in `ps_quick_bulk()` on Windows (RGui). [Release notes](NEWS.md)
+
 <img src="docs/assets/concepts-en.png" width="560" alt="What Activity, Share, condition cost and α mean">
 
 ## Installation
@@ -67,5 +71,3 @@ install.packages(c("SeuratObject", "Seurat"), type = "binary")
 ## Citation and support
 
 Run `citation("PathwaySpectra")` to see how to cite the package. Report problems on [GitHub Issues](https://github.com/JH-42/PathwaySpectra/issues). PathwaySpectra is distributed under the [GPL-3.0 license](LICENSE).
-
-[What’s new in 1.1.0](NEWS.md)

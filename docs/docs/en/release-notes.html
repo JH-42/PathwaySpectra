@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What’s new in PathwaySpectra 1.1.0 · PathwaySpectra</title>
+<title>What’s new in PathwaySpectra 1.1.1 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,14 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../../articles/quick-bulk-en.html">Bulk analysis with dialogs</a><a href="../zh/release-notes.html">中文</a></nav><main>
-<h1>What’s new in PathwaySpectra 1.1.0</h1>
+<h1>What’s new in PathwaySpectra 1.1.1</h1>
+<ul>
+<li>In RGui on Windows, <a href="../../articles/quick-bulk-en.html">guided bulk analysis</a> now shows the sample list and buttons when the window opens. The console shows progress during the run.</li>
+<li>Tk dialogs give long titles more room and place OK before Cancel. On a Mac, the menu prompts you to select an item if you click OK without choosing one.</li>
+<li>If you leave a gene or cutoff blank, the dialog asks you to fill it in. If you cancel a group change during plot preview, you can keep plotting the previous comparison.</li>
+<li>For TMM normalization, PathwaySpectra uses <code>edgeR::normLibSizes()</code> when available and <code>edgeR::calcNormFactors()</code> otherwise.</li>
+</ul>
+<h2>PathwaySpectra 1.1.0</h2>
 <ul>
 <li><a href="bulk-grouping.html">Group samples automatically</a> by one or more genes or by a numeric trait such as age. When regrouping a saved fit, include all fitted sample IDs.</li>
 <li><a href="../../articles/quick-bulk-en.html#cc-ranking">Rank by condition cost</a> using Known pathways alone (the default) or include the Unknown modules retained in your fit.</li>
