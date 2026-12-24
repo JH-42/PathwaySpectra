@@ -70,6 +70,7 @@ install.packages(c("officer", "flextable", "export"), type = "binary")
 install.packages(c("SeuratObject", "Seurat"), type = "binary")
 ```
 
-## Citation and support
+## Citation
 
-Run `citation("PathwaySpectra")` to see how to cite the package. Report problems on [GitHub Issues](https://github.com/JH-42/PathwaySpectra/issues). PathwaySpectra is distributed under the [GPL-3.0 license](LICENSE).
+If you use PathwaySpectra in your research, please cite it as follows:  
+**Junhao Wang, Dafei Chai, Yifei Wang, Yue Xu, Yuting Huang, Yong Li.  2026. Modulation of brain immune microenvironment and cellular dynamics in systemic inflammation. bioRxiv 2026.12.16.773715; doi: https://doi.org/10.64898/2026.12.16.773715**
