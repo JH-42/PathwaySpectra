@@ -73,4 +73,4 @@ install.packages(c("SeuratObject", "Seurat"), type = "binary")
 ## Citation
 
 If you use PathwaySpectra in your research, please cite it as follows:  
-**Junhao Wang, Dafei Chai, Yifei Wang, Yue Xu, Yuting Huang, Yong Li.  2026. Modulation of brain immune microenvironment and cellular dynamics in systemic inflammation. bioRxiv 2026.12.16.773715; doi: https://doi.org/10.64898/2026.12.16.773715**
+**Junhao Wang, Dafei Chai, Yifei Wang, Yue Xu, Yuting Huang, Yong Li.  2026. PathwaySpectra frames pathway analysis as competitive allocation. bioRxiv 2026.12.16.773715; doi: https://doi.org/10.64898/2026.12.16.773715**
