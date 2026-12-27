@@ -1,3 +1,7 @@
+#########################################################
+############## Dictionary preflight checks ##############
+#########################################################
+
 # Keep at most one Reactome reduction and one checked dictionary per process.
 .ps_fd_cache <- new.env(parent = emptyenv())
 
@@ -45,6 +49,13 @@
   preflight_tolerance <- max(dim(dictionary)) * max(preflight_singular) *
     .Machine$double.eps
   if (sum(preflight_singular > preflight_tolerance) != ncol(dictionary)) {
+    # Equal membership after filtering can make two named pathways identical.
+    members <- lapply(seq_len(ncol(dictionary)), \(i) which(dictionary[, i] != 0))
+    duplicate <- duplicated(members) | duplicated(members, fromLast = TRUE)
+    if (any(duplicate) && !is.null(colnames(dictionary))) {
+      stop("The dictionary is rank deficient. Identical detected gene sets: ",
+           paste(colnames(dictionary)[duplicate], collapse = ", "), ".", call. = FALSE)
+    }
     stop("The dictionary is rank deficient. ",
          sum(preflight_singular > preflight_tolerance), " of ", ncol(dictionary), " columns are independent. ",
          "See the Reactome details in ?ps_fit_bulk. ",

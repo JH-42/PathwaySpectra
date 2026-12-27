@@ -5,7 +5,7 @@
 <a id="load-the-gallery-example"></a>
 <a id="optional-visualization-exercises"></a>
 <h1 id="visualization-gallery-examples-and-code">Visualization Gallery: Examples and Code</h1>
-<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a> · <a href="../zh/21-visualization-gallery.html">中文</a></p>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a> · <a href="../zh/21-visualization-gallery.html">中文</a></p>
 <p><strong><a href="../../articles/quick-bulk-en.html">Use the guided analysis →</a></strong> Compare two groups of bulk RNA-seq samples and plot pathway and gene differences without writing code.</p>
 <p>The Riaz study collected pretreatment biopsies from 49 patients. Ten responded to immunotherapy and 39 did not. GSE196793 includes paired PBMC samples from 28 participants. The spatial plots use one 10x breast tissue section. See the <a href="../../assets/native_gallery/README_EN.html">gallery notes</a> for details.</p>
 <p>Pathway and gene plots show unadjusted P values. Enrichment plots report the FDR.</p>
@@ -22,8 +22,8 @@
 Gallery Contents
 </summary>
 <ul>
-<li><a href="#composition">01 · Expression assigned to known pathways and unknown modules</a></li>
-<li><a href="#unknown">02 · Share of total expression assigned to each unknown module</a></li>
+<li><a href="#composition">01 · Expression assigned to Known pathways and Unknown modules</a></li>
+<li><a href="#unknown">02 · Share of total expression assigned to each Unknown module</a></li>
 <li><a href="#phenotype_categorical_activity">03 · Correlation between pathway Activity and response to immunotherapy</a></li>
 <li><a href="#phenotype_categorical_share">04 · Correlation between pathway Share and response to immunotherapy</a></li>
 <li><a href="#phenotype_continuous_pearson">05 · Pearson correlation between pathway Activity and the cytolytic score</a></li>
@@ -41,7 +41,7 @@ Gallery Contents
 <li><a href="#gsea_both">17 · Pathway enrichment in responders and nonresponders (GSEA)</a></li>
 <li><a href="#gsea_up">18 · Pathways enriched among genes with higher expression in responders</a></li>
 <li><a href="#gsea_down">19 · Pathways enriched among genes with higher expression in nonresponders</a></li>
-<li><a href="#gsea_unknown">20 · Pathway enrichment in unknown module 1</a></li>
+<li><a href="#gsea_unknown">20 · Pathway enrichment in Unknown module 1</a></li>
 <li><a href="#paired_pathway">21 · Changes in pathway Activity after flu vaccination</a></li>
 <li><a href="#paired_delta">22 · Individual changes in IFN-γ response Activity after vaccination</a></li>
 <li><a href="#paired_gene">23 · IRF1, CXCL10 and STAT1 expression before and after vaccination</a></li>
@@ -53,7 +53,7 @@ Gallery Contents
 </details>
 <p><a id="prepare"></a> <a id="prepare-variables-and-inputs"></a> <a id="preparing-variables-and-inputs"></a></p>
 <h2 id="load-the-paper-fit">Load the saved Riaz fit</h2>
-<p>After Chapter 13, download the plotting script to the same working directory. Install any missing packages with the first block, then run the plotting block once.</p>
+<p>After the <a href="13-real-data-workflow.html">Riaz tutorial</a>, download the plotting script to the same working directory. Install any missing packages with the first block, then run the plotting block once.</p>
 <p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis in Chapter 13</a> · <a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz plotting script</a></p>
 <pre class="r"><code>if (!requireNamespace(&quot;ragg&quot;, quietly = TRUE)) install.packages(&quot;ragg&quot;)
 if (!requireNamespace(&quot;fgsea&quot;, quietly = TRUE))
@@ -135,19 +135,19 @@ Load the spatial fit for panels 24–25
 <a id="composition"></a>
 <details>
 <summary>
-01 · Expression assigned to known pathways and unknown modules
+01 · Expression assigned to Known pathways and Unknown modules
 </summary>
-<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to known pathways and unknown modules" width="432"></p>
-<p>Compare matching colors in responders and nonresponders. Known pathways and unknown modules together account for 100% of each bar.</p>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to Known pathways and Unknown modules" width="432"></p>
+<p>Compare matching colors in responders and nonresponders. Known pathways and Unknown modules together account for 100% of each bar.</p>
 <pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;composition&quot;, top_n = 8)</code></pre>
 <p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">Full source data table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
 </details>
 <a id="unknown"></a>
 <details>
 <summary>
-02 · Share of total expression assigned to each unknown module
+02 · Share of total expression assigned to each Unknown module
 </summary>
-<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each unknown module" width="432"></p>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each Unknown module" width="432"></p>
 <p>Match the same color across groups. A taller segment means that the module accounts for a larger fraction of total input expression.</p>
 <pre class="r"><code>ps_overview_plot(psobj, metadata, group.by = &quot;response&quot;, type = &quot;unknown&quot;)</code></pre>
 <p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">Full source data table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
@@ -203,7 +203,7 @@ Load the spatial fit for panels 24–25
 07 · Spearman correlation between pathway Share and the cytolytic score
 </summary>
 <p><img src="../../assets/riaz_paper/walkthrough/phenotype_continuous_share.png" alt="Spearman correlation between pathway Share and the cytolytic score" width="581"></p>
-<p>Compare the same pathway in panel 06. At higher cytolytic scores, the IFN-γ response pathway typically accounted for a larger share of total known pathway Activity (ρ = 0.898).</p>
+<p>Compare the same pathway in panel 06. At higher cytolytic scores, the IFN-γ response pathway typically accounted for a larger share of total Known pathway Activity (ρ = 0.898).</p>
 <pre class="r"><code>matched_rows(cyt_share, cyt_small)$plot</code></pre>
 <p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_share_table.csv">Full source table</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
 </details>
@@ -246,7 +246,7 @@ Load the spatial fit for panels 24–25
 11 · Expression differences for genes in the IFN-γ response pathway
 </summary>
 <p><img src="../../assets/riaz_paper/walkthrough/gene_lollipop.png" alt="Expression differences for genes in the IFN-γ response pathway" width="581"></p>
-<p>Look for the largest differences in mean expression. Positive values indicate higher expression in responders and negative values indicate higher expression in nonresponders.</p>
+<p>The plot shows the top 12 genes. Genes are ranked by unadjusted Wilcoxon P value, smallest first. Ties favor the larger absolute difference in mean expression. Positive values indicate higher expression in responders and negative values indicate higher expression in nonresponders.</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;response&quot;,
   group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, method = &quot;wilcoxon&quot;,
   pathway = pathway_id, wilcoxon_exact = FALSE)
@@ -270,7 +270,7 @@ ps_gene_plot(gene_markers, pathway = pathway_id, top_n = 12, use_fdr = FALSE)</c
 13 · Differences in pathway Share and Activity by response group
 </summary>
 <p><img src="../../assets/riaz_paper/walkthrough/alloplot_load_on.png" alt="Differences in pathway Share and Activity by response group" width="581"></p>
-<p>In the upper right, responders have a larger mean Share and tend to have higher Activity after adjustment for total known pathway Activity. Filled points mark known pathways and open points mark unknown modules.</p>
+<p>In the upper right, responders have a larger mean Share and tend to have higher Activity after adjustment for total Known pathway Activity. Filled points mark Known pathways and open points mark Unknown modules.</p>
 <pre class="r"><code>patients &lt;- ps_aggregate_units(psobj, metadata, unit = &quot;patient_id&quot;)
 response &lt;- metadata[, c(&quot;patient_id&quot;, &quot;response&quot;)]
 rownames(response) &lt;- response$patient_id
@@ -306,7 +306,7 @@ market$plot</code></pre>
 <summary>
 16 · Highlight pathways furthest from expectation
 </summary>
-<p>Replot panel 15 using the results from Chapter 13. Larger points show larger gaps from expectation. Points above zero exceed expectations (α &gt; 0) and those below fall short (α &lt; 0).</p>
+<p>Replot panel 15 using the results from the <a href="13-real-data-workflow.html">Riaz tutorial</a>. Larger points show larger gaps from expectation. Points above zero exceed expectations (α &gt; 0) and those below fall short (α &lt; 0).</p>
 <pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
 PathwaySpectra::ps_market_plot(market, size_by = &quot;abs_alpha&quot;)</code></pre>
 <p><a href="13-real-data-workflow.html#riaz-paper">Riaz analysis and downloads</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
@@ -350,9 +350,9 @@ ps_gsea(gene_results, gene_sets, gene_column = &quot;gene&quot;, rank_column = &
 <a id="gsea_unknown"></a>
 <details>
 <summary>
-20 · Pathway enrichment in unknown module 1
+20 · Pathway enrichment in Unknown module 1
 </summary>
-<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in unknown module 1" width="663"></p>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in Unknown module 1" width="663"></p>
 <p>Use genes with high weights to explore the module’s possible functions. MYC Targets V1 ranks first here (NES = 1.692).</p>
 <p>Tied scores for 23.93% of genes can affect the enrichment ranking.</p>
 <p>This example uses the first module in ID order. To annotate another module, copy its ID from the <code>pathway</code> column in the combined <code>cc_rank.csv</code> table. To check them all, choose <strong>All Unknown modules</strong> in <a href="../../articles/quick-bulk-en.html#unknown-gsea">batch export</a> and open <code>unknown_gsea_summary.csv</code>.</p>
@@ -411,7 +411,7 @@ ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
 25 · EMT pathway Share across a breast tissue section
 </summary>
 <p><img src="../../assets/native_gallery/spatial_share.png" alt="EMT pathway Share across a breast tissue section" width="647"></p>
-<p>Find regions with high EMT Activity in panel 24. At the same spots, check whether EMT also accounts for a large share of total known pathway Activity.</p>
+<p>Find regions with high EMT Activity in panel 24. At the same spots, check whether EMT also accounts for a large share of total Known pathway Activity.</p>
 <pre class="r"><code>ps_spatial_plot(spatial_psobj, &quot;HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION&quot;, measure = &quot;known_share&quot;, spot_alpha = 1)</code></pre>
 <p><a href="../../assets/native_gallery/spatial_share_table.csv.gz">Full source table (CSV.gz)</a> · <a href="#tutorial-page-toc">Back to contents</a></p>
 </details>
@@ -420,9 +420,9 @@ ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
 <p><a href="29-condition-cost.html">See the TNF-α and LY294002 examples</a>. Check the pathway ranking on the left and the genes that contribute most on the right.</p>
 <p><a id="coverage"></a> <a id="export"></a></p>
 <h2 id="batch-reproduction-and-source-data">Batch reproduction and source data</h2>
-<p>Run the Riaz plotting script from the folder used in Chapter 13. Use the separate gallery script for paired and spatial figures, supplying the saved fits for the examples you want.</p>
+<p>Run the Riaz plotting script from the folder used in the <a href="13-real-data-workflow.html">Riaz tutorial</a>. Use the separate gallery script for paired and spatial figures, supplying the saved fits for the examples you want.</p>
 <p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz plotting script</a> · <a href="../../scripts/render_native_gallery.R">Paired and spatial gallery script</a></p>
-<p>To render panels 21–23 alone, run the following command from the folder containing the downloaded <code>render_native_gallery.R</code> script and the saved <code>gallery_paired</code> folder.</p>
+<p>To render panels 21–23 alone, run this command in a terminal from the folder containing the downloaded <code>render_native_gallery.R</code> script and the saved <code>gallery_paired</code> folder.</p>
 <pre><code>Rscript --vanilla render_native_gallery.R - gallery_figures gallery_paired</code></pre>
 <p>The paired and spatial gallery script uses digest, Matrix, ggplot2, ragg and openssl. Install any missing packages before you run it, for example <code>install.packages(c("ragg", "openssl"))</code>. Keep the first argument <code>"-"</code>. Replace <code>NEW_OUTPUT_DIR</code> with a new folder, <code>PAIRED_DIR</code> with <code>gallery_paired</code> from above, and <code>SPATIAL_PSOBJ_RDS</code> with the path to the spatial <code>ps_result.rds</code>.</p>
 <pre class="r"><code>system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(c(
@@ -432,5 +432,5 @@ system2(file.path(R.home(&quot;bin&quot;), &quot;Rscript&quot;), args = shQuote(
   &quot;render_native_gallery.R&quot;, &quot;-&quot;, &quot;NEW_OUTPUT_DIR&quot;, &quot;PAIRED_DIR&quot;, &quot;SPATIAL_PSOBJ_RDS&quot;)))</code></pre>
 <p><a id="choosing-the-plotted-measure"></a></p>
 <h2 id="choosing-the-plotting-measure">Choosing the plotting measure</h2>
-<p>Phenotype, pathway and spatial plots calculate Share using the sum of all Known pathway Activities. <a href="25-choosing-plots-and-share.html#share-denominators">function guide</a></p>
+<p>Phenotype, pathway and spatial plots calculate Share using the sum of all Known pathway Activities. See the <a href="25-choosing-plots-and-share.html#share-denominators">function guide</a>.</p>
 </main></body></html>

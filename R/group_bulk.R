@@ -1,3 +1,7 @@
+##################################################
+############## Bulk sample grouping ##############
+##################################################
+
 #' Group fitted bulk samples by gene expression or a continuous phenotype
 #'
 #' Supply exactly one of `gene` and `phenotype`. Thresholds use fitted samples
@@ -121,6 +125,10 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
   attr(meta, "ps_grouping") <- grouping
   meta
 }
+
+##################################################################
+############## Sample alignment and grouping scores ##############
+##################################################################
 
 .ps_gb_check_ids <- function(x, label) {
   if (!is.character(x) || !is.null(dim(x)) || !length(x) || anyNA(x) ||

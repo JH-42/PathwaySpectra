@@ -9,6 +9,7 @@
 <h2 id="riaz-inputs">Riaz example on the homepage</h2>
 <p>For the <a href="../../articles/home-en.html#usage">Riaz example on the homepage</a>, create a folder named <code>riaz_paper</code>. Save <a href="../../scripts/quick_start.R" download>quick_start.R</a>, <a href="../../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a>, <a href="../../data/riaz_paper/metadata.csv" download>metadata.csv</a> and <a href="../../data/riaz_paper/hallmark.rds" download>hallmark.rds</a> together. Run the script in that folder to export <code>activity.png</code>, <code>activity.csv</code>, <code>market.png</code> and <code>market.csv</code>.</p>
 <p>In RStudio, choose <strong>Session → Set Working Directory → Choose Directory</strong> and select the folder containing these files. Open <code>quick_start.R</code> and click <strong>Source</strong>.</p>
+<p>Without RStudio, run <code>setwd(dirname(file.choose()))</code> in the R console and select any file in that folder. Then run <code>source("quick_start.R")</code>.</p>
 <h2 id="paired-inputs">Paired samples from GSE196793</h2>
 <p>Save the <a href="../../PUBLIC_DATA_INPUTS.html#paired">files for the paired example</a> in a separate folder. Both examples use a file named <code>metadata.csv</code>, with different sample IDs.</p>
 <ol type="1">

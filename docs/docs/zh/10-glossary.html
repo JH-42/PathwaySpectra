@@ -43,22 +43,22 @@
 <tr>
 <td>RNA-seq</td>
 <td>用来估计样本中 RNA 含量的测序技术</td>
-<td>实验室或测序公司</td>
+<td>实验室或测序服务商</td>
 </tr>
 <tr>
 <td>Bulk RNA-seq</td>
 <td>把大量细胞的 RNA 混合在一起测量</td>
-<td>由测序公司交付，所得 bulk 矩阵通常一列对应一个样本</td>
+<td>由测序服务商交付，所得 bulk 矩阵通常一列对应一个样本</td>
 </tr>
 <tr>
 <td>Single cell（单细胞）</td>
 <td>测量单个细胞的 RNA</td>
-<td>由测序公司交付，所得矩阵通常一列对应一个细胞</td>
+<td>由测序服务商交付，所得矩阵通常一列对应一个细胞</td>
 </tr>
 <tr>
 <td>Spatial sequencing（空间测序）</td>
 <td>在组织的不同位置测量 RNA，并保留空间坐标</td>
-<td>由测序公司交付，需同时向对方索取配套的位置文件和图像文件</td>
+<td>由测序服务商交付，需同时向对方索取配套的位置文件和图像文件</td>
 </tr>
 <tr>
 <td>Read（读段）</td>
@@ -68,7 +68,7 @@
 <tr>
 <td>FASTQ、<code>.fastq</code>、<code>.fq</code></td>
 <td>存放读段序列以及每个碱基的测序质量</td>
-<td>测序公司的上游输出，进入 PathwaySpectra 前需先预处理</td>
+<td>测序服务商的上游输出，进入 PathwaySpectra 前需先预处理</td>
 </tr>
 <tr>
 <td><code>.gz</code></td>
@@ -83,12 +83,12 @@
 <tr>
 <td>Reference genome（参考基因组）</td>
 <td>用于定位读段的参考序列</td>
-<td>测序公司或分析人员应写明所用版本</td>
+<td>测序服务商或分析人员应写明所用版本</td>
 </tr>
 <tr>
 <td>Annotation（注释）</td>
 <td>描述基因的位置、名称以及转录本</td>
-<td>测序公司或数据库，常见为 GTF/GFF 文件</td>
+<td>测序服务商或数据库，常见为 GTF/GFF 文件</td>
 </tr>
 <tr>
 <td>Transcript（转录本）</td>
@@ -98,12 +98,12 @@
 <tr>
 <td>Counts（计数）</td>
 <td>每个样本中每个基因计得的读段、片段或分子数，具体视检测方法而定</td>
-<td>测序公司应说明具体的计数方式</td>
+<td>测序服务商应说明具体的计数方式</td>
 </tr>
 <tr>
 <td>Raw counts（原始计数）</td>
 <td>尚未对测序深度及类似因素做任何校正的计数</td>
-<td>定量流程，bulk 入门脚本会负责预处理</td>
+<td>定量软件。分析 bulk 数据时，先过滤低表达基因并归一化，再拟合。</td>
 </tr>
 <tr>
 <td>UMI</td>
@@ -113,22 +113,22 @@
 <tr>
 <td>TPM</td>
 <td>校正过基因长度和总丰度的表达量单位</td>
-<td>测序公司，要确认是线性值还是已经做过变换</td>
+<td>测序服务商。确认数值是线性值还是已取对数。</td>
 </tr>
 <tr>
 <td>FPKM/RPKM</td>
 <td>另外两种校正过基因长度和测序深度的表达量单位</td>
-<td>由测序公司提供，转换成 PathwaySpectra 所需格式前先核查数值的处理方式</td>
+<td>测序服务商。转换前先核对已有的处理步骤。</td>
 </tr>
 <tr>
 <td>CPM</td>
 <td>按每百万尺度缩放后的计数</td>
-<td>测序公司或 R，可能包含额外的归一化步骤</td>
+<td>测序服务商或 R 代码。请核对使用了哪些归一化步骤。</td>
 </tr>
 <tr>
 <td>Normalization（归一化）</td>
 <td>按明确规则调整数值使其具有可比性，具体方法有多种</td>
-<td>测序公司或分析人员应写明所用方法</td>
+<td>测序服务商或分析人员应写明所用方法</td>
 </tr>
 <tr>
 <td>TMM</td>
@@ -138,12 +138,12 @@
 <tr>
 <td>Log（对数）</td>
 <td>用来压缩大范围数值的变换，<code>log2(x+1)</code> 是其中一种具体变换</td>
-<td>测序公司或代码，不要在未知的先前变换之上重复取对数</td>
+<td>测序服务商或自己的代码。先核对数值是否已取对数。</td>
 </tr>
 <tr>
 <td>Sequencing library（测序文库）</td>
 <td>准备好用于上机测序的生物材料</td>
-<td>实验室或测序公司，与 R 里的 <code>library()</code> 不是一回事</td>
+<td>实验室或测序服务商，与 R 里的 <code>library()</code> 不是一回事</td>
 </tr>
 <tr>
 <td>Library size（文库大小）</td>
@@ -191,7 +191,7 @@
 <tr>
 <td>Matrix（矩阵）</td>
 <td>按行和列排布的数值</td>
-<td>测序公司，或用 R 读入文件得到</td>
+<td>测序服务商，或用 R 读入文件得到</td>
 </tr>
 <tr>
 <td>Expression（表达量）</td>
@@ -216,12 +216,12 @@
 <tr>
 <td>Sample（样本）</td>
 <td>实际测量的生物材料，注意把供体与细胞或 spot 区分开</td>
-<td>实验记录或测序公司的标识符</td>
+<td>实验记录或测序服务商的标识符</td>
 </tr>
 <tr>
 <td>Metadata（元数据）</td>
 <td>记录样本、所属分组及其他信息的表格</td>
-<td>根据研究记录自行整理，测序公司有时会提供其中一部分</td>
+<td>研究记录和测序服务商提供的样本信息。</td>
 </tr>
 <tr>
 <td><code>sample_id</code></td>
@@ -236,12 +236,12 @@
 <tr>
 <td>Gene Symbol（基因符号）</td>
 <td>可读的基因名，例如人类的 <code>TP53</code></td>
-<td>注释文件或测序公司，注意核对物种和版本</td>
+<td>注释文件或测序服务商。请核对物种和注释版本。</td>
 </tr>
 <tr>
 <td>Ensembl ID</td>
 <td>一种数据库标识符，例如人类的 <code>ENSG00000141510</code>，拼写为 Ensembl</td>
-<td>注释文件或测序公司，<code>ENST...</code> 代表转录本，点号后缀可能标示版本号</td>
+<td>注释文件或测序服务商。<code>ENST...</code> 代表转录本，点号后缀可能标示版本号。</td>
 </tr>
 <tr>
 <td>Gene set（基因集）</td>
@@ -266,12 +266,12 @@
 <tr>
 <td><code>.csv</code></td>
 <td>Excel 可导出的逗号分隔文本表</td>
-<td>测序公司或自行导出，直接重命名 <code>.xlsx</code> 并不能完成格式转换</td>
+<td>测序服务商或自行导出，直接重命名 <code>.xlsx</code> 并不能完成格式转换</td>
 </tr>
 <tr>
 <td><code>.tsv</code></td>
 <td>制表符分隔的文本表</td>
-<td>测序公司或数据库</td>
+<td>测序服务商或数据库</td>
 </tr>
 <tr>
 <td><code>.mtx</code></td>
@@ -281,7 +281,7 @@
 <tr>
 <td>Barcode（条形码）</td>
 <td>细胞或空间测量单元的标识符</td>
-<td>由测序平台提供，读者可用该条形码把矩阵、元数据和空间位置对应起来</td>
+<td>测序平台。用条形码对齐矩阵列、元数据和空间坐标。</td>
 </tr>
 <tr>
 <td><code>.h5</code>、HDF5</td>

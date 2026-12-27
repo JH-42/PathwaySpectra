@@ -54,6 +54,7 @@ head(ps_condition_gene(cost)$signed_rank)</code></pre>
 <p>补体通路的 ΔShare 为 −0.00063 个百分点，α 为 −0.0222。由于 ΔShare 的绝对值小于 0.01 个百分点，这条通路落在<a href="24-alpha.html#four-quadrants">边界带</a>内。</p>
 <a id="save-plot"></a> <p>用 Cairo 把图对象（如 <code>p</code>）保存为 PDF，以正确显示 α、Δ 和 ≥ 等符号。</p>
 <pre class="r"><code>ggplot2::ggsave(&quot;IFNG_paired_Day3_vs_Pre.pdf&quot;, p, device = grDevices::cairo_pdf)</code></pre>
+<p>Windows 下若中文组名显示为方框，可在 <code>ggsave()</code> 里加上 <code>family = "Microsoft YaHei"</code>。</p>
 <p><a id="display-helper"></a></p>
 <a id="single-cell-spatial-result"></a>
 <p><a href="21-visualization-gallery.html#composition">组成图、通路图与基因图</a> · <a href="21-visualization-gallery.html#spatial_activity">空间图</a> <a id="tutorial-section-05"></a> <a href="25-choosing-plots-and-share.html">结果里的数是什么？</a> · <a href="29-condition-cost.html">Condition cost</a> · <a href="24-alpha.html">α</a> · <a href="21-visualization-gallery.html">图库与完整代码</a> · <a href="14-technical-reference.html">函数参考</a></p>

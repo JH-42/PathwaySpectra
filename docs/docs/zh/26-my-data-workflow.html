@@ -143,7 +143,7 @@ saveRDS(mh, file.path(out_dir, &quot;msigdbr_source.rds&quot;))
 write.csv(metadata, file.path(out_dir, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
 write.csv(attr(p, &quot;ps_data&quot;), file.path(out_dir, &quot;pathway_effects.csv&quot;), row.names = FALSE)
 ggplot2::ggsave(file.path(out_dir, &quot;pathway_effects.png&quot;), p,
-                width = 9, height = 8, dpi = 600, bg = &quot;white&quot;)
+                width = 5.5, height = 4, dpi = 600, bg = &quot;white&quot;)
 write.csv(data.frame(gene_id = rownames(counts), kept = keep),
           file.path(out_dir, &quot;gene_filter.csv&quot;), row.names = FALSE)
 write.csv(y$samples, file.path(out_dir, &quot;TMM_factors.csv&quot;))
@@ -170,7 +170,7 @@ rowsum(toy, group = rownames(toy), reorder = FALSE)
 <summary>
 技术说明：g 和 95% 区间分别在估计什么？
 </summary>
-<p>点旁的 Hedges’ g 校正小样本偏差。第 16 章的 28 对样本示例标注配对 Cohen&rsquo;s <em>d</em>。表中 95% CI 是未校正的总体标准化效应区间，由非中心 t 分布求得。<a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">方法参考</a></p>
+<p>点旁的 Hedges’ g 校正小样本偏差。<a href="16-full-reproduction.html">28 对样本的示例</a>标注配对 Cohen&rsquo;s <em>d</em>。表中 95% CI 是未校正的总体标准化效应区间，由非中心 t 分布求得。<a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">方法参考</a></p>
 </details>
 <pre class="r"><code>target &lt;- &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;
 ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.2 = &quot;d0&quot;, pathways = target, type = &quot;delta&quot;, group.1 = &quot;all_others&quot;)
@@ -194,19 +194,19 @@ stripchart(psobj$analysis_activity[, target] ~ group, vertical = TRUE, add = TRU
 <tbody>
 <tr>
 <td>每组 3–5 个独立重复</td>
-<td>先用 <code>test = "none"</code> 看效应量、区间和每个样本的点；需要 P 值时考虑 <code>"limma"</code></td>
+<td>先用 <code>test = "none"</code> 看效应量、区间和每个样本的值。需要 P 值时可考虑 <code>"limma"</code>。</td>
 </tr>
 <tr>
 <td>每组至少 6 个独立重复</td>
-<td>结合数据分布和你的问题，在 limma 和 Wilcoxon 里选；不要看哪个更显著就选哪个</td>
+<td>根据研究问题和数据分布选择 limma 或 Wilcoxon。</td>
 </tr>
 <tr>
 <td>确实是前后配对</td>
-<td>加上记录好的 <code>paired_by</code>；先看每对的差值，注意独立样本数是配对的对数</td>
+<td>用 <code>paired_by</code> 指定配对列。先看每对的差值，独立分析单元数按配对数计算。</td>
 </tr>
 <tr>
 <td>有批次、同窝、重复测量或多个因素</td>
-<td>需要和实验设计匹配的模型；本包的简单两组或配对检验不会自动调整这些因素</td>
+<td>使用能调整这些因素的模型。包内的两组或配对检验不会自动进行这些调整。</td>
 </tr>
 </tbody>
 </table>
@@ -254,9 +254,9 @@ p_bh &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.
 <a id="real-data-check"></a>
 <details>
 <summary>
-这份真实数据实际表现怎么样？
+这个例子用哪种检验？
 </summary>
-<p>每组 4 只时 Wilcoxon 校正后没有通路通过，示例用 limma。</p>
+<p>本例每组只有 4 只小鼠，因此选用 limma。</p>
 <p><a href="../../data/mouse_lps/README.html">输入与版本记录</a> · <a href="../../scripts/lps_quick_start.R">可以直接运行的脚本</a></p>
 </details>
 <p><a id="gene-tests"></a></p>
@@ -286,7 +286,7 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 <tbody>
 <tr>
 <td><code>"limma"</code>（默认）</td>
-<td>用 PathwaySpectra 保留的 log 表达；trend+robust 经验贝叶斯</td>
+<td>在 PathwaySpectra 保留的对数表达量上拟合模型，使用 trend 和 robust 经验贝叶斯调整。</td>
 </tr>
 <tr>
 <td><code>"edger"</code></td>
@@ -294,11 +294,11 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 </tr>
 <tr>
 <td><code>"wilcoxon"</code></td>
-<td>在保留的表达尺度上做秩检验；样本少、没有并列值时可以用精确检验</td>
+<td>在保留的表达量上做秩检验。小样本无并列值时可考虑精确检验。</td>
 </tr>
 <tr>
 <td><code>"welch_t"</code></td>
-<td>在保留的表达尺度上做 Welch 检验；指定了配对时就是配对 t 检验</td>
+<td>独立分组在保留的表达量上做 Welch t 检验。指定 <code>paired_by</code> 后改用配对 t 检验。</td>
 </tr>
 </tbody>
 </table>
@@ -352,24 +352,24 @@ ps_gene_plot(count_markers, pathway = target, type = &quot;lollipop&quot;)</code
 </thead>
 <tbody>
 <tr>
-<td>行名改成 ENSMUSG 格式，配人类 Symbol Hallmark</td>
-<td><code>no Known pathway has a gene passing detection QC</code></td>
-<td>编号体系和物种都对不上；去拿对应的注释或字典</td>
+<td>行名改成 ENSMUSG 格式，配人类 Hallmark 预设（基因符号）</td>
+<td><code>No Known pathway has genes passing detection QC. Checked 50 pathways. Check species and gene_id_type.</code></td>
+<td>物种和基因 ID 类型都不匹配。请使用对应的注释或基因集。</td>
 </tr>
 <tr>
-<td>小鼠 Symbol 全改成小写，配人类 Hallmark</td>
-<td>同上</td>
-<td>保留原来的大小写，并选对物种</td>
+<td>小鼠基因 Symbol 配人类 Hallmark 预设，包括把小鼠 Symbol 全改成小写的情况</td>
+<td><code>Only X of Y gene-set genes match the expression row names after detection QC, but Z match when letter case is ignored. Check species and gene_id_type.</code></td>
+<td>保留小鼠 Symbol 原始大小写。设置 <code>species = "mouse"</code> 和 <code>gene_id_type = "symbol"</code>。X、Y、Z 的具体数值取决于数据和基因集。</td>
 </tr>
 <tr>
 <td>表转置成 8 个样本×5,800 个基因，配小鼠 Hallmark</td>
-<td><code>too few genes pass sample-aware detection QC</code></td>
-<td>把方向改回基因×样本</td>
+<td><code>At least 10 genes must pass detection QC. 8 passed.</code></td>
+<td>调整为基因在行、样本在列。</td>
 </tr>
 <tr>
-<td>行名改成 ENSMUSG 格式并加上 <code>.5</code> 后缀，配人类 Symbol Hallmark</td>
-<td><code>no Known pathway has a gene passing detection QC</code></td>
-<td>不能只怪后缀；先核对编号体系和物种</td>
+<td>行名改成 ENSMUSG 格式并加上 <code>.5</code> 后缀，配人类 Hallmark 预设（基因符号）</td>
+<td><code>No Known pathway has genes passing detection QC. Checked 50 pathways. Check species and gene_id_type.</code></td>
+<td>先核对基因 ID 类型和物种，再用对应的注释核对版本后缀。</td>
 </tr>
 </tbody>
 </table>

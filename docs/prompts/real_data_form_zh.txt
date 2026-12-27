@@ -1,4 +1,4 @@
-用已安装的 PathwaySpectra，按下表准备 ps_quick_bulk() 调用，明确写出样本列和分组列。方式：[网页或本地]。
+用已安装的 PathwaySpectra 做两组比较，写明样本列和分组列。方式：[网页或本地]。
 
 PROJECT_DIR：[已存在项目的绝对路径]
 INPUT_FILES：input/expression.csv；input/metadata.csv
@@ -10,7 +10,7 @@ GENE_IDS_AND_ANNOTATION：[ID 类型、注释版本、明确的映射处理规�
 GROUP_COLUMN：[metadata 的精确列名]
 REFERENCE：[精确标签]
 COMPARISON：[精确标签]
-DICTIONARY：[基因 ID 匹配的 GMT 绝对路径，或支持的预设]
+DICTIONARY：[hallmark、kegg、命名列表、reactome 或 GMT 文件路径]
 DICTIONARY_ID_MATCH：[相同物种/ID 类型及确认依据]
 BIOLOGICAL_UNIT：[每个样本列代表什么]
 GROUP_SAMPLE_COUNTS：[参照组 n、比较组 n]
@@ -24,7 +24,9 @@ R_AND_PS_SETUP：[R、PS 和依赖已正常安装]
 未解决的技术重复或需要协变量校正，使此简单脚本不适用，应停止并
 说明需要怎样的研究专属处理，不能从数值或样本行数猜单位与独立性。
 
-counts 用 input_type = "counts"，线性 CPM 或 TPM 用 "cpm_tpm"，log2(CPM+1) 或 log2(TPM+1) 用 "log2"。若输入是 FPKM，先确认覆盖完整且可比的基因集合，换算成 TPM 后再调用 ps_quick_bulk()。
+FPKM 先确认基因集合完整且可比，再换算成 TPM。
+hallmark 和 kegg 用 ps_quick_bulk()，R 代码也可传入命名列表。原始 counts 用 input_type = "counts"，线性 CPM 或 TPM 用 "cpm_tpm"，log2(CPM+1) 或 log2(TPM+1) 用 "log2"。
+reactome 或 GMT 文件路径用 ps_fit_bulk()。原始 counts 先用 edgeR 按组过滤低表达基因，做 TMM，再转为线性 CPM。线性 CPM 或 TPM 用 log = TRUE，已做 log2(x+1) 的用 log = FALSE。拟合后用样本表比较两组。
 网页：给出我可在本机运行的 R 调用。本地：在 PROJECT_DIR 中运行该调用，报告输出目录和生成的图表。另存脚本时可用 Rscript 运行自己保存的脚本。
 
 文件要求：expression.csv有一行表头，第一列按位置读取为文本基因标识符，首列标题任意，gene_id只是可能的标题；其余列标题为真实样本编号。实际ID类型由GENE_IDS_AND_ANNOTATION填写，不从标题判断。样本编号列用 SAMPLE_COLUMN 指定。GROUP_COLUMN使用真实分组列名，REFERENCE/COMPARISON使用该列真实标签。这些字段名不是可随意忽略的表达首列表头。

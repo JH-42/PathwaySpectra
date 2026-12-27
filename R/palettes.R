@@ -1,3 +1,7 @@
+###################################################
+############## Plot colors and theme ##############
+###################################################
+
 #' PathwaySpectra colors
 #'
 #' The named category colors are used by the Hallmark program mapping.
@@ -102,6 +106,10 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
     )
 }
 
+##############################################################
+############## Pathway labels and color mapping ##############
+##############################################################
+
 # Display labels are separate from the pathway IDs used in the table.
 .ps_rmar_market_labels <- function(ids, label_format = c("pretty", "id")) {
   ids <- as.character(ids)
@@ -145,6 +153,12 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   labels[ids %in%
     c("Other_known_pathways", "Other known pathways",
     "Other Known pathways")] <- "Other Known pathways"
+  # Distinguish different databases without changing repeated occurrences of one ID.
+  first <- !duplicated(ids)
+  keys <- labels[first]
+  collisions <- keys[duplicated(keys)]
+  clash <- labels %in% collisions
+  labels[clash] <- ids[clash]
   labels
 }
 
@@ -213,6 +227,10 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   }
   stats::setNames(palette[seq_along(semantic_levels)], semantic_levels)[levels]
 }
+
+#############################################
+############## Palette catalog ##############
+#############################################
 
 # `color1` is the PathwaySpectra categorical palette.
 # The remaining palettes preserve colors from named published figures and,
@@ -354,6 +372,15 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   unknown = c("#5C5C1F", "#7B7B2A", "#969633")
 )
 
+############################################
+############## Program colors ##############
+############################################
+
+.ps_known_colors <- unique(c(
+  "#C0553C", "#345F9C", "#4C9A5C", "#94588F", "#B0813E", "#1E8E9E",
+  .ps_palette_sets$color1
+))
+
 .ps_pr_label_text_color <- function(hex) {
   absent <- is.na(hex)
   hex[absent] <- "#FFFFFF"
@@ -403,11 +430,11 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   out <- unname(map[x])
   out[is.na(out)] <- "Pathway"
   out[grepl("^Unknown($|[_-]Module([_-]|$))", x, ignore.case = TRUE)] <- "Unknown"
-  out[!is.na(x) & x == "Other"] <- "Other"
+  out[x %in% c("Other", "Other Known")] <- "Other"
   stats::setNames(out, x)
 }
 
-.ps_pr_program_colors <- function(x) {
+.ps_pr_program_colors <- function(x, stack_ids = NULL) {
   cls <- .ps_pr_program_category(x)
   pal <- yting_palette("category")
   out <- unname(pal[cls])
@@ -419,7 +446,22 @@ theme_yting <- function(base_size = 8, base_family = "", ...) {
   }
   out[cls == "Unknown"] <- yting_palette("grey")[[4L]]
   out[cls == "Other"] <- yting_palette("grey")[[5L]]
-  stats::setNames(out, x)
+  names(out) <- x
+  if (length(stack_ids)) out[stack_ids] <- .ps_pr_stack_colors(out[stack_ids])
+  # Set the UPR tint last so the other stack colors keep their order.
+  out[x == "HALLMARK_UNFOLDED_PROTEIN_RESPONSE"] <- "#E6AE9B"
+  out
+}
+
+# Keep distinct Hallmark tints and reserve gray for pooled categories.
+.ps_pr_stack_colors <- function(colors) {
+  if (!length(colors)) return(colors)
+  custom <- !startsWith(names(colors), "HALLMARK_")
+  replace <- custom | colors == "#F2F2F2" | duplicated(colors)
+  if (!any(replace)) return(colors)
+  available <- setdiff(.ps_known_colors, colors[!replace])
+  colors[replace] <- rep_len(available, sum(replace))
+  colors
 }
 
 .ps_pr_unknown_colors <- function(x) {

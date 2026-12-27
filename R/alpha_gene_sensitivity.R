@@ -1,3 +1,7 @@
+################################################################
+############## Alpha sensitivity to gene deletion ##############
+################################################################
+
 #' Sensitivity of pathway alpha to deleting individual genes
 #'
 #' Delete one expression/dictionary row at a time, solve the same joint NNLS,
@@ -297,6 +301,10 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
   list(table = tab, plot = plot, baseline = baseline, qc = qc, settings = settings)
 }
 
+#############################################################
+############## Input checks and NNLS refitting ##############
+#############################################################
+
 .ps_ags_check_gene_contrast <- function(psobj, metadata, group, reference, comparison, markers) {
   if (is.null(markers)) return(NULL)
   .ps_fm_validate_markers(markers)
@@ -436,6 +444,10 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
   list(status = if (violation <= 1e-6) "ok" else "nnls_kkt_failed", activity = A,
     qc = list(kkt_relative_error = violation))
 }
+
+###################################################################
+############## Baseline and gene sensitivity results ##############
+###################################################################
 
 .ps_ags_explain_baseline <- function(selected) {
   if (nrow(selected) != 1L)

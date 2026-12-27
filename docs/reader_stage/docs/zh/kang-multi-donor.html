@@ -101,7 +101,7 @@ target &lt;- &quot;HALLMARK_INTERFERON_ALPHA_RESPONSE&quot;</code></pre>
 tests &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
                          pathways = known, type = &quot;lollipop&quot;)</code></pre>
-<p>对这八个供体差值进行双侧配对 Wilcoxon 符号秩检验，目标程序的结果为 P = 0.0143。在全部 50 条已知通路检验中计算得到的 Benjamini-Hochberg q 值为 0.0255。完整的检验结果表格保存在 <code>kang_results/paired_pathway_tests.csv</code> 中。</p>
+<p>8 名供者的 IFN-α 响应均升高。双侧 Wilcoxon 符号秩检验的精确 P 值为 0.0078，按 50 条已知通路校正后，BH q 值为 0.0140。完整结果见 <code>kang_results/paired_pathway_tests.csv</code>。</p>
 <p><a id="market-position"></a> <a id="4-where-does-the-program-sit-among-all-pathways"></a></p>
 <h2 id="4-该程序在所有通路中处于什么位置">4. 该程序在所有通路中处于什么位置？</h2>
 <p>α 图比较八份刺激样本和八份对照样本。这里每个点代表一条 Known 通路。</p>

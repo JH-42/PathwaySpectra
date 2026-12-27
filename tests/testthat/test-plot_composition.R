@@ -68,6 +68,92 @@ test_that("dumbbells run from the reference group to the comparison group", {
 })
 
 
+test_that("Known Share displays rank the same pathways using equal group weights", {
+  activity <- rbind(s1 = c(A = 40, B = 55, C = 5), s2 = c(40, 10, 50), s3 = c(40, 10, 50))
+  meta <- data.frame(group = c("control", "treated", "treated"), row.names = rownames(activity))
+  plot_share <- function(display, ...) {
+    ps_share_stack_plot(
+      list(raw_activity_matrix = activity), meta = meta, group.by = "group",
+      group.1 = "treated", group.2 = "control", display = display, n_top = 2L, ...
+    )
+  }
+
+  stack <- plot_share("stack")
+  ledger <- plot_share("ledger", group_colors = c(control = "navy", treated = "firebrick"))
+  bell <- plot_share("dumbbell")
+  bars <- ggplot2::ggplot_build(ledger$known_only)$data[[1L]]
+  data <- ledger$known_only$data
+
+  expect_identical(head(levels(stack$allpath$data$Category), 2), c("A", "B"))
+  expect_identical(ledger$allpath$data, stack$allpath$data)
+  expect_identical(as.character(stack$allpath$data$Category), rep(c("A", "B", "Other Known"), 2))
+  expect_identical(rev(levels(bell$known_only$layers[[2L]]$data$.ps_item)), c("A", "B"))
+  expect_identical(as.character(data$Category[order(-bars$y)]), c("A", "A", "B", "B"))
+  expect_equal(bars$x[order(-bars$y)], c(40, 40, 55, 10))
+  expect_identical(bars$fill[order(-bars$y)], rep(c("navy", "firebrick"), 2))
+  expect_equal(length(unique(bars$y)), 4L)
+})
+
+test_that("large Known dictionaries default to grouped bars and retain the stack option", {
+  plot_share <- function(n, ...) {
+    ids <- c(paste0("P", seq_len(n)), "Unknown_Core_001", "Background")
+    activity <- matrix(seq_along(ids), 1L, dimnames = list("S1", ids))
+    ps_share_stack_plot(list(raw_activity_matrix = activity), ...)
+  }
+
+  small <- plot_share(50L)
+  large <- plot_share(51L)
+  stack <- plot_share(51L, display = "stack")
+  expect_equal(nrow(ggplot2::ggplot_build(small$allpath)$data[[1L]]), 9L)
+  expect_equal(nrow(ggplot2::ggplot_build(large$allpath)$data[[1L]]), 8L)
+  expect_equal(nrow(ggplot2::ggplot_build(stack$allpath)$data[[1L]]), 9L)
+  expect_identical(large$allpath$data, stack$allpath$data)
+  expect_equal(sum(large$allpath$data$Percentage), 100)
+  expect_equal(sum(large$known_only$data$Percentage), 100 * sum(44:51) / sum(1:51))
+})
+
+test_that("automatic grouped bars leave Activity and other composition views intact", {
+  ids <- c(paste0("P", 1:51), "Unknown_Core_001", "Background")
+  activity <- matrix(seq_len(6 * length(ids)), nrow = 6,
+                     dimnames = list(paste0("S", 1:6), ids))
+  meta <- data.frame(group = rep(letters[1:3], each = 2), row.names = rownames(activity))
+  plot_share <- function(...) {
+    ps_share_stack_plot(
+      list(raw_activity_matrix = activity), meta = meta, group.by = "group", ...
+    )
+  }
+
+  auto <- plot_share()
+  stack <- plot_share(display = "stack")
+  ledger <- plot_share(display = "ledger")
+  layers <- \(plot) ggplot2::ggplot_build(plot)$data
+
+  expect_identical(unique(layers(auto$known_only)[[1L]]$fill),
+                   c("#78ABC5", "#B85C7A", "#7566A6"))
+  expect_equal(layers(auto$known_only), layers(ledger$known_only))
+  expect_s3_class(ledger$allpath_bar_err$facet, "FacetWrap")
+  for (view in c("allpath_bar_err", "unknown", "allpath_stacked100")) {
+    expect_identical(auto[[view]]$labels$title, stack[[view]]$labels$title)
+    expect_equal(layers(auto[[view]]), layers(stack[[view]]))
+  }
+})
+
+test_that("grouped Share keeps group identities, missing slots and custom colors", {
+  activity <- rbind(s1 = c(A = 3, B = 1), s2 = c(0, 0), s3 = c(1, 4))
+  meta <- data.frame(group = c("a", "b", "c"), row.names = rownames(activity))
+  bars <- ps_share_stack_plot(
+    list(raw_activity_matrix = activity), meta = meta, group.by = "group", display = "ledger",
+    group_colors = c(a = "navy", c = "navy"), pathway_colors = c(A = "orange")
+  )$known_only
+  plot <- ggplot2::ggplot_build(bars)
+  labels <- plot$plot$scales$get_scales("fill")$get_labels()
+  expect_identical(unname(labels), c("a", "b", "c"))
+  expect_identical(plot$data[[1L]]$fill, rep(c("navy", "orange"), 2))
+  expect_equal(sum(is.na(bars$data$Percentage)), 2L)
+  expect_match(bars$labels$caption, "b 0/1")
+  expect_no_warning(ggplot2::ggplotGrob(bars))
+})
+
 test_that("composition identifies samples missing from metadata", {
   proportion <- rbind(a = c(A = 0.25, B = 0.75), b = c(A = 0.75, B = 0.25))
   meta <- data.frame(group = "treated", row.names = "a")
@@ -249,4 +335,40 @@ test_that("each pair uses its own finite samples and ranks", {
   expect_identical(dim(empty$pair_correlation_matrix), c(0L, 0L))
   expect_identical(dim(single$pair_correlation_matrix), c(1L, 1L))
   expect_identical(single$pair_data, empty$pair_data)
+})
+
+test_that("UPR keeps the same tint in stacks and ledgers", {
+  upr <- "HALLMARK_UNFOLDED_PROTEIN_RESPONSE"
+  ids <- c(upr, "HALLMARK_INTERFERON_ALPHA_RESPONSE", "HALLMARK_HYPOXIA")
+  stack <- .ps_pr_program_colors(ids, stack_ids = ids)
+  ledger <- .ps_pr_program_colors(rev(ids))
+
+  expect_identical(stack[[upr]], "#E6AE9B")
+  expect_identical(stack[[upr]], ledger[[upr]])
+  expect_length(unique(stack), length(ids))
+})
+
+test_that("custom stacks keep observed factor levels, labels and palette overrides", {
+  m <- rbind(s1 = c(6, 2, 2), s2 = c(5, 4, 1), s3 = c(1, 1, 8))
+  colnames(m) <- c("KEGG_A", "KEGG_B", "KEGG_C")
+  groups <- factor(c("B", "A", NA), levels = c("A", "B", "unused"))
+  meta <- data.frame(group = groups, row.names = rownames(m))
+  out <- suppressMessages(ps_share_stack_plot(
+    list(proportion_matrix = m), meta = meta, group.by = "group",
+    denominator = "closed", pathway_colors = c(KEGG_A = "#123456")
+  ))
+  expect_identical(levels(out$allpath$data$Group), c("A", "B"))
+  expect_equal(nrow(out$allpath$data), 6)
+  expect_equal(sum(is.na(out$allpath_bar_err$data$Group)), 0)
+  palette <- ggplot2::ggplot_build(out$allpath)$plot$scales$get_scales("fill")
+  colors <- palette$map(colnames(m))
+  expect_length(unique(colors), 3)
+  expect_equal(unname(colors[1]), "#123456")
+  expect_identical(unname(.ps_pr_program_category("Other Known")), "Other")
+})
+
+test_that("display labels identify collisions between databases", {
+  ids <- c("KEGG_APOPTOSIS", "REACTOME_APOPTOSIS")
+  expect_identical(.ps_rmar_market_labels(ids), ids)
+  expect_identical(.ps_rmar_market_labels(rep(ids[1], 2)), rep("APOPTOSIS", 2))
 })

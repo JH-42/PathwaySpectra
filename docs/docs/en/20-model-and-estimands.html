@@ -14,7 +14,7 @@ On this page
 </summary>
 <ul>
 <li><a href="#tutorial-section-01">From expression to a fixed dictionary</a></li>
-<li><a href="#tutorial-section-02">Activity: joint nonnegative least squares</a></li>
+<li><a href="#tutorial-section-02">Activity: joint non-negative least squares</a></li>
 <li><a href="#tutorial-section-03">Share and the expression allocation ledger</a></li>
 <li><a href="#tutorial-section-04">Which Share does α use?</a></li>
 <li><a href="#tutorial-section-05">Analysis units for single-cell and spatial data</a></li>
@@ -24,16 +24,16 @@ On this page
 <!-- tutorial-navigation:end -->
 <p><a id="tutorial-section-01"></a></p>
 <h2 id="from-expression-to-a-fixed-dictionary">From expression to a fixed dictionary</h2>
-<p>Normalize raw counts to linear CPM or TPM, with genes in rows and samples in columns. By default, <code>ps_fit_bulk()</code> applies <code>log2(x+1)</code> (<code>log=TRUE</code>). Set <code>log=FALSE</code> for values already transformed in exactly this way. The nonnegative matrix after detection filtering is <span class="math inline"><em>X</em> ∈ ℝ<sub>+</sub><sup><em>G</em> × <em>N</em></sup></span>. Expression totals below refer to its genes and scale.</p>
-<p>NMF uses the original training expression of Known members and highly variable genes (up to 2,000 HVGs by default) after exclusions. Each core covers 8% of a loading column, with at least five genes. Screening filters cores by overlap or enrichment with Known sets and by duplication. Retained gene lists enter the joint fit as Unknowns.</p>
+<p>Normalize raw counts to linear CPM or TPM, with genes in rows and samples in columns. By default, <code>ps_fit_bulk()</code> applies <code>log2(x+1)</code> (<code>log=TRUE</code>). Set <code>log=FALSE</code> for values already transformed in exactly this way. The non-negative matrix after detection filtering is <span class="math inline"><em>X</em> ∈ ℝ<sub>+</sub><sup><em>G</em> × <em>N</em></sup></span>. Expression totals below refer to its genes and scale.</p>
+<p>NMF uses the original training expression of Known members and highly variable genes (up to 2,000 HVGs by default) after exclusions. Each core covers 8% of a loading column, with at least five genes. By default, a core is dropped when its overlap coefficient with a Known set is at least 0.15 and the BH-adjusted hypergeometric P value for the same set is below 0.10. Near-duplicate cores are also removed. The remaining cores enter the joint fit as Unknown modules.</p>
 <p>A new fit needs at least three NMF genes and three units, ten solver genes, and <code>max(5, min_core_genes)</code> discovery genes. Background must be nonempty and the dictionary must have full column rank.</p>
-<p>Record the NMF backend, either RcppPlanc or the base-R multiplicative-update fallback. The final strict NNLS fit requires RcppPlanc.</p>
+<p>The default HALS algorithm runs in compiled code included with PathwaySpectra. Other NMF algorithms use RcppPlanc. Check <code>psobj$fit$provenance$nmf_backend</code> for the backend used. The final strict NNLS fit requires RcppPlanc.</p>
 <p>To score new samples, cells or spots using an existing dictionary, use fixed-dictionary projection.</p>
 <p>Solver genes outside all Known gene sets and retained Unknown cores form Background_noncore. Combining this background with the Known sets and retained cores gives the membership matrix <span class="math inline"><em>B</em></span>. For each gene, <span class="math inline"><em>m</em><sub><em>g</em></sub> = ∑<sub><em>k</em></sub><strong>1</strong>(<em>B</em><sub><em>g</em><em>k</em></sub> &gt; 0)</span> counts its memberships and determines its dictionary weight as follows.</p>
 <p><span class="math display"><em>D</em><sub><em>g</em><em>k</em></sub> = <em>B</em><sub><em>g</em><em>k</em></sub> max (<em>m</em><sub><em>g</em></sub>, 1)<sup>−<em>β</em></sup>,   <em>β</em> = 0.5 by default.</span></p>
 <p>Weights apply to the dictionary. At the default exponent, each unique gene has weight 1 and a gene shared by <span class="math inline"><em>m</em></span> programs has weight <span class="math inline"><em>m</em><sup>−0.5</sup></span> in each. The dictionary stays fixed during the joint fit.</p>
 <p><a id="tutorial-section-02"></a></p>
-<h2 id="activity-joint-nonnegative-least-squares">Activity: joint nonnegative least squares</h2>
+<h2 id="activity-joint-nonnegative-least-squares">Activity: joint non-negative least squares</h2>
 <p><span class="math display"><em>Ĥ</em> = arg min<sub><em>H</em> ≥ 0</sub>∥<em>X</em> − <em>D</em><em>H</em>∥<sub><em>F</em></sub><sup>2</sup>.</span></p>
 <p>Rows of <span class="math inline"><em>D</em></span> are genes and columns are Known, Unknown and Background components. Joint NNLS estimates <span class="math inline"><em>H</em></span> with fixed <span class="math inline"><em>D</em></span> and no ridge penalty. <code>psobj$activity</code> stores the transposed coefficients, one row per sample.</p>
 <p>Compare Activity across samples fitted with the same dictionary, genes and expression scale.</p>
@@ -55,7 +55,7 @@ On this page
 <p>Share uses the sum of Known pathway Activity within each unit. See the <a href="24-alpha.html#technical-details">α section</a> for the exact definitions and support requirements.</p>
 <p><code>ps_market_plot(..., alpha=TRUE)</code> uses Share, with the sum of all Known coefficients in the sample as its denominator. To obtain <span class="math inline"><em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em></span> in percentage points, subtract the mean <span class="math inline"><em>Q</em></span> in <code>group.2</code> from the mean in <code>group.1</code>. The observed Activity contrast, <span class="math inline"><em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em> = 2AUC − 1</span>, is Cliff’s δ comparing <code>group.1</code> with <code>group.2</code> in the same direction. By default it is calculated from Activity residuals after adjustment for total Known Activity. Setting <code>control_total_load = FALSE</code> uses raw Activity.</p>
 <p><span class="math display"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub>,   <em>α</em><sub><em>k</em></sub> = <em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em><sub><em>k</em></sub> − <em>f</em><sub><em>M</em></sub>(<em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em><sub><em>k</em></sub>).</span></p>
-<p>The reference uses the Known pathways in this comparison with estimable ΔShare and dStrength and sufficient positive-coefficient support. Eligible targets contribute to the reference. See the <a href="24-alpha.html#market-first">α chapter</a> for details.</p>
+<p>The reference uses the Known pathways in this comparison with estimable ΔShare and dStrength and sufficient positive-coefficient support. Eligible targets contribute to the reference. Before the logit transformation, the model limits (δ + 1) / 2 to the range from 1e-6 to 1 − 1e-6. See the <a href="24-alpha.html#market-first">α chapter</a> for details.</p>
 <p><a id="tutorial-section-05"></a></p>
 <p><a id="units-for-single-cell-and-spatial-data"></a></p>
 <h2 id="analysis-units-for-single-cell-and-spatial-data">Analysis units for single-cell and spatial data</h2>
@@ -121,5 +121,5 @@ On this page
 </tr>
 </tbody>
 </table>
-<p>After installation, use <code>?ps_fit_bulk</code> and <code>?ps_market_plot</code> for function help. To check the implementation, use the <a href="../../PUBLICATION_STATUS.html">source archive</a> and its <a href="../../dist/SHA256.txt">SHA256 record</a>. The allocation calculation is in <code>R/resolution.R</code>, and the sparse support checks are in <code>R/sparse_support.R</code>.</p>
+<p>After installation, use <code>?ps_fit_bulk</code> and <code>?ps_market_plot</code> for function help. To check the implementation, use the <a href="../../PUBLICATION_STATUS.html">source archive</a> and its <a href="../../dist/SHA256.txt">SHA256 record</a>. The allocation calculation is in <code>R/deconvolution.R</code>, and the sparse support checks are in <code>R/market.R</code>.</p>
 </main></body></html>

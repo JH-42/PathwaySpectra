@@ -1,3 +1,16 @@
+test_that("a large fitted dictionary adds grouped Share once, unless plots are explicit", {
+  tr <- .ps_qb_text("en")
+  select <- function(plots) {
+    .ps_qb_plot_options(plots, NULL, FALSE, FALSE, FALSE, "en", tr, n_known = 51L)$plots
+  }
+  expect_identical(.ps_qb_recommended(9L, 50L), c("basic", "observed"))
+  expect_identical(.ps_qb_recommended(10L, 51L), c("basic", "quadrants", "ledger"))
+  expect_identical(select(NULL), c("basic", "ledger"))
+  expect_identical(select("stack"), "stack")
+  expect_identical(select(c("ledger", "stack", "ledger")), c("ledger", "stack"))
+  expect_identical(select("all"), names(.ps_qb_choices("en")))
+})
+
 test_that("GSEA shows available CC ranks without changing the Activity default", {
   ids <- c("Unknown_X", "Unknown_Y", "Unknown_Z")
   ranks <- data.frame(pathway = rev(ids), cc_rank = c(NA, 1L, 5L))

@@ -1,4 +1,8 @@
-#' Stacked pathway Share plots (multi-view)
+########################################################
+############## Pathway Share and Activity ##############
+########################################################
+
+#' Compare pathway Share across groups
 #'
 #' Builds six related ggplots from a saved result. By default, the three
 #' composition panels use Share over all Known pathways. The remaining plots
@@ -17,33 +21,37 @@
 #' @param meta Sample metadata. Optional. When used for grouping, an explicit
 #'   `Sample` column must contain unique sample IDs.
 #' @param ... No additional arguments are used.
-#' @param group.by Optional grouping column in `meta`.
+#' @param group.by Optional grouping column in `meta`. Factors follow their
+#'   level order. Samples with missing group labels are omitted.
 #' @param group.1,group.2 Supply one comparison and one reference level for
-#'   `display = "dumbbell"`. Differences and ranking use `group.1 - group.2`, independent
-#'   of sample or metadata order. Other groups are excluded from this display.
+#'   `display = "dumbbell"`. Lines connect the reference to the comparison
+#'   group. Other groups are excluded from this display.
 #' @param sort_by One of `"mean"`, `"variance"`, `"cv"`, `"alphabetical"`.
-#'   Defaults to `"mean"`.
+#'   The default ranks pathways by the mean of the group means, giving
+#'   each group equal weight. With one group, variance and CV fall back to
+#'   the mean because between-group variation is undefined.
 #' @param group_colors Optional named character vector of group -> color.
 #' @param drop_noise Logical. If `TRUE`, drop noise-pattern columns.
 #'   Defaults to `FALSE`.
 #' @param unknown_palette Optional character vector of colors used for
 #'   Unknown modules.
 #' @param pathway_colors Optional named pathway colors. Unspecified pathways
-#'   use category colors and within-category tints.
+#'   use category tints and distinct colors for other pathways in stacks.
 #' @param plot_theme A ggplot theme. Defaults to `theme_yting()`.
 #' @param n_top Display limit for Known pathways. By default, show eight when
 #'   `showpathway` is omitted. An explicit `n_top` overrides the `showpathway` limit. Selection uses
 #'   `sort_by`; input matrices are unchanged.
-#' @param display `"stack"` (default), `"ledger"`, or `"dumbbell"`.
-#'   Alternate displays consume the same summaries and preserve each slot's
-#'   units. Dumbbells require exactly two groups and connect group summaries,
-#'   not paired samples. Items are ranked by the absolute difference of the
-#'   group.1 minus group.2 summary. No tests or
-#'   uncertainty estimates are added; ledger and dumbbell do not display SEM.
-#'   Dumbbell group-shape legends are placed inside the top of the panel.
+#' @param display With more than 50 fitted Known pathways, Known Share defaults
+#'   to grouped bars (`"ledger"`). Smaller dictionaries and closed allocations
+#'   default to stacked bars (`"stack"`). Set either explicitly to override.
+#'   In the grouped Known Share plots, the bars show the selected pathways
+#'   on the original percentage scale. The pooled remainder is retained in
+#'   `allpath$data` and shown in the stack. Use `"dumbbell"` for two groups.
+#'   Dumbbells connect group means, not paired samples. Known Share uses
+#'   the same `sort_by` order in each view. Neither alternative shows SEM.
 #' @param highlight Optional pathway or category names to show in the focus
-#'   color in alternate displays. Ledger levels use category tints and gray
-#'   Unknown/Other by default; dumbbell endpoints use gray. Explicit user
+#'   color in alternate displays. Grouped Known Share bars use group colors
+#'   and dumbbell endpoints use gray by default. Explicit user
 #'   colors take priority.
 #' @param label_categories Logical. Add direct category names to the three
 #'   composition stacks, supplementing hue and within-category tints. Defaults
@@ -92,6 +100,7 @@ ps_share_stack_plot <- function(result,
 
   .ps_fap_check_extra_options(list(...), character(), "ps_share_stack_plot")
   denominator <- match.arg(denominator)
+  auto_display <- missing(display)
   display <- match.arg(display)
   if (display == "dumbbell") {
     contrast <- .ps_cg_validate_contrast(group.by, group.1, group.2)
@@ -186,7 +195,7 @@ ps_share_stack_plot <- function(result,
     .ps_cg_validate_contrast(group, contrast$group.1, contrast$group.2, meta[[group]])
   }
 
-  df_long <- df %>%
+  df_long <- df |>
     tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion")
 
   if (drop_noise) {
@@ -212,18 +221,24 @@ ps_share_stack_plot <- function(result,
       stop("metadata must contain every plotted sample. Missing: ",
            paste(utils::head(missing_samples, 8L), collapse = ", "), ".", call. = FALSE)
     }
-    df_long <- df_long %>%
-      dplyr::left_join(meta2[, c("Sample", group), drop = FALSE], by = "Sample") %>%
+    df_long <- df_long |>
+      dplyr::left_join(meta2[, c("Sample", group), drop = FALSE], by = "Sample") |>
       dplyr::rename(Group = !!rlang::sym(group))
   } else {
     df_long$Group <- "All"
   }
 
 
-  group_levels <- unique(df_long$Group)
+  df_long <- df_long[!is.na(df_long$Group), , drop = FALSE]
+  if (!nrow(df_long)) stop("No samples have a group label.", call. = FALSE)
+  group_levels <- if (is.factor(df_long$Group)) {
+    levels(droplevels(df_long$Group))
+  } else {
+    unique(as.character(df_long$Group))
+  }
   if (display == "dumbbell") {
     group_levels <- c(contrast$group.2, contrast$group.1)
-    df_long <- df_long[!is.na(df_long$Group) & df_long$Group %in% group_levels, , drop = FALSE]
+    df_long <- df_long[df_long$Group %in% group_levels, , drop = FALSE]
   }
   df_long$Group <- factor(df_long$Group, levels = group_levels)
 
@@ -239,6 +254,7 @@ ps_share_stack_plot <- function(result,
   if (denominator == "known") {
     unknowns <- names(share_roles)[share_roles == "unknown"]
     known_paths <- share_bundle$known_columns
+    if (auto_display) display <- .ps_pcom_default_display(length(known_paths))
     other_known <- "Other Known"
   } else if (saved_is_percent) {
     closed_roles <- .ps_pcom_component_roles(result, colnames(pm))
@@ -252,11 +268,11 @@ ps_share_stack_plot <- function(result,
   }
 
   composition_long <- if (denominator == "known") df_long else allocation_long
-  pathway_stats <- composition_long %>%
-    dplyr::filter(Pathway %in% known_paths, is.finite(Proportion)) %>%
-    dplyr::group_by(Group, Pathway) %>%
-    dplyr::summarise(mu = mean(Proportion, na.rm = TRUE), .groups = "drop") %>%
-    dplyr::group_by(Pathway) %>%
+  pathway_stats <- composition_long |>
+    dplyr::filter(Pathway %in% known_paths, is.finite(Proportion)) |>
+    dplyr::group_by(Group, Pathway) |>
+    dplyr::summarise(mu = mean(Proportion, na.rm = TRUE), .groups = "drop") |>
+    dplyr::group_by(Pathway) |>
     dplyr::summarise(
       avg = mean(mu, na.rm = TRUE),
       var = stats::var(mu, na.rm = TRUE),
@@ -267,6 +283,10 @@ ps_share_stack_plot <- function(result,
   if (!.ps_cg_is_label(sort_by) || !sort_by %in% c("mean", "variance", "cv", "alphabetical")) {
     stop("sort_by must be one of 'mean','variance','cv','alphabetical'", call. = FALSE)
   }
+  if (length(group_levels) < 2L && sort_by %in% c("variance", "cv")) {
+    warning("Between-group variation needs at least two groups. Ranking by mean Share.", call. = FALSE)
+    sort_by <- "mean"
+  }
   pathway_stats <- switch(sort_by,
     mean = dplyr::arrange(pathway_stats, dplyr::desc(avg)),
     variance = dplyr::arrange(pathway_stats, dplyr::desc(var)),
@@ -274,7 +294,9 @@ ps_share_stack_plot <- function(result,
     alphabetical = dplyr::arrange(pathway_stats, Pathway)
   )
 
-  top_known <- pathway_stats %>% dplyr::slice_head(n = n_top) %>% dplyr::pull(Pathway)
+  top_known <- pathway_stats |>
+    dplyr::slice_head(n = n_top) |>
+    dplyr::pull(Pathway)
 
   bucket <- function(pathway) {
     dplyr::case_when(
@@ -284,7 +306,7 @@ ps_share_stack_plot <- function(result,
       TRUE ~ "Other"
     )
   }
-  df_cat <- df_long %>% dplyr::mutate(Category = bucket(Pathway))
+  df_cat <- df_long |> dplyr::mutate(Category = bucket(Pathway))
   allocation_cat <- df_cat
   allocation_cat$Proportion <- allocation_long$Proportion
   skip_missing <- denominator == "known" || saved_is_percent
@@ -296,26 +318,28 @@ ps_share_stack_plot <- function(result,
     group_support <- .ps_pcom_group_support(df_long, setNames(status$estimable, status$unit_id))
     share_caption <- .ps_pcom_support_caption(group_support, "Known Share")
     # First sum display buckets per sample, then average sample Shares.
-    comb <- df_cat %>%
-      dplyr::filter(Pathway %in% known_paths) %>%
-      dplyr::group_by(Group, Sample, Category) %>%
-      dplyr::summarise(P = sum(Proportion), .groups = "drop") %>%
-      dplyr::group_by(Group, Category) %>%
+    comb <- df_cat |>
+      dplyr::filter(Pathway %in% known_paths) |>
+      dplyr::group_by(Group, Sample, Category) |>
+      dplyr::summarise(P = sum(Proportion), .groups = "drop") |>
+      dplyr::group_by(Group, Category) |>
       dplyr::summarise(P = if (all(is.na(P))) NA_real_ else mean(P, na.rm = TRUE),
                        Percentage = P * 100, .groups = "drop")
   } else {
-    comb <- allocation_cat %>%
-      dplyr::group_by(Group, Category) %>%
-      dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") %>%
-      dplyr::group_by(Group) %>%
-      dplyr::mutate(Percentage = P / sum(P) * 100) %>%
+    comb <- allocation_cat |>
+      dplyr::group_by(Group, Category) |>
+      dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") |>
+      dplyr::group_by(Group) |>
+      dplyr::mutate(Percentage = P / sum(P) * 100) |>
       dplyr::ungroup()
   }
 
   legend_levels <- unique(c(top_known, other_known, "Other", "Unknown"))
   comb$Category <- factor(comb$Category, levels = legend_levels)
+  if (denominator == "known") comb <- dplyr::arrange(comb, Group, Category)
 
-  cols_all <- .ps_pr_program_colors(c(top_known, "Unknown", "Other"))
+  stack_ids <- if (display == "stack") top_known
+  cols_all <- .ps_pr_program_colors(c(top_known, "Unknown", "Other"), stack_ids)
   if (denominator == "known") cols_all["Other Known"] <- cols_all["Other"]
   if (!is.null(pathway_colors)) {
     use <- intersect(names(pathway_colors), names(cols_all))
@@ -326,15 +350,21 @@ ps_share_stack_plot <- function(result,
   p_all <- ggplot2::ggplot(comb, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
     ggplot2::geom_col(na.rm = skip_missing) +
     ggplot2::scale_fill_manual(values = cols_all, breaks = legend_levels,
-      labels = .ps_ph_short_component_names, name = NULL) +
+      labels = .ps_ph_pathway_labels, name = NULL) +
     plot_theme
 
-  kno2 <- if (denominator == "known") comb else allocation_cat %>%
-    dplyr::filter(Category %in% top_known) %>%
-    dplyr::group_by(Group, Category) %>%
-    dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") %>%
-    dplyr::group_by(Group) %>%
-    dplyr::mutate(Percentage = P / sum(P) * 100) %>%
+  if (display == "stack" && !label_categories) {
+    p_all <- p_all + ggplot2::guides(fill = ggplot2::guide_legend(ncol = 1)) +
+      ggplot2::scale_x_discrete(labels = function(x) .ps_ph_wrap_labels(x, 18L)) +
+      ggplot2::theme(legend.position = "right", legend.direction = "vertical")
+  }
+
+  kno2 <- if (denominator == "known") comb else allocation_cat |>
+    dplyr::filter(Category %in% top_known) |>
+    dplyr::group_by(Group, Category) |>
+    dplyr::summarise(P = .ps_pcom_allocation_sum(Proportion, saved_is_percent), .groups = "drop") |>
+    dplyr::group_by(Group) |>
+    dplyr::mutate(Percentage = P / sum(P) * 100) |>
     dplyr::ungroup()
 
   p_kno100 <- ggplot2::ggplot(kno2, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
@@ -343,7 +373,7 @@ ps_share_stack_plot <- function(result,
       labels = .ps_ph_short_component_names, name = NULL) +
     plot_theme
 
-  kno <- comb %>% dplyr::filter(Category %in% top_known)
+  kno <- comb |> dplyr::filter(Category %in% top_known)
   p_kno <- ggplot2::ggplot(kno, ggplot2::aes(x = Group, y = Percentage, fill = Category)) +
     ggplot2::geom_col(na.rm = skip_missing) +
     ggplot2::scale_fill_manual(values = known_cols, labels = .ps_ph_short_component_names, name = NULL) +
@@ -359,16 +389,16 @@ ps_share_stack_plot <- function(result,
   unknown_axis <- if (show_percent) "Unknown module proportion (%)" else
     "Unknown module proportion (input units)"
 
-  unk <- allocation_cat %>%
-    dplyr::filter(Category == "Unknown") %>%
-    dplyr::group_by(Group, Pathway) %>%
+  unk <- allocation_cat |>
+    dplyr::filter(Category == "Unknown") |>
+    dplyr::group_by(Group, Pathway) |>
     dplyr::summarise(Percentage = if (saved_is_percent && all(is.na(Proportion))) NA_real_ else
       mean(Proportion, na.rm = saved_is_percent) * scale_factor, .groups = "drop")
 
-  present_unknown <- unk %>%
-    dplyr::group_by(Pathway) %>%
+  present_unknown <- unk |>
+    dplyr::group_by(Pathway) |>
     dplyr::summarise(total = sum(Percentage, na.rm = TRUE),
-                     unavailable = all(is.na(Percentage)), .groups = "drop") %>%
+                     unavailable = all(is.na(Percentage)), .groups = "drop") |>
     dplyr::filter(total > 0 | (saved_is_percent & .data$unavailable))
   unk <- dplyr::semi_join(unk, present_unknown, by = "Pathway")
 
@@ -405,23 +435,19 @@ ps_share_stack_plot <- function(result,
     df_raw <- as.data.frame(activity, check.names = FALSE)
     df_raw$Sample <- rownames(df_raw)
 
-    df_cat_raw <- df_raw %>%
-      tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion") %>%
+    df_cat_raw <- df_raw |>
+      tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion") |>
       dplyr::mutate(Category = bucket(Pathway))
 
     if (valid_meta) {
-      group_info <- df_long %>%
-        dplyr::select(Sample, Group) %>%
+      group_info <- df_long |>
+        dplyr::select(Sample, Group) |>
         dplyr::distinct()
 
-      df_cat_raw <- df_cat_raw %>%
-        dplyr::left_join(group_info, by = "Sample")
+      df_cat_raw <- df_cat_raw |>
+        dplyr::inner_join(group_info, by = "Sample")
     } else {
       df_cat_raw$Group <- "All"
-    }
-    if (display == "dumbbell") {
-      df_cat_raw <- df_cat_raw[!is.na(df_cat_raw$Group) &
-        df_cat_raw$Group %in% group_levels, , drop = FALSE]
     }
 
     category_members <- df_cat_raw
@@ -431,9 +457,9 @@ ps_share_stack_plot <- function(result,
     category_members <- df_cat
     activity_scale <- scale_factor
   }
-  group_pw_cat <- category_members %>%
-    dplyr::group_by(Category, Group, Sample) %>%
-    dplyr::summarise(Proportion = mean(Proportion), .groups = "drop_last") %>%
+  group_pw_cat <- category_members |>
+    dplyr::group_by(Category, Group, Sample) |>
+    dplyr::summarise(Proportion = mean(Proportion), .groups = "drop_last") |>
     dplyr::summarise(mean_prop = mean(Proportion) * activity_scale,
                      se_prop = stats::sd(Proportion) / sqrt(dplyr::n()) * activity_scale,
                      .groups = "drop")
@@ -462,9 +488,9 @@ ps_share_stack_plot <- function(result,
     plot_theme
 
   # Use the program total across groups as the denominator.
-  group_pw_pct_cat <- group_pw_cat %>%
-    dplyr::group_by(Category) %>%
-    dplyr::mutate(pct_within_cat = mean_prop / sum(mean_prop) * 100) %>%
+  group_pw_pct_cat <- group_pw_cat |>
+    dplyr::group_by(Category) |>
+    dplyr::mutate(pct_within_cat = mean_prop / sum(mean_prop) * 100) |>
     dplyr::ungroup()
 
   allpath_stacked100 <- ggplot2::ggplot(group_pw_pct_cat,
@@ -526,7 +552,17 @@ ps_share_stack_plot <- function(result,
       allpath_stacked100 = list("Category", "pct_within_cat", "Group share within each program (%)", colors)
     )
     gray <- setNames(rep(yting_palette("grey")[[3]], 3), c("positive", "negative", "zero"))
-    for (nm in names(out)) {
+    share_views <- c("allpath", "known_only", "known_only_100")
+    grouped_share <- display == "ledger" && denominator == "known" && length(top_known) > 0L
+    redraw <- if (auto_display) share_views else names(out)
+    if (grouped_share) {
+      bars <- .ps_pcom_grouped_share(kno, top_known, user_group_colors,
+                                    pathway_colors, highlight, plot_theme, sort_by)
+      out$known_only <- .ps_pbar_attach_bar_data(bars, kno)
+      out$allpath <- out$known_only_100 <- .ps_pbar_attach_bar_data(bars, comb)
+      redraw <- setdiff(redraw, share_views)
+    }
+    for (nm in redraw) {
       spec <- specs[[nm]]
       src <- out[[nm]]$data
       if (display == "ledger") {
@@ -535,7 +571,8 @@ ps_share_stack_plot <- function(result,
                                plot_theme = plot_theme, xlab = spec[[3]])
       } else {
         p <- .ps_pbar_draw_dumbbell(src, spec[[1]], spec[[2]], "Group", gray,
-                                 highlight, plot_theme, spec[[3]], groups = group_levels)
+                                 highlight, plot_theme, spec[[3]], groups = group_levels,
+                                 item_order = if (denominator == "known" && nm %in% share_views) top_known)
         p <- p + ggplot2::labs(subtitle = paste(contrast$group.1, "\u2212", contrast$group.2))
         attr(p, "ps_contrast") <- paste0(contrast$group.1, " - ", contrast$group.2)
       }
@@ -590,6 +627,10 @@ ps_share_stack_plot <- function(result,
     allocation_group_support = allocation_support)
   out
 }
+
+###########################################################
+############## Saved allocations and support ##############
+###########################################################
 
 .ps_pcom_saved_proportions <- function(result) {
   result[["closed_allocation_proportion_matrix"]] %||% result[["proportion_matrix"]]
@@ -675,6 +716,69 @@ ps_share_stack_plot <- function(result,
     ggplot2::scale_color_identity()
 }
 
+########################################################
+############## Summary bars and dumbbells ##############
+########################################################
+
+.ps_pcom_default_display <- function(n_known) {
+  if (n_known > 50L) "ledger" else "stack"
+}
+
+.ps_pcom_grouped_share <- function(data, pathways, group_colors, pathway_colors,
+                                   highlight, plot_theme, sort_by) {
+  groups <- levels(data$Group)
+  n <- length(groups)
+  # Match the delta plot and omit the near-duplicate rose from the fallback.
+  colors <- setdiff(c(
+    "#78ABC5", "#B85C7A", "#7566A6", "#76A88F", "#D7AD54", "#008C96",
+    .ps_palette_sets$color1
+  ), "#B94E78")
+  colors <- stats::setNames(rep(colors, length.out = n), groups)
+  use <- intersect(groups, names(group_colors))
+  colors[use] <- group_colors[use]
+
+  # Fixed offsets keep each group in the same slot even if its Share is missing.
+  item <- as.character(data$Category)
+  row <- match(item, rev(pathways))
+  data$.ps_row <- row + .8 * (.5 - (as.integer(data$Group) - .5) / n)
+
+  # Keep group identities separate, including when two groups share a color.
+  fill <- as.integer(data$Group)
+  focus <- item %in% highlight & !data$Group %in% names(group_colors)
+  fill[focus] <- n + 1L
+  use <- item %in% names(pathway_colors)
+  fill[use] <- n + 1L + match(item[use], names(pathway_colors))
+  values <- c(colors, yting_palette("accent")[["focus"]], pathway_colors)
+  names(values) <- seq_along(values)
+  data$.ps_fill <- factor(fill, levels = names(values))
+  data <- data[is.finite(data$Percentage), , drop = FALSE]
+  data$.ps_label <- ifelse(data$Percentage > 0 & data$Percentage < .0005,
+                            "<0.001%", sprintf("%.3f%%", data$Percentage))
+  title <- if (sort_by == "mean") "Leading pathways by mean Known Share" else "Known pathway Share"
+
+  p <- ggplot2::ggplot(data, ggplot2::aes(x = Percentage, y = .data$.ps_row)) +
+    ggplot2::geom_col(ggplot2::aes(fill = .data$.ps_fill), width = .72 / n,
+                      orientation = "y", show.legend = TRUE) +
+    ggplot2::scale_fill_manual(
+      values = values, breaks = as.character(seq_len(n)), drop = FALSE,
+      labels = .ps_ph_wrap_labels(groups, 40L),
+      guide = ggplot2::guide_legend(nrow = if (n == 2L) .ps_ph_legend_rows(groups[1], groups[2]))
+    ) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, .28)),
+                                 labels = .ps_ph_format_number) +
+    ggplot2::scale_y_continuous(
+      breaks = seq_along(pathways), labels = rev(.ps_ph_pathway_labels(pathways)),
+      limits = c(.5, length(pathways) + .5), expand = c(0, 0)
+    ) +
+    ggplot2::labs(title = title, x = "Share of total Known Activity (%)", y = NULL, fill = NULL) +
+    plot_theme +
+    ggplot2::theme(plot.title.position = "plot", legend.location = "plot",
+                   legend.justification = "center", plot.margin = ggplot2::margin(5, 14, 5, 5))
+  if (n > 2L) return(p)
+  p + ggplot2::geom_text(ggplot2::aes(label = .data$.ps_label),
+                          hjust = -.12, size = 6 / ggplot2::.pt, show.legend = FALSE)
+}
+
 # Order bars by the largest absolute value per item, breaking ties by item name.
 # Prefer item colors over group colors, highlights, and sign colors.
 .ps_pbar_draw_summary_bars <- function(data, item, value, group = NULL, n_top = NULL,
@@ -716,7 +820,7 @@ ps_share_stack_plot <- function(result,
     ggplot2::labs(x = xlab, y = NULL, title = title) +
     plot_theme
   if (nrow(d) && !tolower(item) %in% c("gene", "gene_id", "gene_symbol", "symbol", "entrez", "ensembl")) {
-    p <- p + ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names)
+    p <- p + ggplot2::scale_y_discrete(labels = .ps_ph_pathway_labels)
   }
   if (!is.null(group) && nrow(d)) p <- p + ggplot2::facet_wrap(~.ps_group)
   p
@@ -760,7 +864,7 @@ ps_share_stack_plot <- function(result,
 }
 
 .ps_pbar_draw_dumbbell <- function(data, item, value, group, colors, highlight,
-                                plot_theme, xlab, title = NULL, groups = NULL) {
+                                plot_theme, xlab, title = NULL, groups = NULL, item_order = NULL) {
   lv <- if (is.null(groups)) unique(as.character(data[[group]])) else as.character(groups)
   lv <- lv[!is.na(lv)]
   if (length(lv) != 2L) stop("display = 'dumbbell' requires exactly two groups", call. = FALSE)
@@ -774,8 +878,11 @@ ps_share_stack_plot <- function(result,
   j <- match(as.character(a$.ps_item), as.character(b$.ps_item))
   seg <- data.frame(.ps_item = a$.ps_item, .ps_from = a$.ps_value,
                      .ps_to = b$.ps_value[j])
-  ord <- as.character(seg$.ps_item)[order(-abs(seg$.ps_to - seg$.ps_from),
-                                         as.character(seg$.ps_item), na.last = TRUE)]
+  ord <- item_order
+  if (is.null(ord)) {
+    ord <- as.character(seg$.ps_item)[order(-abs(seg$.ps_to - seg$.ps_from),
+                                           as.character(seg$.ps_item), na.last = TRUE)]
+  }
   ord <- c(ord, sort(setdiff(d$.ps_item, ord)))
   d$.ps_item <- factor(d$.ps_item, levels = rev(ord))
   seg$.ps_item <- factor(seg$.ps_item, levels = rev(ord))
@@ -789,11 +896,12 @@ ps_share_stack_plot <- function(result,
     ggplot2::scale_color_identity() +
     ggplot2::scale_shape_manual(values = setNames(c(16, 17), lv), name = NULL) +
     ggplot2::scale_x_continuous(labels = .ps_ph_format_number) +
-    ggplot2::guides(shape = ggplot2::guide_legend(nrow = 1, byrow = TRUE, title = NULL)) +
+    ggplot2::guides(shape = ggplot2::guide_legend(
+      nrow = .ps_ph_legend_rows(lv[1L], lv[2L]), byrow = TRUE, title = NULL)) +
     ggplot2::labs(x = xlab, y = NULL, title = title) +
     plot_theme
   if (nrow(d)) p <- p + ggplot2::scale_y_discrete(
-    expand = ggplot2::expansion(add = c(0.6, 1.5)), labels = .ps_ph_short_component_names
+    expand = ggplot2::expansion(add = c(0.6, 1.5)), labels = .ps_ph_pathway_labels
   )
   p
 }
@@ -806,6 +914,10 @@ ps_share_stack_plot <- function(result,
   p$data <- data
   p
 }
+
+##################################################
+############## Pathway correlations ##############
+##################################################
 
 #' Display pathway pair correlations
 #'
@@ -1009,13 +1121,21 @@ ps_pathway_corr_plot <- function(proportion_matrix, method = "pearson",
     ggplot2::labs(x = NULL, y = NULL) + plot_theme +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
   if (length(ids)) {
-    p <- p + ggplot2::scale_x_discrete(labels = .ps_ph_short_component_names) +
-      ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names)
+    labels <- .ps_ph_pathway_labels(ids)
+    p <- p + ggplot2::scale_x_discrete(labels = labels) +
+      ggplot2::scale_y_discrete(labels = labels)
+    if (any(grepl("\n", labels, fixed = TRUE))) {
+      p <- p + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, vjust = .5))
+    }
   } else {
     p <- p + ggplot2::labs(caption = "No pathways available")
   }
   p
 }
+
+##################################################################
+############## Differences from the reference group ##############
+##################################################################
 
 #' Delta-vs-control box / violin facets
 #'
@@ -1224,7 +1344,7 @@ ps_diff_plot <- function(
 
   if (point_alpha > 0) {
     p <- p + ggplot2::geom_point(
-      position = ggplot2::position_jitter(width = 0.12, height = 0),
+      position = ggplot2::position_jitter(width = 0.12, height = 0, seed = 1),
       size = 0.9,
       alpha = point_alpha,
       colour = "#333333"

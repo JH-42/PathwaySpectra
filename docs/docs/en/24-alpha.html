@@ -115,7 +115,7 @@
 </figure>
 <details>
 <summary>Axes and boundary band</summary>
-<p>The x-axis shows ΔShare in percentage points. The y-axis shows α. A point is labeled <code>Boundary</code> when ΔShare is within ±0.01 percentage points or α is within ±0.01, including the endpoints.</p>
+<p>The x-axis shows ΔShare in percentage points. The y-axis shows α. A point is marked <code>Boundary band</code> in the plot and <code>boundary</code> in the table when ΔShare is within ±0.01 percentage points or α is within ±0.01, including the endpoints.</p>
 <p>The <a href="21-visualization-gallery.html#alloplot_load_off">δ plot</a> uses observed δ. The α quadrants use δ after subtracting the expected value.</p>
 </details>
 <a id="tutorial-page-toc"></a>
@@ -208,7 +208,7 @@ Want the details of the load adjustment and the market curve?
 </tr>
 </tbody>
 </table>
-<p>From the working folder used in Chapter 13, load the saved market result to view the IFN-γ response row.</p>
+<p>From the working folder used in the <a href="13-real-data-workflow.html">Riaz tutorial</a>, load the saved market result to view the IFN-γ response row.</p>
 <pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
 market$table[market$table$Pathway == &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
   c(&quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;, &quot;alpha&quot;, &quot;alpha_quadrant&quot;)]</code></pre>

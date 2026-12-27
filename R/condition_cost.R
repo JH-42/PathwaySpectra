@@ -1,3 +1,7 @@
+##############################################
+############## Conditional cost ##############
+##############################################
+
 #' @title Condition cost with a fixed dictionary
 #' @noMd
 #' @description Compare residual sums of squares from two non-negative least-squares fits, with and without the target constraint \eqn{a^T H_{target}=b}. Both fits use the same expression and dictionary.
@@ -112,6 +116,10 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
   result$constrained <- .ps_cc_finish_solution(constrained)
   result
 }
+
+######################################################
+############## Constrained optimization ##############
+######################################################
 
 .ps_cc_result <- function(status, reason, target, weights, b, D, X, policy, provenance) {
   structure(list(
@@ -267,6 +275,10 @@ ps_condition_cost <- function(fit_or_projection, target, contrast_weights = NULL
     complementarity = sum(H * slack), H = H)
 }
 
+############################################################
+############## Condition results and rankings ##############
+############################################################
+
 #' Print a condition-cost result
 #'
 #' Prints the saved fields followed by plain-language explanations of their
@@ -376,14 +388,20 @@ ps_condition_gene <- function(result, detail = c("all", "gene", "sample", "gene_
 #' Components other than the target whose contrasts change are candidate
 #' backup programs within the fitted model.
 #' The effect is the saved contrast applied to constrained minus baseline
-#' coefficients. In group mode this is the change in the comparison-minus-
-#' reference mean contrast. Known, Unknown and Background retain their roles.
+#' coefficients. In group mode the contrast is the mean in `group.1` minus
+#' the mean in `group.2`. Known, Unknown and Background retain their roles.
 #' Values describe the supplied coefficients without establishing a unique
 #' solution or biological compensation.
 #'
 #' @param result A result from [ps_condition_cost()].
-#' @param view Rank positive effects (default), negative effects, or all
-#'   effects by absolute magnitude. Equal scores are ordered by component ID.
+#' @param view `"positive"` (default) ranks increases in the contrast,
+#'   largest first. `"negative"` ranks decreases, most negative first.
+#'   `"absolute"` ranks all effects by magnitude and retains their signs.
+#'   When constraining the target contrast to zero, look for effects with
+#'   the same sign as the target's baseline contrast. For a target lower
+#'   in `group.1`, use `"negative"` or check for negative effects in
+#'   `"absolute"`. Magnitude alone cannot establish the direction.
+#'   Ties are ordered by component ID.
 #' @param exclude_target Remove the constrained target from the table.
 #' @param roles Optional fitted roles to retain, one or more of `"known"`,
 #'   `"unknown"` and `"background"`. The default retains every role.
@@ -465,6 +483,10 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
   attr(tab, "condition_reason") <- result$reason
   tab
 }
+
+#########################################################
+############## Feasibility and cost bounds ##############
+#########################################################
 
 .ps_cc_defaults <- function() list(primal_tol = 1e-10, gap_abs = 1e-9,
   gap_rel = 1e-10, max_iter = 20000L, check_every = 25L,
@@ -656,6 +678,10 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
   result
 }
 
+
+##########################################################
+############## Condition options and inputs ##############
+##########################################################
 
 .ps_cc_cost_options <- function(policy) {
   defaults <- .ps_cc_defaults()

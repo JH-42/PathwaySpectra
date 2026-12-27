@@ -9,7 +9,7 @@
   .ps_qb_check_pptx(pptx, tr)
   force(original_meta)
   kinds <- c("activity_difference", "activity_samples", "share_difference", "share_samples",
-             "gene_box", "gene_lollipop", "observed", "alpha")
+             "gene_box", "gene_lollipop", "observed", "alpha", "ledger", "stack")
   labels <- if (language == "zh") {
     c("Activity \u5747\u503c\u5dee\u68d2\u68d2\u7cd6", "Activity \u5355\u901a\u8def\u9010\u6837\u672c\u5dee\u503c",
       "Known Share \u5747\u503c\u5dee\u68d2\u68d2\u7cd6", "Known Share \u5355\u901a\u8def\u9010\u6837\u672c\u5dee\u503c",
@@ -19,17 +19,19 @@
       "Known Share mean difference", "Known Share per-sample differences",
       "Member genes - boxplots", "Member genes - lollipops")
   }
-  labels <- c(labels, unname(.ps_qb_choices(language)[c("observed", "quadrants")]))
+  extra <- c("observed", "quadrants", "ledger", "stack")
+  labels <- c(labels, unname(.ps_qb_choices(language)[extra]))
   previous <- list(test = sample_test, fdr = sample_fdr)
   paths <- sort(ps_pathways(psobj, "known"))
   if (!is.null(pathway)) .ps_qb_check_choice(pathway, paths, "pathway", tr)
   palettes <- c(tr("ps_default"), "color4", "color5", "color7")
-  tops <- list(activity_difference = 8, share_difference = 8, gene_box = 6, gene_lollipop = 10)
+  tops <- list(activity_difference = 8, share_difference = 8, gene_box = 6,
+               gene_lollipop = 10, ledger = 8, stack = 8)
   saves <- c("save_plot", "resize_plot")
   actions <- c("same_groups", "new_groups", "exit")
   style <- "boxplot"
   color <- palettes[1L]
-  plot <- NULL
+  plot <- if (.ps_pcom_default_display(length(paths)) == "ledger") labels[kinds == "ledger"]
   path <- pathway
 
   # A failed preview or split leaves the last comparison available.
@@ -86,7 +88,7 @@
       next
     }
 
-    if (!endsWith(kind, "_difference")) {
+    if (!endsWith(kind, "_difference") && !kind %in% c("ledger", "stack")) {
       choice <- .ps_qb_select(tr, "single_path", paths, path, allow_cancel = TRUE)
       if (!length(choice)) next
       path <- choice
@@ -106,15 +108,19 @@
     }
     stats <- list(test = "none", fdr = FALSE)
     if (endsWith(kind, "_samples") || kind == "gene_box") {
-      stats <- .ps_qb_sample_test(tr, paired, nrow(selected), previous$test, previous$fdr,
-                                  allow_cancel = TRUE)
+      stats <- .ps_qb_sample_test(tr, paired, current$fit, selected,
+                                  previous$test, previous$fdr, allow_cancel = TRUE,
+                                  contrast = contrast)
       if (is.null(stats)) next
-      if (can_style) previous <- stats
+      if (isTRUE(stats$chosen)) previous <- stats
     }
-    choice <- .ps_qb_select(tr, "palette_title", palettes, color, allow_cancel = TRUE)
-    if (!length(choice)) next
-    color <- choice
-    palette <- if (color != palettes[1L]) color
+    palette <- NULL
+    if (kind != "stack") {
+      choice <- .ps_qb_select(tr, "palette_title", palettes, color, allow_cancel = TRUE)
+      if (!length(choice)) next
+      color <- choice
+      if (color != palettes[1L]) palette <- color
+    }
     view <- tryCatch(
       .ps_qb_single_plot(current$fit, selected, contrast, kind, path, tops[[kind]], palette, tr,
                          if (can_style) style else "boxplot", stats$test, stats$fdr),
@@ -150,6 +156,7 @@
   draw <- function(target, fn, inputs, args) {
     vars <- switch(fn, ps_gene_plot = list(quote(markers)),
                    ps_find_markers = list(quote(gene_fit), quote(meta)),
+                   ps_share_stack_plot = list(quote(psobj$fit), meta = quote(group_data)),
                    list(quote(psobj), quote(meta)))
     cmd <- as.call(c(list(as.name(fn)), vars, args))
     lines <<- c(lines, paste0(target, " <- ", deparse1(cmd, width.cutoff = 85L, collapse = "\n")))
@@ -169,7 +176,23 @@
     if (length(reason)) stop(reason, call. = FALSE)
     p <- view$plot + ggplot2::theme(plot.margin = ggplot2::margin(5, 14, 5, 5))
     lines <- c(lines, "p <- view$plot + ggplot2::theme(plot.margin = ggplot2::margin(5, 14, 5, 5))")
-    size <- c(6.6, 4.8)
+  } else if (kind %in% c("ledger", "stack")) {
+    groups <- c(contrast$group.2, contrast$group.1)
+    condition <- factor(meta[[contrast$group.by]], levels = groups)
+    group_data <- data.frame(Sample = rownames(meta), condition = condition)
+    lines <- c(
+      paste0("groups <- ", deparse1(groups)),
+      paste0("condition <- factor(meta[[", deparse1(contrast$group.by), "]], levels = groups)"),
+      "group_data <- data.frame(Sample = rownames(meta), condition = condition)"
+    )
+    colors <- if (!is.null(palette)) .ps_pr_catalog_colors(palette, 2L, groups)
+    view <- draw("view", "ps_share_stack_plot", list(psobj$fit, meta = group_data), list(
+      group.by = "condition", display = kind, n_top = top,
+      label_categories = FALSE, group_colors = colors
+    ))
+    panel <- if (kind == "stack") "allpath" else "known_only"
+    p <- view[[panel]]
+    lines <- c(lines, paste0("p <- view$", panel))
   } else if (kind %in% c("gene_box", "gene_lollipop")) {
     box <- kind == "gene_box"
     if (!box) sample_test <- "none"
@@ -188,7 +211,6 @@
       pathway = path, type = if (box) "boxplot" else "lollipop",
       label = if (box) .ps_qb_gene_label(sample_test, sample_fdr) else "effect",
       use_fdr = if (sample_test == "none") TRUE else sample_fdr, top_n = top, palette = palette))
-    size <- if (box) c(8, max(5, ceiling(top / 3) * 1.8)) else c(6.6, max(4.8, top * .32))
   } else {
     sample_plot <- endsWith(kind, "_samples")
     opts <- if (sample_plot) {
@@ -198,16 +220,9 @@
     }
     p <- draw("p", "ps_pathway_plot", data, c(contrast, opts, list(
       measure = if (startsWith(kind, "share")) "known_share" else "activity", palette = palette)))
-    size <- if (sample_plot) {
-      c(6.6, 3.9)
-    } else if (kind == "share_difference") {
-      c(7, max(4.8, top * .52))
-    } else {
-      c(9, 8)
-    }
   }
   stats <- if (sample_test != "none") attr(p, "ps_data", exact = TRUE)
-  list(p = p, lines = lines, size = size, statistics = stats)
+  list(p = p, lines = lines, size = .ps_qb_plot_size(kind, p), statistics = stats)
 }
 
 #############################################
@@ -254,9 +269,12 @@
   }
   cm <- view$size * 2.54
   dimensions <- sprintf('width = %.8g, height = %.8g, units = "cm"', cm[1], cm[2])
-  pdf_hint <- if (.ps_qb_quartz()) {
-    'function(filename, ...) grDevices::quartz(type = "pdf", file = filename, ...)'
-  } else "grDevices::cairo_pdf"
+  pdf_device <- .ps_qb_pdf_device(view$p)
+  pdf_hint <- if (identical(pdf_device, grDevices::cairo_pdf)) {
+    "grDevices::cairo_pdf"
+  } else if (identical(pdf_device, grDevices::pdf)) {
+    "grDevices::pdf"
+  } else deparse1(pdf_device)
   script <- c(
     paste("# PathwaySpectra", utils::packageVersion("PathwaySpectra")),
     "# Keep the original fit. If files move, update these two paths.",
@@ -283,11 +301,9 @@
   }
   writeLines(enc2utf8(script), file.path(folder, "replot.R"), useBytes = TRUE)
   for (ext in c("png", "pdf")) {
-    device <- if (ext == "pdf" && .ps_qb_quartz()) {
-      .ps_qb_quartz_pdf
-    } else if (ext == "pdf" && capabilities("cairo")) grDevices::cairo_pdf else ext
-    ggplot2::ggsave(file.path(folder, paste0("plot.", ext)), plot = view$p, device = device,
-                    width = view$size[1], height = view$size[2], dpi = 600, bg = "white")
+    file <- file.path(folder, paste0("plot.", ext))
+    device <- if (ext == "pdf") pdf_device else ext
+    .ps_qb_save_plot(view$p, file, view$size, device, tr)
   }
   if (slides && requireNamespace("export", quietly = TRUE)) {
     file <- file.path(folder, "plot.pptx")

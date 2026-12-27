@@ -44,22 +44,22 @@ On this page
 <tr>
 <td>RNA-seq</td>
 <td>Sequencing technology used to estimate RNA abundance in a sample</td>
-<td>Laboratory or sequencing company</td>
+<td>Laboratory or sequencing provider.</td>
 </tr>
 <tr>
 <td>Bulk RNA-seq</td>
 <td>Measures pooled RNA from many cells together</td>
-<td>Delivered by the sequencing provider, with each column of the resulting bulk matrix typically corresponding to one sample</td>
+<td>Sequencing provider. Each column usually represents one sample.</td>
 </tr>
 <tr>
 <td>Single cell</td>
 <td>Measures RNA from individual cells</td>
-<td>Delivered by the sequencing provider, with each column of the resulting matrix typically corresponding to one cell</td>
+<td>Sequencing provider. Each column usually represents one cell.</td>
 </tr>
 <tr>
 <td>Spatial sequencing</td>
 <td>Measures RNA across locations in a tissue while retaining spatial coordinates</td>
-<td>Delivered by the sequencing provider, and matching position and image files should also be requested from them</td>
+<td>Sequencing provider. Ask for matching coordinates and tissue images.</td>
 </tr>
 <tr>
 <td>Read</td>
@@ -69,7 +69,7 @@ On this page
 <tr>
 <td>FASTQ, <code>.fastq</code>, <code>.fq</code></td>
 <td>Stores read sequences along with base-by-base sequencing quality</td>
-<td>Upstream output from the sequencing company, requiring preprocessing before PathwaySpectra</td>
+<td>Sequencing provider. Quantify expression before using PathwaySpectra.</td>
 </tr>
 <tr>
 <td><code>.gz</code></td>
@@ -79,17 +79,17 @@ On this page
 <tr>
 <td>BAM</td>
 <td>Records how reads align to a reference sequence along with related metadata</td>
-<td>Upstream analysis, usually an intermediate file</td>
+<td>Alignment software. This file is usually an intermediate result.</td>
 </tr>
 <tr>
 <td>Reference genome</td>
 <td>Reference sequence used to map reads</td>
-<td>Sequencing company or analyst should specify the exact version used</td>
+<td>Sequencing provider or analyst. Record the exact reference version.</td>
 </tr>
 <tr>
 <td>Annotation</td>
 <td>Describes gene coordinates, names, and transcripts</td>
-<td>Sequencing company or public database, commonly a GTF/GFF file</td>
+<td>Sequencing provider or public database. GTF and GFF are common formats.</td>
 </tr>
 <tr>
 <td>Transcript</td>
@@ -99,72 +99,72 @@ On this page
 <tr>
 <td>Counts</td>
 <td>Number of reads, fragments, or molecules tallied per gene in each sample, depending on the assay</td>
-<td>Sequencing company should specify the exact counting method</td>
+<td>Sequencing provider. Ask how the counts were obtained.</td>
 </tr>
 <tr>
 <td>Raw counts</td>
 <td>Counts without any adjustment for sequencing depth or similar factors</td>
-<td>Quantification pipeline, handled by the bulk starter script for preprocessing</td>
+<td>Quantification software. For bulk data, filter and normalize counts before fitting.</td>
 </tr>
 <tr>
 <td>UMI</td>
 <td>Tag marking duplicate reads derived from the same original molecule</td>
-<td>Common in single-cell sequencing, where UMI counts estimate deduplicated captured molecules rather than all RNA and differ from read counts</td>
+<td>Single-cell sequencing. UMI counts estimate the number of captured molecules after duplicate reads are collapsed.</td>
 </tr>
 <tr>
 <td>TPM</td>
 <td>Expression unit adjusted for both gene length and total abundance</td>
-<td>Sequencing company, requiring verification of whether values are linear or already transformed</td>
+<td>Sequencing provider. Check whether the values are linear or log-transformed.</td>
 </tr>
 <tr>
 <td>FPKM/RPKM</td>
 <td>Two other expression units adjusted for gene length and sequencing depth</td>
-<td>Supplied by the sequencing company, so check how values were processed before converting them for PathwaySpectra</td>
+<td>Sequencing provider. Check how the values were processed before converting them.</td>
 </tr>
 <tr>
 <td>CPM</td>
 <td>Counts scaled to a per-million basis</td>
-<td>Sequencing company or R, potentially including extra normalization steps</td>
+<td>Sequencing provider or R. Check which normalization steps were used.</td>
 </tr>
 <tr>
 <td>Normalization</td>
 <td>Adjusting numerical values according to an explicit rule to make them comparable, with multiple methods available</td>
-<td>Sequencing company or analyst should specify the method applied</td>
+<td>Sequencing provider or analyst. Record the method used.</td>
 </tr>
 <tr>
 <td>TMM</td>
 <td>A method for adjusting count scaling across samples</td>
-<td>edgeR, already included in the accompanying bulk counts workflow</td>
+<td>The bulk counts workflow uses edgeR for this step.</td>
 </tr>
 <tr>
 <td>Log</td>
 <td>A transformation that compresses wide numerical ranges, with <code>log2(x+1)</code> being one specific form</td>
-<td>Sequencing company or code, never apply log again on top of an unknown prior transformation</td>
+<td>Sequencing provider or your own code. Check whether values have already been log-transformed.</td>
 </tr>
 <tr>
 <td>Sequencing library</td>
 <td>Prepared biological material ready to be loaded onto a sequencer</td>
-<td>Laboratory or sequencing company, distinct from R’s <code>library()</code></td>
+<td>Laboratory or sequencing provider. In R, <code>library()</code> loads a package.</td>
 </tr>
 <tr>
 <td>Library size</td>
 <td>In expression analysis, typically the total count of a single sample</td>
-<td>Quantification output or code, not file size</td>
+<td>Quantification software. Library size measures the counts in a sample.</td>
 </tr>
 <tr>
 <td>Batch</td>
 <td>Samples processed together at the same time, in the same experimental run, or on the same platform</td>
-<td>Experimental records or the sample sheet</td>
+<td>Experimental records or the sample table</td>
 </tr>
 <tr>
 <td>Technical replicate</td>
 <td>Repeated measurement of the same biological material, such as sequencing the same RNA a second time</td>
-<td>Experimental records, not independent individuals</td>
+<td>Study records. Technical replicates come from the same biological material.</td>
 </tr>
 <tr>
 <td>Biological replicate</td>
 <td>An independent biological unit, such as a separate donor</td>
-<td>Experimental design, as many cells from a single donor do not represent multiple independent donors</td>
+<td>Study design. Multiple cells from one donor still represent one donor.</td>
 </tr>
 <tr>
 <td>Spot</td>
@@ -192,12 +192,12 @@ On this page
 <tr>
 <td>Matrix</td>
 <td>Numerical values arranged in rows and columns</td>
-<td>Sequencing provider, or created by importing a file into R</td>
+<td>Sequencing provider. You can also import a table into R as a matrix.</td>
 </tr>
 <tr>
 <td>Expression</td>
 <td>A numerical value representing the signal of a given gene in a given sample</td>
-<td>Quantification output, whose exact interpretation depends on the units</td>
+<td>Quantification software. Check the expression units before use.</td>
 </tr>
 <tr>
 <td><code>exp</code>, <code>expression.csv</code></td>
@@ -222,7 +222,7 @@ On this page
 <tr>
 <td>Metadata</td>
 <td>A table documenting samples, group assignments, and related attributes</td>
-<td>Compiled from your study records, with the sequencing provider occasionally supplying part of it</td>
+<td>Study records and any sample information supplied by the sequencing provider.</td>
 </tr>
 <tr>
 <td><code>sample_id</code></td>
@@ -237,12 +237,12 @@ On this page
 <tr>
 <td>Gene Symbol</td>
 <td>A human-readable gene name, such as human <code>TP53</code></td>
-<td>Annotation files or the sequencing provider, checking both species and version</td>
+<td>Annotation files or sequencing provider. Check the species and annotation version.</td>
 </tr>
 <tr>
 <td>Ensembl ID</td>
 <td>A database identifier such as human <code>ENSG00000141510</code>, spelled Ensembl</td>
-<td>Annotation files or the sequencing provider, where <code>ENST...</code> denotes transcripts and a dot suffix may indicate a version number</td>
+<td>Annotation files or sequencing provider. <code>ENST...</code> identifies a transcript. A dot suffix may indicate a version.</td>
 </tr>
 <tr>
 <td>Gene set</td>
@@ -257,7 +257,7 @@ On this page
 <tr>
 <td>Dictionary</td>
 <td>The collection of named gene sets defining each program for PathwaySpectra</td>
-<td>Preset database or local GMT file, where species and identifiers must match</td>
+<td>Preset database or local GMT file. Match both species and gene IDs to the expression matrix.</td>
 </tr>
 <tr>
 <td><code>.gmt</code></td>
@@ -282,12 +282,12 @@ On this page
 <tr>
 <td>Barcode</td>
 <td>Identifier for an individual cell or spatial measurement unit</td>
-<td>Provided by the sequencing platform, allowing you to match the matrix, metadata, and spatial positions with this barcode</td>
+<td>Sequencing platform. Use the barcode to match matrix columns to metadata and spatial coordinates.</td>
 </tr>
 <tr>
 <td><code>.h5</code>, HDF5</td>
 <td>A container format capable of storing a large matrix together with its identifiers</td>
-<td>10x Genomics and other platforms, as internal structures may vary across different H5 files</td>
+<td>10x Genomics and other platforms. Check the file structure before import.</td>
 </tr>
 </tbody>
 </table>
@@ -595,12 +595,12 @@ On this page
 </tr>
 <tr>
 <td><a id="nnls"></a>NNLS</td>
-<td>Nonnegative least squares, which solves for nonnegative coefficients under a fixed dictionary to minimize squared reconstruction error</td>
+<td>Non-negative least squares, which solves for non-negative coefficients under a fixed dictionary to minimize squared reconstruction error</td>
 <td>The final joint expression fit, with details in the <a href="20-model-and-estimands.html">Model and estimands</a></td>
 </tr>
 <tr>
 <td><a id="nmf"></a>NMF</td>
-<td>Nonnegative matrix factorization, used here to discover candidate Unknown modules</td>
+<td>Non-negative matrix factorization, used here to discover candidate Unknown modules</td>
 <td>Runs on the training expression values before the final joint NNLS fit</td>
 </tr>
 <tr>

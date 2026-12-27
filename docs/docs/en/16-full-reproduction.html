@@ -5,7 +5,7 @@
 <h1 id="reproducing-the-gse196793-paired-example-from-raw-counts">Reproducing the GSE196793 paired example from raw counts</h1>
 <p>Start with raw counts to reproduce the <a href="15-paired-treatment-workflow.html">paired analysis in Chapter 15</a>.</p>
 <!-- tutorial-navigation:start -->
-<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/16-full-reproduction.html">中文</a> · <a href="01-installation.html">Installation</a> · <a href="13-real-data-workflow.html">Riaz pretreatment comparison</a></p>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/16-full-reproduction.html">中文</a> · <a href="01-installation.html">Installation</a> · <a href="13-real-data-workflow.html">Riaz pretreatment comparison</a></p>
 <a id="tutorial-page-toc"></a>
 <details>
 <summary>
@@ -50,7 +50,7 @@ cat(&quot;Results saved in:&quot;, normalizePath(out), &quot;\n&quot;)
 <p>The sample records contain 28 participants at three visits. We use the 28 complete Pre and Day3 pairs. The Day7 samples are excluded from this comparison.</p><p>Of 58,306 Ensembl gene IDs, 35,190 mapped to one gene symbol in the supplied map from <code>org.Hs.eg.db</code> 3.17.0. Summing counts for repeated symbols gave 35,156 rows. <a href="../../data/matrix_demo_symbol/README_EN.html">Data sources</a></p>
 <p><a id="tutorial-section-06"></a></p>
 <h2 id="2-load-the-matrix-normalized-across-both-visits">2. Load the matrix normalized across both visits</h2>
-<p>Normalize the 56 samples together with TMM. The script saves linear CPM and uses <code>log = TRUE</code> to apply the log transformation once during the fit.</p><pre class="r"><code># Read the expression matrix and sample sheet.
+<p>Normalize the 56 samples together with TMM. The script saves linear CPM and uses <code>log = TRUE</code> to apply the log transformation once during the fit.</p><pre class="r"><code># Read the expression matrix and sample table.
 counts &lt;- as.matrix(read.csv(file.path(out, &quot;inputs&quot;, &quot;expression.csv&quot;),
   row.names = 1, check.names = FALSE))
 metadata &lt;- read.csv(file.path(out, &quot;inputs&quot;, &quot;metadata.csv&quot;),

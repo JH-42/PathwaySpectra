@@ -1,3 +1,52 @@
+# PathwaySpectra 1.1.2
+
+- SuperCell uses R’s default random number generators. Optional Louvain
+  clustering now derives a fixed seed for each group from `seed`. Results
+  may differ if you use Louvain or previously used nondefault generators.
+  Fitting restores your session’s original settings and seed.
+- The package reports likely species or gene identifier mismatches and
+  identifies gene sets with identical detected members.
+- `ps_alpha_from_coordinates()` excludes Unknown modules when scoring
+  coordinates from a market plot. Large groups no longer cause integer
+  overflow in Cliff’s delta.
+- `ps_fit_sc()` reports samples left out of the fit after SuperCell filtering.
+  SuperCell plots preserve spaces and punctuation in metadata column names.
+- `ps_pathway_plot()` reports the direction of the displayed difference
+  for both means and medians.
+- `ps_quick_bulk()` stops when an encoding error would truncate an input
+  file. Replaying an analysis preserves cutoff precision.
+- Guided bulk analysis plots groups defined by gene expression or phenotype.
+  In `ps_quick_bulk()`, paired comparisons omit samples with blank or `NA`
+  pair IDs. With incomplete patient IDs, guided unpaired comparisons keep
+  the descriptive plots and skip tests requiring independent samples.
+  Paired plots omit P values if a donor appears in multiple pairs or a
+  `patient_id` or `sample_id` column not used for pairing has missing values.
+  Skipping a test for one comparison preserves your test choice for the next
+  single plot.
+- Unpaired tests require complete, unique IDs in the samples being compared.
+  Checks for repeated IDs and inconsistent pair IDs now recognize
+  leading and trailing full-width and nonbreaking spaces.
+  PathwaySpectra checks columns such as `sample_id`, `donor`, `mouse_id` and
+  `subject`. Pseudobulk plots check the original cell-level IDs even when
+  the sample table uses sample names as placeholders for patient IDs.
+  For paired samples, specify `paired_by` in `ps_pathway_plot()` or
+  `ps_find_markers()`. With missing or repeated IDs, `ps_phenotype_plot()`
+  shows associations without P values. Samples with no phenotype are ignored.
+- `ps_quick_bulk()` reports missing or repeated IDs in the console and in
+  `output_summary.txt` when it omits P values from a phenotype plot.
+- `ps_phenotype_plot()` keeps numeric traits such as age numeric when
+  matching cells to SuperCells.
+- `ps_quick_bulk()` and `ps_share_stack_plot()` default to grouped bars
+  for Known Share when the fit has more than 50 Known pathways. Stacked
+  bars remain available. Both use the same ranking by mean Share, giving
+  each group equal weight.
+- Individual and batch exports use compact layouts that wrap long pathway
+  names and leave room for legends, P values and FDR labels. Unpaired
+  sample plots show the reference group on the left.
+- `ps_share_stack_plot()` distinguishes pathways in custom dictionaries,
+  respects factor order and omits samples with missing group labels.
+  Grouped bars use color to distinguish groups.
+
 # PathwaySpectra 1.1.1
 
 ## Guided bulk analysis

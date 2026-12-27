@@ -1,8 +1,13 @@
+##########################################
+############## Bulk fitting ##############
+##########################################
+
 #' Fit PathwaySpectra to a bulk expression matrix
 #'
 #' @param expression Non-negative CPM/TPM or precomputed
-#'   `log2(CPM/TPM + 1)` matrix, genes by samples. Raw read counts and
-#'   negative edgeR/voom-style logCPM cannot be supplied.
+#'   `log2(CPM/TPM + 1)` matrix, genes by samples. Convert raw read counts
+#'   to CPM first because `ps_fit_bulk()` does not detect them. Negative
+#'   edgeR or voom logCPM values are rejected.
 #'   The bulk fit assumes one independent biological sample per input column.
 #'   Column names identify observations. The fit cannot tell whether two
 #'   columns come from the same patient.
@@ -14,7 +19,9 @@
 #'   and the exact names `Background_noncore` and `Unallocated_Residual`.
 #'   The order of sets and members in a custom GMT or list can change the
 #'   starting point of NMF and give differences comparable to changing the
-#'   random seed. Save the ordered gene sets and seed to reproduce a fit.
+#'   random seed. The order of sample columns has a similar effect.
+#'   Save the ordered gene sets, the sample column order and the seed
+#'   to reproduce a fit.
 #' @param species Either `"human"` or `"mouse"`.
 #' @param log Logical. With the default `TRUE`, `expression` is treated as
 #'   linear CPM/TPM and transformed once as `log2(expression + 1)`. With
@@ -30,6 +37,9 @@
 #'   (default) or `"ensembl"`. This declaration is optional for local GMT files
 #'   and named lists.
 #'   Matching retains case and Ensembl version suffixes.
+#'   For presets, fitting stops if at least 10 dictionary genes match after
+#'   ignoring case and fewer than half of those match exactly after detection
+#'   QC. Check the species, identifiers and capitalization of the row names.
 #' @param ... Named advanced thresholds. The defaults include `n_hvg = 2000`;
 #'   all arguments must be named and recognized.
 #'   `tau`, `min_core_genes`, and `dedup_jaccard` have fixed values of
@@ -63,7 +73,8 @@
 #' merged and sets that are linear combinations of smaller sets are removed.
 #' Inspect `psobj$fit$reactome_cleanup$merged_groups` for the merged groups and
 #' `psobj$fit$reactome_cleanup$removed` for the removed sets. Merged names join
-#' the original names with `" + "`.
+#' the original names with `" + "`. In `psobj$fit$known_component_status`,
+#' removed sets have `active_genes = 0` even if their genes were detected.
 #' When highly overlapping pathways share Activity, the fit may assign most
 #' of it to one pathway, so interpret their Activity together.
 #' Nested collections such as GO cannot be fit directly when their columns are
@@ -91,7 +102,17 @@
 ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
                         log = TRUE, duplicate_genes = c("error", "sum", "max_mean"),
                         gene_id_type = c("symbol", "ensembl"), ...) {
-  dots <- .ps_fap_check_extra_options(list(...), .ps_bulk_tau_allowed, "ps_fit_bulk")
+  .ps_fap_fit_bulk(
+    expression, gene_sets, species, log, duplicate_genes, gene_id_type,
+    gene_id_type_declared = !missing(gene_id_type), dots = list(...)
+  )
+}
+
+.ps_fap_fit_bulk <- function(expression, gene_sets, species, log,
+                             duplicate_genes = c("error", "sum", "max_mean"),
+                             gene_id_type = "symbol", gene_id_type_declared = !missing(gene_id_type),
+                             dots = list(), check_pathway = NULL) {
+  dots <- .ps_fap_check_extra_options(dots, .ps_bulk_tau_allowed, "ps_fit_bulk")
   names(dots)[names(dots) == "detection_min_expression"] <- "detection_min_count"
   fit_options <- .ps_d_with_defaults(.ps_core_defaults, dots)
   fit_options <- .ps_fap_check_fit_options(fit_options, detection_name = "detection_min_expression")
@@ -103,14 +124,18 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
   duplicate_genes <- match.arg(duplicate_genes)
   duplicate_info <- .ps_fap_merge_duplicate_genes(expression, duplicate_genes, log)
   expression <- duplicate_info$expression
+  if (ncol(expression) < 3L) {
+    stop("ps_fit_bulk() needs at least three samples.", call. = FALSE)
+  }
   if (duplicate_genes == "sum") {
     .ps_fap_check_bulk_expression(expression, logged = FALSE)
   }
   fit_expression <- if (log) .ps_fap_bulk_log2_plus_1(expression) else expression
 
   gene_sets_info <- .ps_fap_resolve_gene_sets(
-    gene_sets, species, gene_id_type, gene_id_type_declared = !missing(gene_id_type)
+    gene_sets, species, gene_id_type, gene_id_type_declared = gene_id_type_declared
   )
+  if (!is.null(check_pathway)) check_pathway(names(gene_sets_info$value))
   gene_sets_info <- .ps_fap_note_gene_id_filter(gene_sets_info, fit_options$exclude_nmf_regex)
 
   # The dictionary fitter uses the bulk column as both the sample and patient ID.
@@ -121,6 +146,7 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
     sample_id = unit_ids,
     patient_id = unit_ids,
     known_gene_sets = gene_sets_info$value,
+    msigdb = identical(gene_sets_info$source_type, "msigdb"),
     reactome = identical(gene_sets_info$source_type, "msigdb") &&
       identical(gene_sets_info$source, "reactome"),
     metacell_membership = NULL,
@@ -150,6 +176,10 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
     )
   )
 }
+
+#################################################################
+############## Fit options and object construction ##############
+#################################################################
 
 .ps_fap_check_extra_options <- function(dots, allowed, caller) {
   if (!length(dots)) return(list())
@@ -274,6 +304,10 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
   out
 }
 
+################################################################
+############## Object summaries and pathway names ##############
+################################################################
+
 #' Print a short overview of a PathwaySpectra object
 #' @param x A `psobj`.
 #' @param ... Ignored.
@@ -350,6 +384,10 @@ ps_pathways <- function(psobj, type = c(
   if (identical(type, "all")) return(pathways)
   pathways[.ps_fap_read_component_roles(psobj$fit, pathways) == type]
 }
+
+#############################################
+############## Bulk projection ##############
+#############################################
 
 #' Score log-scale bulk expression with a fitted dictionary
 #'
@@ -543,6 +581,10 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
       overlap_alpha = parent$parameters$overlap_alpha, dictionary_rank = length(singular)))
 }
 
+##############################################################
+############## Known share and unit aggregation ##############
+##############################################################
+
 #' Extract Known-coefficient Share
 #'
 #' Each Known component's raw Activity is divided by the sum of all Known
@@ -710,6 +752,10 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
   "response", "response_column", "outcome", "group", "group_column",
   "label_column"
 )
+
+#####################################################################
+############## Fit settings, component roles and Share ##############
+#####################################################################
 
 .ps_fap_check_project_options <- function(pars) {
   for (name in c("chunk_size", "num_cores")) {

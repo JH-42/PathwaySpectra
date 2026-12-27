@@ -1,3 +1,14 @@
+test_that("market labels wrap without shortening their underlying IDs", {
+  name <- "REACTOME_ANTIGEN_PRESENTATION_FOLDING_ASSEMBLY_AND_PEPTIDE_LOADING_OF_CLASS_I_MHC"
+  d <- data.frame(id = c(name, "HALLMARK_DNA_REPAIR"), x = c(.2, -.4), y = c(.3, -.2))
+  p <- ps_render_market(d, x = "x", y = "y", item = "id", highlight = name)
+  layer <- Filter(function(x) inherits(x$geom, "GeomTextRepel"), p$layers)[[1L]]
+  label <- rlang::eval_tidy(layer$mapping$label, data = p$data)[[1L]]
+  expect_identical(p$data$.ps_market_label[1L], name)
+  expect_lte(max(nchar(strsplit(label, "\n")[[1L]])), 35L)
+  expect_identical(gsub("\n", " ", label), unname(.ps_ph_short_component_names(name)))
+})
+
 test_that("quadrants preserve boundaries and missing coordinates", {
   x <- c(q1 = 0.1, q2 = -0.1, q3 = -0.1, q4 = 0.1,
          x_edge = 0.01, y_edge = 1, zero = 0, infinite = Inf,

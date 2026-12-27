@@ -6,7 +6,7 @@
 <p>Choose the fitting function for your data type. If you already have an expression table or a Seurat object, start with <a href="27-quickstart.html">Chapter 27</a>.</p>
 <p>If you completed the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>, you already have R and PathwaySpectra set up. If you have a fitted object for your data, go straight to the <a href="18-plotting.html">plotting guide</a>.</p>
 <!-- tutorial-navigation:start -->
-<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial Index</a> · <a href="27-quickstart.html">Use an existing expression table or Seurat object</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/17-run-ps.html">中文</a></p>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="27-quickstart.html">Use an existing expression table or Seurat object</a> · <a href="21-visualization-gallery.html">Visualization Gallery</a> · <a href="#tutorial-page-toc">On This Page</a> · <a href="../zh/17-run-ps.html">中文</a></p>
 <a id="tutorial-page-toc"></a>
 <details>
 <summary>
@@ -33,9 +33,9 @@ sum(rownames(exp) %in% unique(unlist(gene_sets)))</code></pre>
 <p><a id="tutorial-section-01"></a></p>
 <h2 id="i-have-a-bulk-expression-matrix">I have a bulk expression matrix</h2>
 <p>To begin, <a href="27-quickstart.html#bulk-csv">read your CSV into <code>exp</code> (Chapter 27)</a>. Rows are human gene symbols, columns are samples and entries are linear CPM or TPM. For raw counts, <a href="03-input-formats.html#conversion-code">convert the counts to CPM</a> first. For Entrez IDs, supply a matching <code>gene_sets</code> list. For Ensembl IDs, supply a matching list or use a preset with <code>gene_id_type = "ensembl"</code>.</p>
-<p>The preset <code>gene_sets = "hallmark"</code> loads through msigdbr and may need internet access. For offline use, download <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a> and pass its local path to <code>gene_sets</code>. It preserves the order of pathways and their member genes in the human Symbol preset from msigdbr 7.5.1. To reproduce Chapter 15, use its saved RDS file.</p>
+<p>The preset <code>gene_sets = "hallmark"</code> loads through msigdbr and may need internet access. For offline use, download <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a> and pass its local path to <code>gene_sets</code>. It preserves the order of pathways and their member genes in the human Symbol preset from msigdbr 7.5.1. To reproduce the <a href="15-paired-treatment-workflow.html">paired-data exercise</a>, use its saved RDS file.</p>
 <p><a href="05-gene-sets.html">Choose gene sets and download GMT files</a></p>
-<p>To repeat a saved fit, reuse its ordered gene-set list and seed. A saved fit stores the list in <code>psobj$gene_sets_source$value</code>. The paired exercise and its AI prompts use <code>pinned_hallmark_symbol.rds</code>. The optional <code>hallmark_symbol.gmt</code> preserves the MSigDB release order.</p>
+<p>To repeat a saved fit, reuse its ordered gene sets, sample column order and seed. A saved fit stores the list in <code>psobj$gene_sets_source$value</code>. The paired exercise and its AI prompts use <code>pinned_hallmark_symbol.rds</code>. The optional <code>hallmark_symbol.gmt</code> preserves the MSigDB release order.</p>
 <pre class="r"><code>library(PathwaySpectra)</code></pre>
 <p><code>log = TRUE</code> converts linear expression values to log2(x+1). If <code>exp</code> already contains non-negative log2(CPM/TPM+1), use <code>log = FALSE</code> instead.</p>
 

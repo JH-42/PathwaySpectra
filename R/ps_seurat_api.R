@@ -1,3 +1,7 @@
+#################################################
+############## Single-cell fitting ##############
+#################################################
+
 #' Fit PathwaySpectra to a Seurat object
 #'
 #' @param seuobj Seurat object with one raw RNA counts layer covering all cells
@@ -42,6 +46,8 @@
 #'   and set the Seurat object's default assay to RNA. Disable mcRigor to fit
 #'   another supported assay.
 #'   `drop_dubious = TRUE` stops if no eligible constructed units remain.
+#'   If all SuperCells of a sample fail mcRigor filtering, the fit excludes
+#'   that sample with a warning. Its cells still receive projected Activity.
 #' @details When the function builds PCA, pass the Seurat object by name in
 #'   this call and in wrappers, for example `ps_fit_sc(seu, ...)`.
 #'   If a wrapper passes a long vector, bind that vector to a name before
@@ -56,6 +62,9 @@
 #'   `membership` retains every constructed SuperCell assignment;
 #'   `fit_membership` marks cells from excluded dubious units as `NA`, and
 #'   `kept_membership` contains only cells represented in the training counts.
+#'   `aggregation$samples` counts input samples. `aggregation$samples_in_fit`
+#'   counts samples retained for fitting and `aggregation$dropped_sample_ids`
+#'   lists the excluded sample IDs.
 #' @examples
 #' if (requireNamespace("Seurat", quietly = TRUE)) {
 #'   x <- outer(1:48, 1:6, function(i, j) 10 + (i * (j + 1L)) %% 19)
@@ -90,6 +99,11 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   }
   pars <- .ps_fap_sc_options(seuobj, dots)
   .ps_fap_read_sample_ids(seuobj, pars)
+  # PCA and SuperCell construction can also set the session seed.
+  rng <- .ps_sw_save_rng()
+  on.exit(.ps_sw_restore_rng(rng), add = TRUE)
+  kinds <- c("Mersenne-Twister", "Inversion", "Rejection")
+  if (supercell && !identical(rng$kind, kinds)) do.call(RNGkind, as.list(kinds))
   species <- .ps_fap_validate_species(species)
   counts <- .ps_fap_get_seurat_counts(seuobj, pars$assay, pars$counts_layer)
   gs <- .ps_fap_resolve_gene_sets(gene_sets, species, gene_id_type, gene_id_type_declared)
@@ -281,12 +295,24 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   aggregation$cells_kept_for_fit <- training_membership$cells_kept
   aggregation$cells_excluded_from_fit <- training_membership$cells_excluded
   aggregation$dropped_unit_ids <- training_membership$dropped_unit_ids
+  aggregation$samples_in_fit <- length(unique(unit_meta$sample_id))
+  aggregation$patients_in_fit <- length(unique(unit_meta$patient_id))
+  lost <- setdiff(unique(sample_id), unit_meta$sample_id)
+  aggregation$dropped_sample_ids <- lost
+  if (length(lost)) {
+    warning("No SuperCells from sample(s) ", paste(lost, collapse = ", "),
+            " passed mcRigor filtering. The fit uses ", aggregation$samples_in_fit,
+            " of ", aggregation$samples,
+            " samples. Set drop_dubious = FALSE to keep all SuperCells.",
+            call. = FALSE)
+  }
 
   fit <- .ps_sc_run_sc_stage("fit", pars$verbose, .ps_fd_fit_dictionary(
     counts = unit_counts,
     sample_id = stats::setNames(unit_meta$sample_id, rownames(unit_meta)),
     patient_id = stats::setNames(unit_meta$patient_id, rownames(unit_meta)),
     known_gene_sets = gene_sets_info$value,
+    msigdb = identical(gene_sets_info$source_type, "msigdb"),
     reactome = identical(gene_sets_info$source_type, "msigdb") &&
       identical(gene_sets_info$source, "reactome"),
     k = pars$k, tau = pars$tau, n_hvg = pars$n_hvg,
@@ -310,6 +336,10 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
     sample_id = sample_id, patient_id = patient_id
   )
 }
+
+############################################################
+############## Assay checks and preprocessing ##############
+############################################################
 
 # Input checks for single-cell preprocessing.
 .ps_csa_check_sc_flag <- function(x, label) {
@@ -409,6 +439,10 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   invisible(NULL)
 }
 
+
+###################################################
+############## Metacell construction ##############
+###################################################
 
 # Allocate and aggregate SuperCells within sample boundaries.
 .ps_sm_strata <- function(labels) {
@@ -512,6 +546,11 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
         N.SC = realized,
         small_group_fallback = TRUE
       ))
+    }
+    # SuperCell seeds approximate sampling but not the exact Louvain path.
+    if (igraph_clustering == "louvain") {
+      set.seed(task$seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
+               sample.kind = "Rejection")
     }
     SuperCell::SCimplify_from_embedding(
       X = task$embedding,
@@ -759,7 +798,8 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
     Nrep = as.integer(Nrep),
     test_cutoff = test_cutoff,
     thre_smooth = thre_smooth,
-    thre_bw = thre_bw
+    thre_bw = thre_bw,
+    draw = FALSE
   )
 
   # mcRigor stores results in both detect_res$mc_res and detect_res$obj_metacell$mcRigor.
@@ -819,6 +859,10 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
     cells_excluded = sum(is.na(fit_membership))
   )
 }
+
+#############################################
+############## Spatial fitting ##############
+#############################################
 
 #' Fit PathwaySpectra directly to original spatial spots
 #'
@@ -901,6 +945,10 @@ ps_fit_spatial <- function(spatial_seuobj, gene_sets = "hallmark",
   out
 }
 
+################################################
+############## Pseudobulk fitting ##############
+################################################
+
 #' Fit raw-count sample or sample-by-label pseudobulks
 #'
 #' @param seuobj Seurat object with one raw counts layer covering all cells
@@ -973,6 +1021,8 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
                                     gene_id_type_declared = !missing(gene_id_type), ...) {
   dots <- .ps_fap_check_extra_options(list(...), .ps_pb_allowed, "ps_fit_pseudobulk")
   pars <- .ps_fap_sc_options(seuobj, dots)
+  rng <- .ps_sw_save_rng()
+  on.exit(.ps_sw_restore_rng(rng), add = TRUE)
   pb_meta <- seuobj@meta.data
   if (!is.character(sample_column) || length(sample_column) != 1L ||
       is.na(sample_column) || !sample_column %in% colnames(pb_meta)) {
@@ -1024,6 +1074,7 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
     sample_id = stats::setNames(unit_meta$sample_id, rownames(unit_meta)),
     patient_id = stats::setNames(unit_meta$patient_id, rownames(unit_meta)),
     known_gene_sets = gs$value,
+    msigdb = identical(gs$source_type, "msigdb"),
     reactome = identical(gs$source_type, "msigdb") && identical(gs$source, "reactome"),
     metacell_membership = valid_membership,
     metacell_metadata = unit_meta[, c("sample_id", "patient_id"), drop = FALSE]
@@ -1123,6 +1174,10 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
   )
 }
 
+################################################################
+############## Single-cell and spatial projection ##############
+################################################################
+
 #' Project a fitted single-cell dictionary to a new Seurat object
 #'
 #' @param fit A `psobj` returned by [ps_fit_sc()].
@@ -1139,6 +1194,8 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
 #'   share of total input.
 #'   `projection$known_projection_coverage` records active-fit and projected
 #'   gene counts, coverage fraction and estimability for each Known component.
+#'   Reactome sets that were merged or removed appear as `inactive_in_fit`.
+#'   For a merged group, use the row with the combined name.
 #' @export
 #' @examples
 #' if (interactive() && requireNamespace("Seurat", quietly = TRUE)) {
@@ -1177,6 +1234,8 @@ ps_project_sc <- function(fit, new_seuobj, ...) {
 #' @return A projected `psobj` preserving spot order and image slots exactly.
 #'   Projection coverage and estimability for each Known component are stored in
 #'   `projection$known_projection_coverage`.
+#'   Reactome sets that were merged or removed appear as `inactive_in_fit`.
+#'   For a merged group, use the row with the combined name.
 #' @export
 #' @examples
 #' if (interactive() && requireNamespace("Seurat", quietly = TRUE)) {
@@ -1225,6 +1284,10 @@ ps_project_spatial <- function(fit, spatial_seuobj, ...) {
   out
 }
 
+
+#################################################################
+############## Assay mapping and projection output ##############
+#################################################################
 
 .ps_fap_map_assay_features <- function(components) {
   components <- as.character(components)

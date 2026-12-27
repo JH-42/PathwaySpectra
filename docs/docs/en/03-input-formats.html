@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparing the expression table and sample sheet</title><link rel="stylesheet" href="../../tutorial.css"><link rel="stylesheet" href="../../assets/tutorial-views.css">
+<html lang="en"><head><meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preparing the expression table and sample table</title><link rel="stylesheet" href="../../tutorial.css"><link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
 </head><body><nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../zh/03-input-formats.html">中文</a></nav><main><p><a id="prepare-your-expression-table-and-sample-sheet"></a></p>
-<h1 id="preparing-the-expression-table-and-sample-sheet">Preparing the expression table and sample sheet</h1>
+<h1 id="preparing-the-expression-table-and-sample-sheet">Preparing the expression table and sample table</h1>
 <p>No group labels? <a href="bulk-grouping.html">Group samples by gene expression or a clinical measure</a>.</p>
 <p>If you already have an expression table or a Seurat object, go to <a href="27-quickstart.html">Chapter 27</a>.</p>
 <!-- tutorial-navigation:start -->
@@ -17,7 +17,7 @@ On this page
 <li><a href="#tutorial-section-02">What does an expression table look like?</a></li>
 <li><a href="#tutorial-section-03">Matching gene IDs to a dictionary</a></li>
 <li><a href="#tutorial-section-04">What does each row of the metadata represent?</a></li>
-<li><a href="#tutorial-section-05">What to record in the sample sheet</a></li>
+<li><a href="#tutorial-section-05">What to record in the sample table</a></li>
 <li><a href="#tutorial-section-06">Bulk RNA-seq input formats</a></li>
 <li><a href="#tutorial-section-07">Saving from Excel</a></li>
 <li><a href="#tutorial-section-08">Help with reading your own file</a></li>
@@ -27,7 +27,7 @@ On this page
 <p>Start with the expression table and the sample information you want to use for plotting. If your files end in <code>.fastq.gz</code>, you still have sequencing reads. The guide to <a href="11-from-sequencing-to-ps.html">files from your sequencing provider</a> explains which table to request. If you already have the table in Excel, follow <a href="19-excel-to-input.html">the instructions for exporting CSV or TXT files without changing gene IDs</a> before saving it. That guide also covers how to recover gene names from the original data if Excel has turned them into dates.</p>
 <p><a id="tutorial-section-01"></a> <a id="what-is-the-minimum-you-must-provide"></a></p>
 <h2 id="what-is-the-minimum-required-input">What is the minimum required input?</h2>
-<p>Match each expression column to its sample ID in the sample sheet.</p>
+<p>Match each expression column to its sample ID in the sample table.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -175,7 +175,7 @@ Advanced: Ensembl gene sets, version numbers, and transcript identifiers
 )</code></pre>
 <p>Single-cell, spatial and pseudobulk fits accept the same presets. For a custom GMT or list, match its members to the matrix row names.</p>
 <p>Ensembl IDs lack the symbol prefixes (such as <code>MT-</code>, <code>RPL</code> and <code>RPS</code>) used to filter genes during Unknown discovery. <a href="https://igordot.github.io/msigdbr/reference/msigdbr.html">msigdbr documentation</a></p>
-<p>In a custom GMT or named list, the order of pathways and of genes within each pathway affects the NMF starting point. Reordering them can change the fit as much as changing the seed. To reproduce a fit, keep both the seed and the original order. <code>ps_quick_bulk()</code> saves the gene sets as <code>gene_sets_used.rds</code>. Pass <code>gene_sets = readRDS("gene_sets_used.rds")</code> to use that list with any installed version of msigdbr. For a new analysis, you can choose a consistent order for your named list:</p>
+<p>In a custom GMT or named list, the order of pathways and of genes within each pathway affects the NMF starting point. Reordering them can change the fit as much as changing the seed. Sample column order also affects the fit. Keep the original gene set and member order, sample column order and seed. <code>ps_quick_bulk()</code> saves the gene sets as <code>gene_sets_used.rds</code>. Pass <code>gene_sets = readRDS("gene_sets_used.rds")</code> to use that list with any installed version of msigdbr. For a new analysis, you can choose a consistent order for your named list:</p>
 <pre class="r"><code>gene_sets &lt;- gene_sets[sort(names(gene_sets), method = "radix")]
 gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
 <p><code>ENSG</code> and <code>ENSMUSG</code> identify genes. <code>ENST</code> and <code>ENSMUST</code> identify transcripts. Aggregate transcript estimates to genes before fitting.</p>
@@ -224,7 +224,7 @@ gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
 <p>Use unique sample IDs for bulk data and unique cell or spot IDs for single-cell or spatial data. Multiple cells or spots may share a sample ID. Record patient IDs for paired samples.</p>
 <p><a id="tutorial-section-05"></a></p>
 <p><a id="sample-sheets-contain-real-information"></a></p>
-<h2 id="what-to-record-in-the-sample-sheet">What to record in the sample sheet</h2>
+<h2 id="what-to-record-in-the-sample-sheet">What to record in the sample table</h2>
 <p><code>sample_id</code> matches an expression column. <code>condition</code> records the group.</p>
 <table>
 <thead>
@@ -309,7 +309,7 @@ The printed directory contains the fit. Reload it with <code>readRDS()</code> in
 <p><a id="tutorial-section-08"></a></p>
 <p><a id="help-reading-your-own-file"></a></p>
 <h2 id="help-with-reading-your-own-file">Help with reading your own file</h2>
-<p>Send the <a href="../../prompts/scoring_only_en_prompt.txt">expression-only prompt</a> with the complete <a href="../../AI-context.html">API context</a> and the environment report from <a href="04-ai-assisted.html">AI assistance</a>. A web assistant needs the actual file uploaded to the chat. A local assistant can open it from a path it can access. Include the matching sample sheet for a group comparison.</p>
+<p>Send the <a href="../../prompts/scoring_only_en_prompt.txt">expression-only prompt</a> with the complete <a href="../../AI-context.html">API context</a> and the environment report from <a href="04-ai-assisted.html">AI assistance</a>. A web assistant needs the actual file uploaded to the chat. A local assistant can open it from a path it can access. Include the matching sample table for a group comparison.</p>
 
 
 

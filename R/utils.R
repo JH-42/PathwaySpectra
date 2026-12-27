@@ -1,3 +1,7 @@
+###############################################################
+############## Shared checks and group contrasts ##############
+###############################################################
+
 # Keep Unknown and noise module naming consistent across fitting and plotting.
 
 #' @noRd
@@ -7,6 +11,11 @@
 .NOISE_RE <- "^Noise([_-]|$)"
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# write.csv() uses the literal string "NA" for a missing pair ID.
+.ps_u_has_pair_id <- function(x) {
+  .ps_iu_has_id(.ps_iu_trim_id(x))
+}
 
 .ps_u_is_positive_integer <- function(x) {
   is.numeric(x) && length(x) == 1L && is.finite(x) &&
@@ -94,6 +103,39 @@
     contrast_weights = a, excluded_rule = "other_and_NA_groups_have_zero_weight"))
 }
 
+########################################################
+############## Independent analysis units ##############
+########################################################
+
+# Compare IDs without surrounding Unicode whitespace, keeping the original labels.
+.ps_iu_trim_id <- function(x) {
+  trimws(as.character(x), whitespace = "[\\h\\v]")
+}
+
+.ps_iu_identity_columns <- function(metadata) {
+  columns <- names(metadata)
+  keys <- gsub("[._ -]", "", chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", columns))
+  units <- c("animal", "biologicalunit", "donor", "individual", "mouse",
+             "participant", "patient", "subject")
+  matches <- columns[keys %in% c(units, paste0(c("sample", units), "id"))]
+  union(intersect(c("sample_id", "patient_id"), columns), matches)
+}
+
+# IDs are already trimmed. Only sample IDs can use "NA" or "NaN" as labels.
+.ps_iu_has_id <- function(x, name = NULL) {
+  if (!is.null(name) && grepl("^sample[._ -]?id$", name, ignore.case = TRUE)) {
+    return(!is.na(x) & nzchar(x))
+  }
+  !x %in% c(NA_character_, "", "NA", "NaN")
+}
+
+.ps_iu_check_pair_ids <- function(x, tr = .ps_qb_text("en")) {
+  valid <- .ps_u_has_pair_id(x)
+  ids <- unique(as.character(x[valid]))
+  if (anyDuplicated(.ps_iu_trim_id(ids))) stop(tr("pair_whitespace"), call. = FALSE)
+  valid
+}
+
 # Check independent-unit identifiers for pathway and phenotype displays.
 .ps_iu_check_inference_units <- function(psobj, meta, group = NULL,
                                        reference = NULL, comparison = NULL,
@@ -128,26 +170,25 @@
   if (!all(identities %in% names(recorded))) return(no("missing_recorded_identity"))
   # Recorded identifiers and explicitly named caller fields both constrain
   # inference. A bulk column ID copied into patient_id is only a placeholder.
-  declared <- meta[, intersect(identities, names(meta)), drop = FALSE]
-  identity_sources <- list(recorded[, identities, drop = FALSE], declared)
+  fields <- function(data) {
+    columns <- .ps_iu_identity_columns(data)
+    lapply(data[, columns, drop = FALSE], .ps_iu_trim_id)
+  }
+  declared <- fields(meta)
+  identity_sources <- list(fields(recorded), declared)
+  bulk_ids <- identical(psobj$fit_type, "bulk") &&
+    identical(as.character(recorded$patient_id), rownames(meta))
+  if (bulk_ids) identity_sources[[1L]]$patient_id <- NULL
   for (source in identity_sources) {
     for (name in names(source)) {
-      value <- as.character(source[[name]])
-      if (anyNA(value) || any(!nzchar(trimws(value)))) {
-        return(no(paste0("missing_", name)))
-      }
+      if (!is.null(paired_by) && !name %in% identities) next
+      value <- source[[name]]
+      if (!all(.ps_iu_has_id(value, name))) return(no(paste0("missing_", name)))
+      if (is.null(paired_by) && anyDuplicated(value)) return(no(paste0("repeated_", name)))
     }
   }
   if (is.null(paired_by)) {
-    for (source in identity_sources) {
-      for (name in names(source)) {
-        if (anyDuplicated(as.character(source[[name]]))) {
-          return(no(paste0("repeated_", name)))
-        }
-      }
-    }
-    bulk_ids <- identical(psobj$fit_type, "bulk") &&
-      identical(as.character(recorded$patient_id), rownames(meta)) &&
+    bulk_ids <- bulk_ids &&
       (is.null(declared$patient_id) || identical(as.character(declared$patient_id), rownames(meta)))
     return(list(eligible = TRUE, reason = if (bulk_ids) "bulk_independence_assumed_from_input" else
       "independent_analysis_units"))
@@ -157,7 +198,7 @@
     return(no("invalid_pairing_column"))
   }
   pair <- as.character(meta[[paired_by]])
-  if (anyNA(pair) || any(!nzchar(trimws(pair)))) return(no("missing_pair_identity"))
+  if (!all(.ps_u_has_pair_id(pair))) return(no("missing_pair_identity"))
   groups <- as.character(meta[[group]])
   if (anyDuplicated(data.frame(pair = pair, group = groups,
                                stringsAsFactors = FALSE))) {
@@ -170,8 +211,9 @@
   if (n_complete < 3L) return(no("fewer_than_three_complete_pairs"))
   for (source in identity_sources) {
     for (name in names(source)) {
-      map <- unique(data.frame(identity = as.character(source[[name]]),
-                               pair = pair, stringsAsFactors = FALSE))
+      ids <- source[[name]]
+      keep <- .ps_iu_has_id(ids, name)
+      map <- unique(data.frame(identity = ids[keep], pair = pair[keep]))
       if (anyDuplicated(map$identity)) {
         return(no(paste0(name, "_maps_to_multiple_pairs")))
       }
@@ -179,6 +221,10 @@
   }
   list(eligible = TRUE, reason = "independent_paired_analysis_units")
 }
+
+#######################################################
+############## Standardized effect sizes ##############
+#######################################################
 
 .ps_es_standardized_effect <- function(ref, cmp, paired = FALSE, conf_level = .95,
                                     compute_interval = TRUE) {

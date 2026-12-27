@@ -17,7 +17,7 @@ When pathways share genes, PathwaySpectra estimates their contributions jointly.
 
 ## What's new
 
-**1.1.1** fixes a blank sample selection window in `ps_quick_bulk()` on Windows (RGui). [Release notes](NEWS.md)
+**1.1.2** fixes sample table imports and α calculations from saved coordinates, and makes exported plots easier to read. [Release notes](NEWS.md)
 
 <img src="docs/assets/concepts-en.png" width="560" alt="What Activity, Share, condition cost and α mean">
 
@@ -27,7 +27,7 @@ We recommend R 4.6. To install from GitHub, first install the build tools for yo
 
 - **Windows** · [Rtools](https://cran.r-project.org/bin/windows/Rtools/) for your version of R
 - **macOS** · Xcode Command Line Tools
-- **Linux** · C and C++ compilers and make
+- **Linux** · The [system packages listed in the installation tutorial](https://jh-42.github.io/PathwaySpectra/docs/en/01-installation.html#linux), including CMake and HDF5
 
 ```r
 options(repos = c(CRAN = "https://cloud.r-project.org"))

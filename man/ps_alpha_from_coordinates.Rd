@@ -21,8 +21,12 @@ n_nonzero and n_units. The support counts must be measured from raw
 coefficients on each market's actual comparison set, before transformation
 or load correction. Reference defaults to query. Coordinates alone cannot
 establish support. Sparse status is evaluated with the current thresholds.
-Coordinates from a market plot can be evaluated against a new reference
-after a reference fit failure. Other coordinate failures are retained.}
+A \code{\link[=ps_market_plot]{ps_market_plot()}} table can use \code{Pathway} in place of \code{target}.
+Keep the role and projection columns in both tables. Only Known rows
+can be scored or enter the reference. Ineligible or unavailable Known
+projection coverage prevents scoring the entire market. Coordinates
+can be evaluated against a new reference after a market plot reference
+fit failure. Other coordinate failures are retained.}
 
 \item{reference_mode}{Use \code{"common"} to fit one market using all eligible
 reference targets, or \code{"target_loo"} to remove each query target from its
@@ -65,8 +69,9 @@ specified correlations. This API neither converts correlations to Cliff's
 delta nor infers support counts from coordinates. Common-market alpha is the
 default; target-LOO is a separate diagnostic. The bounded model requires
 \code{dStrength} in \verb{[-1, 1]}. A reference needs at least two eligible rows, varying
-\code{dShare}, positive weight and finite coefficients. No Known denominator is
-recalculated here.
+\code{dShare}, positive weight and finite coefficients. A common reference
+from a market plot requires three eligible rows, as in \code{\link[=ps_market_plot]{ps_market_plot()}}.
+No Known denominator is recalculated here.
 }
 
 \examples{

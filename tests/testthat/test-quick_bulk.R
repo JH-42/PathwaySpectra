@@ -20,6 +20,30 @@ test_that("the paired contrast preserves row order and reports excluded samples 
   ))
 })
 
+test_that("an unmatched quote cannot silently swallow the remaining rows", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  read_input <- function(lang) .ps_qb_read_table(path, "metadata", .ps_qb_text(lang), lang)
+  for (i in c(1L, 12L)) {
+    writeLines(c("sample,group", paste0("s", seq_len(i), ",A"), 'x,"B', "y,C"), path)
+    expect_error(read_input("en"), "unmatched double quote")
+    expect_error(read_input("zh"), "\u53cc\u5f15\u53f7")
+  }
+  writeLines(c("sample,group", 's1,"A,""B"""', 's2,"NA"'), path)
+  expect_identical(read_input("en")$group, c('A,"B"', "NA"))
+})
+
+test_that("missing pair IDs cannot create artificial pairs or change group labels", {
+  translate <- .ps_qb_text("en")
+  meta <- data.frame(Group = rep(c("NA", "Drug"), each = 12L), donor = rep(paste0("P", 1:12), 2L))
+  keep <- meta[!meta$donor %in% c("P3", "P8"), ]
+  for (missing_id in c("NA", " NA ", "", " ", "\u3000", "\u00a0NA\u00a0", NA_character_)) {
+    meta$donor[c(3, 20)] <- missing_id
+    retained <- suppressMessages(.ps_qb_comparison(meta, "Group", "NA", "Drug", "donor", translate))
+    expect_identical(retained, keep)
+  }
+})
+
 test_that("independent contrasts tolerate blank patient IDs and reject repeated nonblank IDs", {
   metadata <- data.frame(Group = c("Post", "Pre", "Post", "Pre"))
   translate <- .ps_qb_text("en")
@@ -27,6 +51,10 @@ test_that("independent contrasts tolerate blank patient IDs and reject repeated 
     .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate), metadata
   )
   metadata$patient_id <- c(NA_character_, "", "P1", "P2")
+  expect_identical(
+    .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate), metadata
+  )
+  metadata$patient_id[1:2] <- c("NA", " NA ")
   expect_identical(
     .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate), metadata
   )
@@ -40,6 +68,116 @@ test_that("independent contrasts tolerate blank patient IDs and reject repeated 
     conditionMessage(error), "Repeated patient_id values require pairing or one sample per patient."
   )
   expect_null(conditionCall(error))
+
+  for (id in c(" P1", "\u3000P1", "P1\u00a0")) {
+    metadata$patient_id[4L] <- id
+    expect_error(
+      .ps_qb_comparison(metadata, "Group", "Pre", "Post", NULL, translate),
+      "Repeated patient_id"
+    )
+  }
+})
+
+test_that("matching pair IDs retain their original spacing on both sides", {
+  meta <- data.frame(group = rep(c("a", "b"), each = 4),
+                     pair = rep(c("P1", "P\u00a01", "P3", "P4"), 2))
+  compare <- function(data) {
+    .ps_qb_comparison(data, "group", "a", "b", "pair", .ps_qb_text("en"))
+  }
+  for (id in c("P1\u3000", "\u00a0P1")) {
+    meta$pair[5] <- id
+    expect_error(compare(meta), "leading or trailing whitespace")
+    meta$pair[1] <- id
+    expect_identical(compare(meta), meta)
+    meta$pair[1] <- "P1"
+  }
+})
+
+test_that("missing patient IDs keep basic and Share plots descriptive", {
+  fit <- fit_small_bulk()
+  ids <- rownames(fit$analysis_activity)
+  meta <- data.frame(arm = rep(c("ref", "cmp"), each = 3L),
+                     patient_id = c(NA, " ", "NA", ids[4:6]), row.names = ids)
+  tr <- .ps_qb_text("en")
+  expect_message(
+    stats <- .ps_qb_sample_test(tr, FALSE, fit, meta, "wilcoxon", TRUE, ask = FALSE),
+    "without P values.*patient_id"
+  )
+  expect_identical(stats, list(test = "none", fdr = FALSE))
+  options <- list(group.by = "arm", group.1 = "cmp", group.2 = "ref", plots = c("basic", "share"),
+                  pathway = "A", sample_test = stats$test, sample_fdr = stats$fdr, language = "en")
+  effects <- ps_pathway_plot(fit, meta, group.by = "arm", group.1 = "cmp", group.2 = "ref",
+                             test = "none")
+  out <- suppressMessages(.ps_qb_render_plots(fit, meta, effects, options, tr, message))
+  expect_setequal(names(out$plots), c("pathway_effects", "pathway_samples", "pathway_genes",
+                                      "known_share_difference", "known_share_samples"))
+  expect_false(any(endsWith(names(out$tables), "_statistics")))
+  expect_message(
+    share <- .ps_qb_extra("share", fit, meta, "arm", "cmp", "ref", NULL, "A", "en",
+                          sample_test = "wilcoxon"),
+    "known_share_samples"
+  )
+  expect_named(share$plots, "known_share_difference")
+  expect_identical(share$tables$known_share_difference, out$tables$known_share_difference)
+})
+
+test_that("conflicting identities keep paired sample plots descriptive in both languages", {
+  fit <- tempfile(fileext = ".rds")
+  saveRDS(fit_small_bulk(), fit)
+  samples <- data.frame(id = paste0("s", 1:6), group = rep(c("pre", "post"), each = 3),
+                        pair = rep(1:3, 2))
+  cases <- list(en = transform(samples, donor = rep(c("A", "A", "B"), 2)),
+                zh = transform(samples, mouse = "C57BL/6"))
+  for (lang in names(cases)) {
+    metadata <- tempfile(fileext = ".csv")
+    utils::write.csv(cases[[lang]], metadata, row.names = FALSE)
+    messages <- testthat::capture_messages(result <- ps_quick_bulk(
+      fit_rds = fit, metadata = metadata, sample_column = "id", group.by = "group",
+      group.1 = "post", group.2 = "pre", paired_by = "pair", pathway = "A",
+      plots = c("basic", "share"), sample_test = "wilcoxon", sample_fdr = TRUE,
+      language = lang, pptx = FALSE, output_dir = tempfile("paired-")
+    ))
+    note <- if (lang == "en") "donor.*multiple pairs" else "mouse.*\u591a\u4e2a\u914d\u5bf9"
+    expect_length(grep(note, messages), 1L)
+    expect_setequal(names(result$plots), c("pathway_effects", "pathway_samples", "pathway_genes",
+                                            "known_share_difference", "known_share_samples"))
+    expect_length(list.files(result$output_dir, "_statistics\\.csv$"), 0L)
+    p <- unlist(lapply(result$plots, \(plot) attr(plot, "ps_data")$p_value))
+    expect_equal(sum(is.finite(p)), 0)
+  }
+})
+
+test_that("phenotype exports report missing IDs once, even with sample plots", {
+  run <- quick_bulk_test_inputs("log2")
+  fit <- tempfile(fileext = ".rds")
+  saveRDS(fit_small_bulk(), fit)
+  meta <- utils::read.delim(run$args$metadata, check.names = FALSE)
+  meta$Subject <- c(NA, letters[2:6])
+  utils::write.table(meta, run$args$metadata, sep = "\t", row.names = FALSE)
+  note <- .ps_qb_text("en")("check_identity", "Subject")
+
+  for (plots in list("phenotype", c("basic", "phenotype"))) {
+    messages <- testthat::capture_messages(result <- ps_quick_bulk(
+      fit_rds = fit, metadata = run$args$metadata, sample_column = "Study ID",
+      group.by = "Group", group.1 = "Post", group.2 = "Pre", paired_by = NULL,
+      plots = plots, sample_test = "wilcoxon", language = "en", pptx = FALSE,
+      output_dir = tempfile("phenotype-")
+    ))
+    summary <- readLines(file.path(result$output_dir, "output_summary.txt"), encoding = "UTF-8")
+    expect_equal(sum(trimws(messages) == note), 1)
+    expect_equal(sum(summary == note), 1)
+    tab <- utils::read.csv(file.path(result$output_dir, "phenotype.csv"))
+    expect_equal(sum(is.finite(tab$p_value)), 0)
+  }
+})
+
+test_that("an invalid pathway is reported without a misleading fit failure", {
+  run <- quick_bulk_test_inputs("log2")
+  run$args$language <- "zh"
+  run$args$pathway <- "not_in_dictionary"
+  err <- tryCatch(suppressMessages(do.call(ps_quick_bulk, run$args)), error = identity)
+  tr <- .ps_qb_text("zh")
+  expect_identical(conditionMessage(err), tr("choice_invalid", "pathway", "A, B, C"))
 })
 
 test_that("normalized expression is returned as supplied without evaluating the groups", {
@@ -363,9 +501,9 @@ test_that("quick bulk saves selected CC plots and reruns the saved choices", {
   run$args$cc_rank_top_n <- 1L
   run$args$cc_rank_prefilter <- 2L
   run$args$pptx <- FALSE
-  fit_bulk <- ps_fit_bulk
+  fit_bulk <- .ps_fap_fit_bulk
   testthat::local_mocked_bindings(
-    ps_fit_bulk = function(...) fit_bulk(..., k = 2L),
+    .ps_fap_fit_bulk = function(..., dots) fit_bulk(..., dots = c(dots, list(k = 2L))),
     .ps_qb_extra = function(...) stop("Enrichment unavailable in this test."),
     .package = "PathwaySpectra"
   )
@@ -565,9 +703,9 @@ test_that("quick bulk reuses a saved fit with new groups and a replayable sample
   input <- quick_bulk_test_inputs("cpm_tpm")
   input$args$plots <- "ecdf"
   input$args$pptx <- FALSE
-  fit_bulk <- ps_fit_bulk
+  fit_bulk <- .ps_fap_fit_bulk
   testthat::local_mocked_bindings(
-    ps_fit_bulk = function(...) fit_bulk(..., k = 2L),
+    .ps_fap_fit_bulk = function(..., dots) fit_bulk(..., dots = c(dots, list(k = 2L))),
     .package = "PathwaySpectra"
   )
   original <- suppressMessages(do.call(ps_quick_bulk, input$args))
@@ -575,7 +713,7 @@ test_that("quick bulk reuses a saved fit with new groups and a replayable sample
   before <- tools::md5sum(fit_rds)
 
   testthat::local_mocked_bindings(
-    ps_fit_bulk = function(...) stop("Reusing a fit must not call ps_fit_bulk()."),
+    .ps_fap_fit_bulk = function(...) stop("Reusing a fit must not refit."),
     .ps_qb_prepare_expression = function(...) stop("Reusing a fit must not preprocess expression."),
     .package = "PathwaySpectra"
   )
@@ -673,7 +811,7 @@ test_that("a third group stays in the saved fit and can be plotted without refit
   expect_setequal(points$unit_id, ids[1:4])
 
   testthat::local_mocked_bindings(
-    ps_fit_bulk = function(...) stop("Unexpected refit"),
+    .ps_fap_fit_bulk = function(...) stop("Unexpected refit"),
     .ps_qb_prepare_expression = function(...) stop("Unexpected preprocessing"),
     .package = "PathwaySpectra"
   )

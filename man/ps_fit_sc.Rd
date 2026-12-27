@@ -60,7 +60,9 @@ a reduction, that field does not describe how it was built. \code{supercell = FA
 To use mcRigor with SuperCells, pass \code{assay = "RNA"} or keep its default
 and set the Seurat object's default assay to RNA. Disable mcRigor to fit
 another supported assay.
-\code{drop_dubious = TRUE} stops if no eligible constructed units remain.}
+\code{drop_dubious = TRUE} stops if no eligible constructed units remain.
+If all SuperCells of a sample fail mcRigor filtering, the fit excludes
+that sample with a warning. Its cells still receive projected Activity.}
 }
 \value{
 A \code{psobj} containing the fixed fit and cell projection.
@@ -70,6 +72,9 @@ each component's share of total input.
 \code{membership} retains every constructed SuperCell assignment;
 \code{fit_membership} marks cells from excluded dubious units as \code{NA}, and
 \code{kept_membership} contains only cells represented in the training counts.
+\code{aggregation$samples} counts input samples. \code{aggregation$samples_in_fit}
+counts samples retained for fitting and \code{aggregation$dropped_sample_ids}
+lists the excluded sample IDs.
 }
 \description{
 Fit PathwaySpectra to a Seurat object

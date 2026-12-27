@@ -25,6 +25,8 @@ unit's total Activity. The \code{psobj$share} matrix reports each component's
 share of total input.
 \code{projection$known_projection_coverage} records active-fit and projected
 gene counts, coverage fraction and estimability for each Known component.
+Reactome sets that were merged or removed appear as \code{inactive_in_fit}.
+For a merged group, use the row with the combined name.
 }
 \description{
 Project a fitted single-cell dictionary to a new Seurat object

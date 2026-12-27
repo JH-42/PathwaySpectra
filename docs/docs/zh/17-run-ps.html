@@ -35,9 +35,9 @@ sum(rownames(exp) %in% unique(unlist(gene_sets)))</code></pre>
 <p><a id="i-have-a-bulk-expression-matrix"></a> <a id="我有-bulk-表达矩阵"></a></p>
 <h2 id="我有一个-bulk-表达矩阵">我有一个 bulk 表达矩阵</h2>
 <p>先按<a href="27-quickstart.html#bulk-csv">使用已有表达表或 Seurat 对象</a>从 CSV 读入 <code>exp</code>。这里使用的矩阵行为人类基因 Symbol，列为样本，数值为线性 CPM 或 TPM。如果手头是原始计数，需先完成归一化。数据格式说明见<a href="03-input-formats.html">输入指南</a>，原始 counts 的过滤与 TMM 见<a href="03-input-formats.html#conversion-code">原始 counts 的转换步骤</a>。本例通过 msigdbr 调用人类 Symbol Hallmark 预设。若数据采用 Entrez ID，请提供匹配的 <code>gene_sets</code> 列表。若采用 Ensembl ID，可提供匹配的列表，或配合 <code>gene_id_type = "ensembl"</code> 使用预设。</p>
-<p>预设 <code>gene_sets = "hallmark"</code> 通过 msigdbr 读取，可能需要联网。如需离线使用，请提前下载 <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a>，将本地路径传给 <code>gene_sets</code>。该文件保留 msigdbr 7.5.1 人类 Symbol 预设中的通路顺序和通路内基因顺序。复现第 15 章时请用该章提供的 RDS 文件。</p>
+<p>预设 <code>gene_sets = "hallmark"</code> 通过 msigdbr 读取，可能需要联网。如需离线使用，请提前下载 <a href="../../data/matrix_demo_symbol/hallmark_symbol_preset_7.5.1.gmt" download>hallmark_symbol_preset_7.5.1.gmt</a>，将本地路径传给 <code>gene_sets</code>。该文件保留 msigdbr 7.5.1 人类 Symbol 预设中的通路顺序和通路内基因顺序。复现<a href="15-paired-treatment-workflow.html">配对数据练习</a>时请用该章提供的 RDS 文件。</p>
 <p><a href="05-gene-sets.html">选择基因集与下载 GMT</a></p>
-<p>复现已有拟合时，请沿用原来的基因集顺序和种子。保存的拟合对象在 <code>psobj$gene_sets_source$value</code> 里记录了实际使用的列表。配对练习及其 AI 提示词使用 <code>pinned_hallmark_symbol.rds</code>。可选的 <code>hallmark_symbol.gmt</code> 保留 MSigDB 发布文件的顺序。</p>
+<p>复现已有拟合时，请沿用原来的基因集及成员顺序、样本列顺序和随机种子。保存的拟合对象在 <code>psobj$gene_sets_source$value</code> 里记录了实际使用的列表。配对练习及其 AI 提示词使用 <code>pinned_hallmark_symbol.rds</code>。可选的 <code>hallmark_symbol.gmt</code> 保留 MSigDB 发布文件的顺序。</p>
 <pre class="r"><code>library(PathwaySpectra)</code></pre>
 <p><code>log = TRUE</code> 会把线性表达量转换为 log2(x+1)。如果 <code>exp</code> 中存放的已经是非负的 log2(CPM/TPM+1)，请改用 <code>log = FALSE</code>。</p>
 
@@ -98,7 +98,7 @@ psobj &lt;- ps_fit_bulk(exp, gene_sets = &quot;hallmark_symbol_preset_7.5.1.gmt&
 <tr>
 <td><code>seed</code></td>
 <td><code>12345</code></td>
-<td>随机种子。比较不同设置时请保持同一数值，以确保结果可复现。</td>
+<td>随机种子。比较不同设置时请保持种子不变。</td>
 </tr>
 <tr>
 <td><code>num_cores</code></td>

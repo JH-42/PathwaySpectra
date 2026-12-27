@@ -110,7 +110,8 @@ for (key in c("Activity", "Share")) {
   plot <- ggplot(ordered, aes(UMAP_1, UMAP_2, color = .data[[column]])) +
     geom_point(size = .62) +
     scale_color_gradient(low = sequential[1], high = sequential[2], name = axis_name) +
-    guides(color = guide_colorbar(display = "rectangles", nbin = 60)) + coord_fixed() +
+    guides(color = guide_colorbar(display = "rectangles", nbin = 60,
+      barwidth = grid::unit(30, "mm"))) + coord_fixed() +
     labs(title = "IFN-\u03b3 response", x = "UMAP 1", y = "UMAP 2")
   export_plot(plot, paste0("umap_ifng_", if (key == "Share") "known_share_percent" else "activity"))
   plot <- ggplot(values, aes(cluster, .data[[column]], fill = cluster)) +

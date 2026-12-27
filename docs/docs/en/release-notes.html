@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What’s new in PathwaySpectra 1.1.1 · PathwaySpectra</title>
+<title>What’s new in PathwaySpectra 1.1.2 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,22 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../../articles/quick-bulk-en.html">Bulk analysis with dialogs</a><a href="../zh/release-notes.html">中文</a></nav><main>
-<h1>What’s new in PathwaySpectra 1.1.1</h1>
+<h1>What’s new in PathwaySpectra 1.1.2</h1>
+<ul>
+<li>Guided bulk analysis now stops if the expression matrix or sample table contains invalid UTF-8. Save the file as CSV UTF-8 and try again.</li>
+<li>Recalculating α from a market table now uses only eligible Known pathways, even when the table includes Unknown modules.</li>
+<li>SuperCell uses R’s default random number generators. Optional Louvain clustering now derives a fixed seed for each group from <code>seed</code>. Results may differ if you use Louvain or previously used nondefault generators. Fitting restores your session’s original settings and seed.</li>
+<li>PathwaySpectra flags likely species mismatches and warns if a sample loses all its SuperCells.</li>
+<li>Stacked plots use distinct pathway colors and follow the group order. Exported plots wrap long pathway names and leave room for legends, P values and FDR labels.</li>
+<li>Guided bulk analysis plots groups defined by gene expression or phenotype.</li>
+<li>In guided paired analyses, samples with blank or <code>NA</code> pair IDs are excluded. For unpaired comparisons, incomplete patient IDs trigger a reminder and the plots remain descriptive.</li>
+<li>Unpaired tests require complete, unique sample and donor IDs for the samples being compared. PathwaySpectra checks columns such as <code>sample_id</code>, <code>donor</code>, <code>mouse_id</code> and <code>subject</code>. Pseudobulk plots also check donor IDs in cell-level metadata.</li>
+<li>For paired samples, set <code>paired_by</code> in <code>ps_pathway_plot()</code> or <code>ps_find_markers()</code>. <code>ps_phenotype_plot()</code> ignores samples with no phenotype. If the remaining IDs are missing or repeated, it reports associations without P values.</li>
+<li>With more than 50 Known pathways, the default Share plot uses grouped bars. Stacked bars are still available. Both rank pathways by mean Share, giving each group equal weight.</li>
+<li>SuperCell plots retain numeric traits such as age for continuous comparisons.</li>
+<li>SuperCell plots preserve spaces and punctuation in metadata column names.</li>
+</ul>
+<h2>PathwaySpectra 1.1.1</h2>
 <ul>
 <li>With <code>export</code> installed, both save options in the single-plot preview now include an editable <code>plot.pptx</code> alongside the PNG and PDF.</li>
 <li>In RGui on Windows, <a href="../../articles/quick-bulk-en.html">guided bulk analysis</a> now shows the sample list and buttons when the window opens. The console shows progress during the run.</li>

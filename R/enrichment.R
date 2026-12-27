@@ -1,3 +1,7 @@
+##########################################################
+############## Gene set enrichment analysis ##############
+##########################################################
+
 #' Annotate ranked genes with GSEA
 #'
 #' Runs preranked gene-set enrichment analysis with a complete ranked gene
@@ -373,6 +377,10 @@ ps_gsea <- function(
   )
 }
 
+##########################################################
+############## GSEA inputs, status and seed ##############
+##########################################################
+
 .ps_g_rank_unknown_loadings <- function(psobj, pathway) {
   if (!is.character(pathway) || length(pathway) != 1L || is.na(pathway) ||
       !nzchar(pathway)) {
@@ -573,6 +581,10 @@ ps_gsea <- function(
   eval(expression, envir = parent.frame())
 }
 
+####################################################################
+############## Pathway selection and enrichment plots ##############
+####################################################################
+
 .ps_g_select_gsea_pathways <- function(result_table, top_n, direction) {
   evaluable <- result_table[
     is.finite(result_table$NES) & !is.na(result_table$padj), , drop = FALSE
@@ -620,7 +632,7 @@ ps_gsea <- function(
     paste0("FDR = ", .ps_ph_format_pvalue(plot_tab$padj)), "")
   span <- diff(range(c(0, plot_tab$NES), na.rm = TRUE))
   if (!is.finite(span) || span <= 0) span <- 1
-  offset <- 0.035 * span
+  offset <- 0.055 * span
   plot_tab$label_x <- plot_tab$NES + ifelse(plot_tab$NES >= 0, offset, -offset)
   plot_tab$label_hjust <- ifelse(plot_tab$NES >= 0, 0, 1)
 
@@ -683,14 +695,15 @@ ps_gsea <- function(
       )
     ) +
     ggplot2::scale_x_continuous(
-      expand = ggplot2::expansion(mult = c(.24, .24)), labels = .ps_ph_format_number
+      expand = ggplot2::expansion(mult = .52), labels = .ps_ph_format_number
     ) +
-    ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names) +
+    ggplot2::scale_y_discrete(labels = .ps_ph_pathway_labels) +
     ggplot2::labs(
       x = "Normalized enrichment score (NES)", y = NULL,
       colour = NULL, alpha = NULL, title = title
     ) +
-    .ps_ph_plot_theme()
+    .ps_ph_plot_theme() +
+    ggplot2::theme(plot.title.position = "plot", legend.location = "plot")
   attr(p, "ps_data") <- plot_tab
   p
 }

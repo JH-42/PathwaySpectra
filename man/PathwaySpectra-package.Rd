@@ -35,5 +35,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Junhao Wang \email{junhao.wang.research@gmail.com}
 
+Other contributors:
+\itemize{
+  \item Alexei Sibidanov (CORE-MATH log2 implementation) [copyright holder]
+}
+
 }
 \keyword{internal}

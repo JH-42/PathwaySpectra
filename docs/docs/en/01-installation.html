@@ -54,7 +54,7 @@ install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
-<aside>When the last line prints <code>1.1.1</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
+<aside>When the last line prints <code>1.1.2</code>, <a href="../../articles/quick-bulk-en.html"><strong>try the guided bulk RNA-seq analysis</strong></a>. You may need an internet connection the first time you use Hallmark.</aside>
 <details>
 <summary>Where is the Console? Using R with or without RStudio</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -66,7 +66,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 </ol>
 <p><a id="tutorial-section-06"></a> <a id="find-console"></a></p>
 <h2 id="locating-the-console">Locating the Console</h2>
-<p>Enter R commands in the <strong>Console</strong> tab. <a href="https://docs.posit.co/ide/user/ide/guide/ui/ui-panes.html">Posit’s pane guide</a></p>
+<p>Enter R commands in the <strong>Console</strong> tab. See <a href="https://docs.posit.co/ide/user/ide/guide/ui/ui-panes.html">Posit’s pane guide</a>.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -89,7 +89,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 </tr>
 </tbody>
 </table>
-<p>Press <strong>Ctrl + 2</strong> to focus the Console. <a href="https://docs.posit.co/ide/user/ide/reference/shortcuts.html">official shortcut table</a></p>
+<p>Press <strong>Ctrl + 2</strong> to focus the Console. See the <a href="https://docs.posit.co/ide/user/ide/reference/shortcuts.html">official shortcut table</a>.</p>
 <p>Type after <code>&gt;</code> and press Enter.</p>
 <p>Try this:</p>
 <pre class="r"><code>1 + 1</code></pre>
@@ -100,7 +100,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <li>While installation messages are scrolling or the stop icon is visible, let R finish. Installing packages can take several minutes.</li>
 <li>If R prints <code>Error</code>, copy the full message before continuing. The <code>&gt;</code> prompt returns after an error as well as after a successful command.</li>
 </ul>
-<p>Omit the prompt when copying commands. <a href="https://stat.ethz.ch/CRAN/doc/manuals/r-release/R-intro.html">official R introduction</a></p>
+<p>Omit the prompt when copying commands. See the <a href="https://stat.ethz.ch/CRAN/doc/manuals/r-release/R-intro.html">official R introduction</a>.</p>
 <p><a id="tutorial-section-07"></a> <a id="r-without-rstudio-where-to-execute"></a></p>
 <h2 id="running-r-without-rstudio-where-to-execute-code">Where to run R code without RStudio</h2>
 <p>Open R from the Windows Start menu, open R.app on macOS, or type <code>R</code> in a Linux terminal.</p>
@@ -123,12 +123,12 @@ Screenshots of the download page, RStudio, the file chooser and the R Console
 <img src="../../assets/getting_started_ui/03_file_choose.png" alt="File chooser launched from the R Console" />
 <figcaption aria-hidden="true">File chooser launched from the R Console</figcaption>
 </figure>
-<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.1.1.tar.gz</code> in the same window.</p>
+<p>Here the file chooser shows an expression table. To install from a local source archive, select <code>PathwaySpectra_1.1.2.tar.gz</code> in the same window.</p>
 <figure>
 <img src="../../assets/getting_started_ui/04_r_console_en.png" alt="R Console upon startup" />
 <figcaption aria-hidden="true">R Console upon startup</figcaption>
 </figure>
-<p>At <code>&gt;</code>, enter the next command.</p>
+<p>When you see <code>&gt;</code>, R is ready for the next command.</p>
 </details>
 <details>
 <summary>PowerPoint, Seurat and Windows binaries</summary>
@@ -170,7 +170,7 @@ install.packages(c(&quot;SeuratObject&quot;, &quot;Seurat&quot;), type = &quot;b
 </tr>
 <tr>
 <td>Gallery scripts (<a href="21-visualization-gallery.html">Chapters 21</a> and <a href="22-single-cell-visualization.html">22</a>)</td>
-<td><code>ragg</code> and <code>openssl</code>. The Chapter 21 script also uses <code>digest</code> and <code>Matrix</code>.</td>
+<td><code>ragg</code> and <code>openssl</code>. The <a href="21-visualization-gallery.html">gallery script</a> also uses <code>digest</code> and <code>Matrix</code>.</td>
 </tr>
 <tr>
 <td>Combined condition cost figures (<a href="29-condition-cost.html">Chapter 29</a>)</td>
@@ -205,7 +205,7 @@ R version and dependencies for installing from a local source archive
 <details>
 <summary>R versions, raw counts and Hallmark gene sets</summary>
 <p>Raw counts require <code>edgeR</code>.</p>
-<p>The <code>hallmark</code> preset uses msigdbr and may need internet access on first use. The <a href="../../articles/home-en.html#example-hallmark-sets">homepage example</a> includes a fixed copy. Some symbols have changed between releases, including <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 to RIGI</a>. In the examples we checked, the leading pathways were similar. Small differences can change the sign or quadrant of a pathway with α close to zero.</p>
+<p>The <code>hallmark</code> preset uses msigdbr and may need internet access on first use. The <a href="../../articles/home-en.html#example-hallmark-sets">Riaz example on the homepage</a> includes a fixed copy. Some symbols have changed between releases, including <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 to RIGI</a>. Gene set updates can change your results. Use the same gene set file when you repeat a fit.</p>
 </details>
 <p><a id="source-backup"></a></p>
 <a id="optional-install-a-local-source-package"></a>
@@ -213,7 +213,7 @@ R version and dependencies for installing from a local source archive
 <summary>
 Install from a local archive
 </summary>
-<p><a href="../../dist/PathwaySpectra_1.1.1.tar.gz" download>Download the source archive</a> and keep the <code>.tar.gz</code> extension. If you unpacked the offline tutorial, select the archive in <code>docs/dist</code>.</p>
+<p><a href="../../dist/PathwaySpectra_1.1.2.tar.gz" download>Download the source archive</a> and keep the <code>.tar.gz</code> extension. If you unpacked the offline tutorial, select the archive in <code>docs/dist</code>.</p>
 <p>You need the build tools listed above. R may connect to the internet to install missing dependencies.</p>
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
 install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
@@ -240,13 +240,13 @@ sessionInfo()</code></pre>
 <p><a id="tutorial-section-02"></a> <a id="agent-setup-copy-this-request"></a></p>
 <h2 id="ai-setup-copy-the-request-below">Installing R and PathwaySpectra with an AI assistant</h2>
 <p>Send this page and the request below to a local assistant that can run R.</p>
-<pre class="text"><code>I have no coding background. Check whether R/Rscript is installed on this
-execution machine. Follow the installation page I supplied to install missing R,
-dependencies from official R/CRAN/Bioconductor sources, then install PathwaySpectra with
+<pre class="text"><code>I have no coding background. Check whether R and Rscript are installed on this computer.
+Follow the installation page I supplied. If R or a dependency is missing,
+install it from the official R, CRAN or Bioconductor source. Then install PathwaySpectra with
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE). If you cannot open the installation instructions, ask me
 for a copy. Tell me if the installer requires a manual step. Once installed, check library(PathwaySpectra),
 packageVersion(&quot;PathwaySpectra&quot;), find.package(&quot;PathwaySpectra&quot;) and
-sessionInfo(). Record failures honestly before attempting analysis.</code></pre>
+sessionInfo(). Report any errors before starting the analysis.</code></pre>
 <p>Use an existing compatible R installation if available.</p>
 </details>
 <details>

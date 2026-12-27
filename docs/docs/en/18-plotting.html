@@ -54,6 +54,7 @@ head(ps_condition_gene(cost)$signed_rank)</code></pre>
 <a id="save-plot"></a>
 <p>Save a plot object such as <code>p</code> to PDF with Cairo so symbols such as α, Δ and ≥ display correctly.</p>
 <pre class="r"><code>ggplot2::ggsave(&quot;IFNG_paired_Day3_vs_Pre.pdf&quot;, p, device = grDevices::cairo_pdf)</code></pre>
+<p>If Chinese group names appear as boxes on Windows, add <code>family = "Microsoft YaHei"</code> to <code>ggsave()</code>.</p>
 <p><a id="display-helper"></a></p>
 <p><a id="single-cell-spatial-result"></a></p>
 <p><a href="21-visualization-gallery.html#composition">Composition, pathway and gene plots</a> · <a href="21-visualization-gallery.html#spatial_activity">Spatial plots</a> <a id="tutorial-section-05"></a> <a href="25-choosing-plots-and-share.html">What do the numbers in your results mean?</a> · <a href="29-condition-cost.html">Condition cost</a> · <a href="24-alpha.html">α</a> · <a href="21-visualization-gallery.html">Gallery and full code</a> · <a href="14-technical-reference.html">Function reference</a></p>

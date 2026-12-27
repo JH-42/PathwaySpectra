@@ -52,6 +52,7 @@ values in \code{sample_id} and in columns identifying patients, donors, mice,
 animals, subjects, participants, individuals, or biological units. For
 example, \code{donor}, \code{DonorID}, and \code{mouse_id} are recognized. Use \code{paired_by}
 for repeated units, including identifiers with other column names.
+For unpaired tests, these IDs must be complete and unique.
 \code{method="none"} reports defined descriptive effects for
 one or two complete pairs and rejects zero complete pairs. Repeated
 pair-by-group observations require aggregation of raw

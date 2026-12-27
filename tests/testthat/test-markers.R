@@ -13,6 +13,90 @@ ranked_markers <- function(method) {
                   interval_features = character())
 }
 
+test_that("a bulk sample named NA is not a missing patient unless explicitly supplied", {
+  ids <- c("NA", paste0("s", 2:8))
+  rec <- data.frame(sample_id = ids, patient_id = ids, row.names = ids)
+  meta <- data.frame(arm = rep(c("NA", "drug"), each = 4), row.names = ids)
+  fit <- list(fit_type = "bulk", analysis_metadata = rec)
+  check <- function(meta, pair = NULL) {
+    .ps_iu_check_inference_units(fit, meta, "arm", "NA", "drug", paired_by = pair)
+  }
+  expect_true(check(meta)$eligible)
+  meta$donor <- rep(letters[1:4], 2)
+  expect_true(check(meta, "donor")$eligible)
+  meta$donor[1] <- "NA"
+  expect_identical(check(meta, "donor")$reason, "missing_pair_identity")
+  meta$patient_id <- ids
+  expect_identical(check(meta)$reason, "missing_patient_id")
+})
+
+test_that("unpaired gene and pathway tests require complete donor IDs", {
+  fit <- fit_small_bulk()
+  ids <- rownames(fit$analysis_activity)
+  meta <- data.frame(group = rep(c("ref", "cmp"), each = 3L), row.names = ids)
+  for (name in c("patient_id", "donor", "mouse_id")) {
+    meta[[name]] <- c("NA", " ", NA_character_, ids[4:6])
+    expect_error(
+      ps_find_markers(fit, meta, group.by = "group", group.1 = "cmp", group.2 = "ref",
+                      method = "wilcoxon", interval_features = character()),
+      paste("Missing supplied", name)
+    )
+    expect_error(
+      ps_pathway_plot(fit, meta, group.by = "group", group.1 = "cmp", group.2 = "ref"),
+      paste0("missing_", name)
+    )
+    meta[[name]] <- NULL
+  }
+})
+
+test_that("marker comparisons use the same complete pairs for text and missing IDs", {
+  x <- matrix(c(1, 2, 5, 10, 3, 6, 7, 22), nrow = 1,
+              dimnames = list("g", paste0("s", 1:8)))
+  meta <- data.frame(arm = rep(c("ref", "cmp"), each = 4),
+                     donor = rep(letters[1:4], 2), row.names = colnames(x))
+  fit <- structure(list(analysis_expression = x, analysis_metadata = meta,
+                        fit_type = "bulk", training_scale = "log2(CPM + 1)",
+                        fit = list(known_gene_sets = list(A = "g"))), class = c("psobj", "list"))
+  expected <- stats::t.test(c(3, 6, 7), c(1, 2, 5), paired = TRUE)$p.value
+  for (missing_id in c("NA", "  ", "\u00a0", "\u3000NA\u3000", NA_character_)) {
+    meta$donor[c(4, 8)] <- missing_id
+    out <- ps_find_markers(fit, meta, group.by = "arm", group.1 = "cmp", group.2 = "ref",
+                           paired_by = "donor", method = "welch_t", interval_features = character())
+    expect_equal(out$table$p_value, expected)
+    expect_equal(out$table$n_reference, 3)
+    expect_equal(out$table$n_comparison, 3)
+  }
+})
+
+test_that("numeric NaN cannot identify a donor or a pair", {
+  fit <- pseudobulk_donors()
+  meta <- fit$analysis_metadata
+  meta$group <- rep(c("pre", "post"), each = 4)
+  meta$donor <- rep(c(1:3, NaN), 2)
+  markers <- function(pair = NULL) {
+    ps_find_markers(fit, meta, group.by = "group", group.1 = "post", group.2 = "pre",
+                    paired_by = pair, method = "welch_t", interval_features = character())
+  }
+  pathway <- function(pair = NULL) {
+    ps_pathway_plot(fit, meta, group.by = "group", group.1 = "post", group.2 = "pre",
+                    paired_by = pair, test = "welch_t")
+  }
+
+  paired <- markers("donor")
+  x <- fit$analysis_expression["gene", ]
+  expect_identical(colnames(paired$expression), names(x)[-c(4, 8)])
+  expect_equal(paired$table$p_value, stats::t.test(x[5:7], x[1:3], paired = TRUE)$p.value)
+  expect_error(pathway("donor"), "missing_pair_identity")
+
+  meta$donor <- c(1:7, NaN)
+  expect_error(markers(), "Missing supplied donor")
+  expect_error(pathway(), "missing_donor")
+  tab <- ps_phenotype_plot(fit, meta, group.by = "group", phenotype_type = "categorical",
+                           output = "table")
+  expect_identical(unique(tab$inference_reason), "missing_donor")
+  expect_equal(sum(is.finite(tab$p_value)), 0)
+})
+
 test_that("gene ranks use p then mean difference and preserve the testing family", {
   tested <- ps_gene_plot(ranked_markers("wilcoxon"), top_n = 2, label = "fdr")
   shown <- attr(tested, "ps_plot_data")
@@ -75,6 +159,14 @@ test_that("declared repeated patients require explicit pairing for gene inferenc
   expect_identical(paired$table$test_detail, expected$method)
   expect_identical(paired$provenance$test_config$paired, TRUE)
 
+  padded <- metadata
+  for (id in c(" p2", "p2\u00a0", "\u3000p2")) {
+    padded$patient_id[4] <- id
+    expect_error(markers(padded, paired_by = "patient_id"), "leading or trailing whitespace")
+  }
+  padded$patient_id[c(1, 4)] <- "\u3000p2\u00a0"
+  expect_identical(markers(padded, paired_by = "patient_id")$table$p_value, expected$p.value)
+
   independent <- markers(metadata["group"])
   rank_sum <- stats::wilcox.test(c(3, 8, 15), c(4, 9, 1))
   expect_identical(independent$table$p_value, rank_sum$p.value)
@@ -97,3 +189,23 @@ test_that("declared repeated patients require explicit pairing for gene inferenc
   expect_match(conditionMessage(problem), "Each supplied subject_id must map to one paired_by value")
 })
 
+test_that("pseudobulk gene tests keep recorded donors with group-only metadata", {
+  fit <- pseudobulk_donors(technical_libraries = TRUE)
+  meta <- fit$metadata
+  x <- fit$analysis_expression["gene", ]
+  markers <- function(data, method = "welch_t", pair = NULL) {
+    ps_find_markers(fit, data, method = method, paired_by = pair,
+                    group.by = "group", group.1 = "post", group.2 = "pre",
+                    interval_features = character())$table
+  }
+  units <- data.frame(group = rep(c("pre", "post"), each = 4), row.names = names(x))
+  expect_error(markers(meta["group"]), "Repeated recorded donor")
+  expect_error(markers(units), "Repeated recorded donor")
+  expect_identical(markers(units, "none")$test, "none")
+  expect_equal(markers(meta, pair = "donor")$p_value,
+               stats::t.test(x[5:8], x[1:4], paired = TRUE)$p.value)
+
+  fit$metadata$donor <- fit$membership
+  expect_equal(markers(fit$metadata)$p_value, stats::t.test(x[5:8], x[1:4])$p.value)
+  expect_error(markers(meta), "Repeated supplied donor")
+})

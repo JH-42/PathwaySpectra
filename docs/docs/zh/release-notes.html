@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PathwaySpectra 1.1.1 更新说明 · PathwaySpectra</title>
+<title>PathwaySpectra 1.1.2 更新说明 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,22 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/release-notes.html">English</a></nav><main>
-<h1>PathwaySpectra 1.1.1 更新说明</h1>
+<h1>PathwaySpectra 1.1.2 更新说明</h1>
+<ul>
+<li>弹窗分析遇到无效的 UTF-8 字符时会停止读取。请将表达矩阵或样本表另存为 CSV UTF-8 后重试。</li>
+<li>用市场图坐标重新计算 α 时，即使表中有 Unknown 模块，也只用符合条件的已知通路作参照。</li>
+<li>构建 SuperCell 时使用 R 默认的随机数生成器。选择 Louvain 聚类时，程序会根据 <code>seed</code> 为每组设定固定种子。使用 Louvain 或此前用过非默认生成器时，结果可能与之前不同。拟合后会恢复原来的设置和随机种子。</li>
+<li>物种可能选错或某个样本的 SuperCell 全部被过滤时，会给出提示。</li>
+<li>堆叠图用不同颜色区分通路，并按设定的分组顺序排列。导出时，长通路名自动换行，图例、P 值和 FDR 有足够的显示空间。</li>
+<li>按基因表达量或表型自动分组后，可直接出图。</li>
+<li>弹窗分析按完整配对比较，跳过配对编号为空或 <code>NA</code> 的样本。非配对比较若有患者编号缺失，会保留描述图并提示补齐编号。</li>
+<li>非配对检验要求参与比较的样本编号和个体编号完整且不重复。程序会检查 <code>sample_id</code>、<code>donor</code>、<code>mouse_id</code>、<code>subject</code> 等列。伪 bulk 分析也会核对细胞表中的供者编号。</li>
+<li>同一供者有两次测量时，在 <code>ps_pathway_plot()</code> 或 <code>ps_find_markers()</code> 中用 <code>paired_by</code> 指定配对列。<code>ps_phenotype_plot()</code> 跳过没有表型的样本。其余样本的编号有缺失或重复时，只显示关联，不给出 P 值。</li>
+<li>已知通路超过 50 条时，Known Share 默认用分组条形图。堆叠图仍可选，两图按各组平均 Share 的等权均值排序。</li>
+<li>SuperCell 图保留数值型表型，可直接用年龄等连续变量作图。</li>
+<li>绘制 SuperCell 图时，保留样本表列名中的空格和标点。</li>
+</ul>
+<h2>PathwaySpectra 1.1.1</h2>
 <ul>
 <li>装好 <code>export</code> 后，逐张预览时直接保存或调整尺寸后保存，都会同时生成可编辑的 <code>plot.pptx</code>。</li>
 <li>在 Windows RGui 里使用<a href="../../articles/quick-bulk-zh.html">弹窗分析</a>时，打开样本选择窗口就能看到样本列表和按钮。运行进度显示在控制台。</li>

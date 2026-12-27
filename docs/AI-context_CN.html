@@ -10,15 +10,16 @@
 <p>首次使用见<a href="docs/zh/04-ai-assisted.html">AI 辅助教程</a>。<code>ps_quick_bulk()</code> 先选分组列和拟合样本，默认全部勾选。保存整批结果后，可逐张预览、批量出图或结束。所选两组和完整配对只限制本次比较。</p>
 <p>用同一入口打开 <code>ps_result.rds</code>，或在代码中设置 <code>fit_rds</code>，即可<a href="articles/quick-bulk-zh.html#reuse-fit">重新分组或换图</a>。改分组时用 <code>aligned_metadata.csv</code> 的副本。要加入未参与拟合的样本，请选「新分析」。</p>
 <p>自己的非配对两组 bulk RNA-seq 数据可用<a href="prompts/real_data_form_zh.txt">真实数据表单</a>。首页脚本 <a href="scripts/quick_start.R"><code>quick_start.R</code></a> 比较 Riaz 队列中应答者和未应答者的治疗前样本。它与<a href="docs/zh/13-real-data-workflow.html#riaz-paper">第 13 章</a>的 <a href="scripts/run_riaz_paper.R"><code>run_riaz_paper.R</code></a> 使用<a href="PUBLIC_DATA_INPUTS.html#riaz-paper">同一组输入文件</a>。</p>
-<p>用户提供的单位、物种、gene ID 和字典必须明确；做组间比较时，还必须有完整组名、样本表和研究设计。信息缺失时具体询问，尤其是表达转换和 FPKM 来源，不能看数值猜测。科研解析、转换和拟合全部用 R。按 <a href="docs/zh/01-installation.html">安装教程</a> 正常安装，以后使用 <code>library(PathwaySpectra)</code>。README 入门示例使用拟合函数的默认种子 <strong>12345</strong>。复现已保存的工作流时，沿用其种子。</p>
+<p>用户提供的单位、物种、gene ID 和字典必须明确；做组间比较时，还必须有完整组名、样本表和研究设计。信息缺失时具体询问，尤其是表达转换和 FPKM 来源，不能看数值猜测。科研解析、转换和拟合全部用 R。按 <a href="docs/zh/01-installation.html">安装教程</a> 正常安装，以后使用 <code>library(PathwaySpectra)</code>。<code>ps_fit_bulk()</code> 的默认种子为 <strong>12345</strong>。README 中的 <code>ps_quick_bulk()</code> 使用种子 <strong>1</strong>。复现已保存的工作流时，沿用其种子。</p>
 <h2 id="打分与组间比较是两种任务">打分与组间比较是两种任务</h2>
-<p>只有表达表时，可以用公开 <code>ps_fit_bulk()</code> 对整张基因×样本矩阵拟合，输出每个样本的结果，不必编造分组；此接口不接收 metadata。使用 <a href="prompts/scoring_only_zh_prompt.txt">每样本结果提示词</a>，准备已确认的输入尺度和匹配字典。两组分析需要下方的样本表和研究设计。可用真实数据表单准备一次 <code>ps_quick_bulk()</code> 调用。</p>
+<p>只有表达表时，用 <code>ps_fit_bulk()</code> 计算每个样本的结果。这个函数不接收样本表。见<a href="prompts/scoring_only_zh_prompt.txt">每样本结果提示词</a>。比较两组时还需要样本表和研究设计。</p>
+<p><code>ps_quick_bulk()</code> 弹窗可选 <code>hallmark</code> 或 <code>kegg</code>，用 R 代码也可以传入命名列表。使用 <code>reactome</code> 或 GMT 文件路径时，按下方说明处理表达矩阵，再用 <code>ps_fit_bulk()</code> 拟合。</p>
 <p>Gene Symbol、Ensembl gene ID 和 Entrez/NCBI 编号均可作为行名，但字典必须完全匹配编号类型/物种。普通预设默认读取 Symbol；Ensembl 输入可用匹配的 Ensembl GMT/list，也可给 <code>ps_fit_bulk()</code> 选择预设并设 <code>gene_id_type = "ensembl"</code>。预设默认 <code>gene_id_type = "symbol"</code>，编号按原字符串匹配。保留编号版本后缀和大小写；遇到 ENST 等转录本行，先取得正确的基因层级数据。详细选择见 <a href="docs/zh/03-input-formats.html">输入格式</a>。</p>
 <h2 id="文件与表格随附两组比较-runner">两组比较的文件与表格</h2>
 <p><strong>示例文件路径。使用时换成自己的文件路径。</strong></p>
 <pre class="text"><code>PROJECT/input/expression.csv
 PROJECT/input/metadata.csv
-PROJECT/input/pathways.gmt
+PROJECT/input/pathways.gmt  # 可选，供 ps_fit_bulk() 使用
 PROJECT/output/run_TIMESTAMP/</code></pre>
 <p><code>expression.csv</code> 第一列的<strong>内容</strong>是唯一基因标识符，首列表头可为任意名称；<code>gene_id</code> 只是示例标题，不表示某种编号体系，也不用于按列名读取。按位置读取首列并保留为文本，再作为矩阵行名；其余表头是唯一且精确的样本 ID。编号须由真实文件/注释说明确认为 Symbol、Ensembl 或 Entrez，并与字典匹配；改变标题不会转换编号。表达值全部为数值、有限且非负。为 <code>ps_quick_bulk()</code> 指定样本编号列，例如 <code>sample_column = "sample_id"</code>。每行对应一个样本。真实分组列和组名按表单的 <code>GROUP_COLUMN</code>、<code>REFERENCE</code> 和 <code>COMPARISON</code> 配置，不能为了套例子改名。两份表的样本 ID 集合必须完全一致，再将 metadata 按表达表的列顺序排列。采用 <code>check.names = FALSE</code>、文本 ID 和 UTF-8 BOM 兼容读取。不能擅自修改样本名、取样本交集、聚合重复基因或将缺失表达补零。</p>
 <p>拟合前构建数值矩阵；请将 data.frame 转为数值矩阵。拒绝重复的表达样本列表头、重复的metadata字段名，以及空/带首尾空格的 ID 和总量为零的样本列。保留原始文件，单位来自定量处理记录，不能根据数值猜测。</p>
@@ -69,12 +70,12 @@ PROJECT/output/run_TIMESTAMP/</code></pre>
 ps_pathways(psobj, type = c(&quot;all&quot;, &quot;known&quot;, &quot;unknown&quot;, &quot;background&quot;, &quot;unallocated&quot;))
 ps_overview_plot(psobj, metadata = NULL, group.by = NULL,
   type = c(&quot;composition&quot;, &quot;unknown&quot;, &quot;phenotype&quot;), phenotype_type = NULL,
-  measure = c(&quot;activity&quot;, &quot;known_share&quot;), palette = NULL,
+  measure = c(&quot;activity&quot;, &quot;known_share&quot;, &quot;all_share&quot;), palette = NULL,
   output = c(&quot;plot&quot;, &quot;table&quot;, &quot;both&quot;), ...)
 ps_pathway_plot(psobj, metadata, pathways = NULL,
   type = c(&quot;lollipop&quot;, &quot;delta&quot;), paired_by = NULL, palette = NULL, ...,
   group.by = NULL, group.1 = NULL, group.2 = NULL,
-  measure = &quot;activity&quot;)</code></pre>
+  measure = c(&quot;activity&quot;, &quot;known_share&quot;, &quot;all_share&quot;))</code></pre>
 <p><code>ps_fit_bulk</code> <strong>没有 metadata 参数</strong>。<code>gene_sets</code> 接受 <code>hallmark/kegg/reactome</code> 之一（需要 <code>msigdbr</code>，可能下载）、本地 GMT 路径或命名 list。<code>species</code> 是 <code>"human"</code> 或 <code>"mouse"</code>。记录拟合种子（默认 <code>12345</code>）。复现已保存的工作流时，通过 <code>...</code> 传入该工作流记录的种子。发现 Unknown 模块的 HALS NMF 固定使用单线程。<code>num_cores</code> 设置 NNLS 和投影的线程数。不能猜测额外参数或 fit-control list。</p>
 <p>拟合返回 <code>psobj</code>。Activity 表是分析单位 × 拟合组分，Share 表是分析单位 × Known 通路。分别用 <code>psobj$analysis_activity</code> 和 <code>ps_known_coefficient_share(psobj)</code> 导出，CSV 中加上明确的 <code>sample_id</code>。逐细胞展示可指定 <code>unit = &quot;display&quot;</code>。Share 以百分数储存，两组差值用百分点。不要把 Activity 或 Share 解读为测得的资源使用。RDS 与 CSV 核对到序列化精度即可。</p>
 <p><strong>运行这些示例前，请先准备所需的数据和对象。</strong></p>

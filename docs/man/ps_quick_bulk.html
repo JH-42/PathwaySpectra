@@ -130,7 +130,8 @@ plots. The interactive batch checklist recommends <code>"basic"</code> and
 <code>"quadrants"</code>. With fewer than ten retained
 samples it recommends <code>"basic"</code> and <code>"observed"</code>, since alpha requires
 positive Activity in at least 10 samples and at least 5% of all included
-samples per pathway.</p>
+samples per pathway. With more than 50 fitted Known pathways, both
+defaults also include <code>"ledger"</code>. Explicit plot choices take precedence.</p>
 </td></tr>
 <tr><td><code id="ps_quick_bulk_:_pathway">pathway</code></td>
 <td>
@@ -164,7 +165,12 @@ determines the sample order.</p>
 <p>Test for single-pathway Activity, Known Share and member
 gene distributions. Choose <code>"none"</code>, <code>"wilcoxon"</code>, <code>"welch_t"</code> or <code>"limma"</code>.
 The default <code>NULL</code> prompts in the dialog and uses <code>"none"</code> in scripts.
-Paired comparisons use signed-rank, paired t or paired limma tests.</p>
+For unpaired comparisons, missing IDs in a declared patient or donor
+column leave the plots descriptive, without P values.
+Paired comparisons use signed-rank, paired t or paired limma tests.
+Paired plots omit P values if a donor appears in more than one pair or
+if a <code>patient_id</code> or <code>sample_id</code> column other than <code>paired_by</code> contains
+missing values.</p>
 </td></tr>
 <tr><td><code id="ps_quick_bulk_:_sample_fdr">sample_fdr</code></td>
 <td>
@@ -324,7 +330,10 @@ across R or fgsea versions.
 </p>
 </li>
 <li> <p><code>"stack"</code>, <code>"ledger"</code> and <code>"dumbbell"</code>: stacked bars, grouped bars
-and dumbbell plots.
+and dumbbell plots. They show up to eight pathways ranked by the
+mean of the two group means, with equal weight per group.
+Each percentage uses the total Activity of all Known pathways.
+Use <code>"share"</code> to rank differences instead.
 </p>
 </li>
 <li> <p><code>"correlation"</code> and <code>"ecdf"</code>: Pearson correlations of Known pathway

@@ -107,11 +107,11 @@ allocation_table &lt;- ps_market_plot(
   group.1 = &quot;Day3&quot;, group.2 = &quot;Pre&quot;,
   alpha = FALSE, output = &quot;table&quot;
 )
-write.csv(allocation_table, &quot;alloplot_table.csv&quot;, row.names = FALSE)</code></pre>
-<p>设 <code>alpha = FALSE</code> 时，<code>market_expected</code> 和 <code>alpha</code> 两列是缺失值。若要导出 α，请读取第 13 章保存的市场图结果。</p>
+write.csv(allocation_table, &quot;share_activity_table.csv&quot;, row.names = FALSE)</code></pre>
+<p>设 <code>alpha = FALSE</code> 时，<code>market_expected</code> 和 <code>alpha</code> 两列是缺失值。若要导出 α，请读取<a href="13-real-data-workflow.html">Riaz 教程</a>保存的市场图结果。</p>
 <pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
 saved_table &lt;- ps_market_plot(market, output = &quot;table&quot;)
-write.csv(saved_table, &quot;saved_alloplot_table.csv&quot;, row.names = FALSE)</code></pre>
+write.csv(saved_table, &quot;saved_market_table.csv&quot;, row.names = FALSE)</code></pre>
 <p>读入<a href="29-condition-cost.html#native-api">第 29 章</a>保存的 <code>condition_cost.rds</code>，导出基因和样本贡献。</p>
 <pre class="r"><code>condition_cost &lt;- readRDS(&quot;condition_cost.rds&quot;)
 gene_cost &lt;- ps_condition_gene(condition_cost, detail = &quot;gene&quot;)
@@ -138,7 +138,7 @@ backup_table &lt;- data.frame(
   check.names = FALSE
 )
 write.csv(backup_table, &quot;backup_weighted_coefficient_change.csv&quot;, row.names = FALSE)</code></pre>
-<p>替补程序表列出约束后各组分的系数组间差变了多少。组间差增加最多的组分接走了更多表达差异，目标通路与 Background 单独看。基因表按贡献排序，列出哪些基因的拟合误差上升最多。</p>
+<p>表中列出约束后各组分的组间差变了多少。寻找候选替补程序时，看与目标原组间差同号的变化。目标通路与 Background 单独看。基因表按拟合误差的增量排序。</p>
 </details>
 <a id="其他公开功能一览"></a> <a id="other-functions"></a>
 <details>

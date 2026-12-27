@@ -30,9 +30,9 @@
 <p><a id="from-expression-to-a-fixed-dictionary"></a> <a id="从表达矩阵到固定字典"></a></p>
 <h2 id="从表达量到固定字典">从表达量到固定字典</h2>
 <p>首先输入一个线性尺度的基因×样本 CPM 或 TPM 矩阵。如果是原始 bulk 计数，拟合前需先做归一化。默认情况下，<code>log=TRUE</code> 会执行一次 <code>log2(x+1)</code> 变换。如果你此前已经做过完全相同的变换，请改用 <code>log=FALSE</code>。记 <span class="math inline"><em>X</em> ∈ ℝ<sub>+</sub><sup><em>G</em> × <em>N</em></sup></span> 为经检出过滤后的非负矩阵，下文提到的所有表达总量均基于该矩阵所含基因与对应尺度。</p>
-<p>NMF 在 Known 成员与高变基因（默认最多 2,000 个）的并集上拟合原始训练表达。每列取累计载荷达 8% 的核心，至少 5 个基因。剔除与 Known 重叠或富集达到筛选条件的核心，并对核心去重。保留的基因列表作为 Unknown 进入联合拟合。</p>
+<p>NMF 在 Known 成员与高变基因（默认最多 2,000 个）的并集上拟合原始训练表达。每列取累计载荷达 8% 的核心，至少 5 个基因。默认情况下，若核心与同一 Known 基因集的重叠系数 ≥ 0.15，且超几何检验经 BH 校正后的 P 值 &lt; 0.10，则剔除该核心。再去除高度重复的核心，剩下的作为 Unknown 模块进入联合拟合。</p>
 <p>新拟合需要至少 3 个 NMF 基因和 3 个分析单元、10 个求解基因及 <code>max(5, min_core_genes)</code> 个发现基因。背景须非空，字典须列满秩。</p>
-<p>NMF 既可借助 RcppPlanc 运行，也可回退至基础 R 的乘法更新实现，请留意并记录实际调用的后端。不过无论前面采用哪种方式，最终的严格 NNLS 拟合都必须依赖 RcppPlanc。</p>
+<p>默认的 HALS 算法使用 PathwaySpectra 自带的编译代码，其他 NMF 算法使用 RcppPlanc。实际使用的后端记录在 <code>psobj$fit$provenance$nmf_backend</code> 中。最终的严格 NNLS 拟合需要 RcppPlanc。</p>
 <p>如果手里已有拟合好的字典，只想为新的分析单元计算系数，可以使用冻结字典投影。该投影会沿用原有的基因列表，并直接跳过未知模块的发现步骤。</p>
 <p>Background_noncore 收集的是求解器所用基因中，既不在任何已知基因集内，也不属于任何保留未知核心的基因。将已知基因集、保留的未知核心与背景堆叠起来，即可构成隶属矩阵 <span class="math inline"><em>B</em></span>。在给定 <span class="math inline"><em>m</em><sub><em>g</em></sub> = ∑<sub><em>k</em></sub><strong>1</strong>(<em>B</em><sub><em>g</em><em>k</em></sub> &gt; 0)</span> 的条件下，字典定义为</p>
 <p><span class="math display"><em>D</em><sub><em>g</em><em>k</em></sub> = <em>B</em><sub><em>g</em><em>k</em></sub> max (<em>m</em><sub><em>g</em></sub>, 1)<sup>−<em>β</em></sup>,   <em>β</em> = 0.5 by default.</span></p>
@@ -61,7 +61,7 @@
 <p>Share 以同一单位全部 Known 通路的 Activity 之和作分母。具体的定义和支持度要求见 <a href="24-alpha.html#technical-details">α 章节</a>。</p>
 <p><code>ps_market_plot(..., alpha=TRUE)</code> 使用 Share，分母是样本内所有 Known 系数之和。用 <code>group.1</code> 的 <span class="math inline"><em>Q</em></span> 均值减去 <code>group.2</code> 的均值，即得 <span class="math inline"><em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em></span>，单位为百分点。观测到的 Activity 组间差异为 <span class="math inline"><em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em> = 2AUC − 1</span>，即按相同组序计算的 Cliff’s δ。默认用校正总 Known Activity 后的残差计算这个 δ。设置 <code>control_total_load = FALSE</code> 时，计算使用原始 Activity。</p>
 <p><span class="math display"><em>Q</em><sub><em>s</em><em>k</em></sub> = 100<em>Ĥ</em><sub><em>k</em><em>s</em></sub>/∑<sub><em>j</em> ∈ Known</sub><em>Ĥ</em><sub><em>j</em><em>s</em></sub>,   <em>α</em><sub><em>k</em></sub> = <em>d</em><em>S</em><em>t</em><em>r</em><em>e</em><em>n</em><em>g</em><em>t</em><em>h</em><sub><em>k</em></sub> − <em>f</em><sub><em>M</em></sub>(<em>d</em><em>S</em><em>h</em><em>a</em><em>r</em><em>e</em><sub><em>k</em></sub>).</span></p>
-<p>参照曲线使用本次比较中 ΔShare、dStrength 可估计且正系数支持度足够的 Known 通路。符合条件的目标通路也纳入参照。<a href="24-alpha.html#market-first">α 章节</a></p>
+<p>参照曲线使用本次比较中 ΔShare、dStrength 可估计且正系数支持度足够的 Known 通路。符合条件的目标通路也纳入参照。做 logit 变换前，模型将 (δ + 1) / 2 限制在 1e-6 至 1 − 1e-6 之间。详见<a href="24-alpha.html#market-first">α 章节</a>。</p>
 <p><a id="tutorial-section-05"></a></p>
 <p><a id="units-for-single-cell-and-spatial-data"></a> <a id="单细胞与空间数据的单位"></a></p>
 <h2 id="单细胞与空间数据的分析单元">单细胞与空间数据的分析单元</h2>
@@ -127,5 +127,5 @@
 </tr>
 </tbody>
 </table>
-<p>安装后可通过 <code>?ps_fit_bulk</code> 和 <code>?ps_market_plot</code> 查看函数帮助。如需核对具体实现，请使用<a href="../../PUBLICATION_STATUS.html">源码归档</a>和对应的 <a href="../../dist/SHA256.txt">SHA256 记录</a>。其中 <code>R/resolution.R</code> 给出表达分配的计算，<code>R/sparse_support.R</code> 给出稀疏性支持检查。</p>
+<p>安装后可通过 <code>?ps_fit_bulk</code> 和 <code>?ps_market_plot</code> 查看函数帮助。如需核对具体实现，请使用<a href="../../PUBLICATION_STATUS.html">源码归档</a>和对应的 <a href="../../dist/SHA256.txt">SHA256 记录</a>。其中 <code>R/deconvolution.R</code> 给出表达分配的计算，<code>R/market.R</code> 给出稀疏性支持检查。</p>
 </main></body></html>

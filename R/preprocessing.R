@@ -1,3 +1,7 @@
+#################################################
+############## Seurat assay layers ##############
+#################################################
+
 #' @noRd
 .ps_si_require_package <- function(pkg, install = sprintf("install.packages('%s')", pkg)) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -54,6 +58,10 @@
   }
   if (valid(m)) m else NULL
 }
+
+###################################################################
+############## Expression checks and duplicate genes ##############
+###################################################################
 
 .ps_raw_count_tolerance <- 1e-8
 
@@ -199,6 +207,10 @@
   }
   .ps_pp_log2(out)
 }
+
+########################################################
+############## Seurat counts and metadata ##############
+########################################################
 
 .ps_fap_get_seurat_counts <- function(seuobj, assay, counts_layer) {
   .ps_si_require_package("Seurat")

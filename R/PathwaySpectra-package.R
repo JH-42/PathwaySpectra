@@ -1,3 +1,7 @@
+###############################################################
+############## Package documentation and imports ##############
+###############################################################
+
 #'
 #' @details Plot functions named `*_plot` calculate and display a result from
 #'   a fitted object. See each function's help for supported input formats and
@@ -14,7 +18,6 @@
 #'
 #' @keywords internal
 #' @useDynLib PathwaySpectra, .registration = TRUE, .fixes = "C_"
-#' @importFrom dplyr %>%
 #' @importFrom stats setNames quantile sd var
 #' @importClassesFrom Matrix dgCMatrix
 #' @importFrom utils head

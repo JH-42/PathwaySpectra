@@ -6,7 +6,7 @@
 <h1 id="what-condition-cost-tells-you">What condition cost tells you</h1>
 <p><a href="index.html">Tutorial contents</a> · <a href="28-explicit-groups-and-cost.html">Condition cost and the four quadrants</a> · <a href="24-alpha.html">Use the four quadrants to choose pathways</a> · <a href="../zh/29-condition-cost.html">中文</a></p>
 <p id="using-condition-cost"><strong>When Activity increases for several pathways, use condition cost (CC) to decide which pathways to examine and which genes to validate first.</strong></p>
-<p>Start with pathways with a large CC. Check the gene contribution table for the largest increases in fit error.</p>
+<p>Start with pathways with a large CC. Check the gene contribution table for the largest increases in fitting error.</p>
 <p><a id="question"></a></p>
 <h2 id="what-condition-cost-measures">What condition cost measures</h2>
 <p>Set the target pathway’s mean Activity equal across groups, keep expression and the dictionary fixed, and adjust all coefficients. The increase in the minimum residual sum of squares (RSS) is κ. The original Activity difference gives the direction. <a id="saved-first"></a> <a id="read-figure"></a> <a id="example-tnf"></a> <a id="tnf-large-condition-cost"></a> <a id="tnf&#x03B1;-a-large-cost"></a></p>
@@ -18,7 +18,7 @@
 <h2 id="pi3kaktmtor-signaling-after-ly294002-treatment">Opposing gene contributions after LY294002 treatment</h2>
 <p>Compare LY294002 (10 µM, 4 h) with time-matched BSA using TMM-normalized expression and two samples per group.</p>
 <p><img src="../../assets/condition_cost_examples/LY_example.png" class="ps-wide-figure" alt="LY294002 condition-cost ranking and positive and negative gene contributions" width="830"></p>
-<p>Mean PI3K–AKT–mTOR Activity rose by 0.01471, yet the pathway ranked 44th of 50 by condition cost. The right panel shows why. With equal mean Activity across groups, the fit worsened for RIPK1 but improved for TRIB3.</p>
+<p>Mean PI3K–AKT–mTOR Activity rose by 0.01471, but the pathway ranked 44th of 50 by condition cost. The right panel shows why. With equal mean Activity across groups, the fit worsened for RIPK1 but improved for TRIB3.</p>
 <p><a id="signed-accounting"></a></p>
 <p>Across all genes, positive and negative contributions largely cancel, leaving a condition cost of 0.01130.</p>
 <p><a id="values-and-axes"></a></p>
@@ -50,7 +50,7 @@ Optional: calculate condition cost and inspect the tables for your own data
 <p><a id="native-api"></a></p>
 <h2 id="calculate-it-for-your-data">Calculate it for your data</h2>
 <p>To compare several pathways, <a href="../../articles/quick-bulk-en.html#cc-ranking">rank them by CC in batch export</a>. You can include Unknown modules in the same ranking.</p>
-<p>Use your <code>psobj</code> and matching sample table. Set the pathway, sample ID column, grouping column and group labels. For the mouse exercise in Chapter 26, the grouping column is <code>group</code>, the comparison is <code>d0.5</code> and the reference is <code>d0</code>.</p>
+<p>Use your <code>psobj</code> and matching sample table. Set the pathway, sample ID column, grouping column and group labels. For the <a href="26-my-data-workflow.html">mouse exercise</a>, the grouping column is <code>group</code>, the comparison is <code>d0.5</code> and the reference is <code>d0</code>.</p>
 <pre class="r"><code>cost &lt;- ps_condition_cost(
   psobj, target = &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;,
   metadata = metadata, sample_col = &quot;sample_id&quot;,
@@ -63,13 +63,14 @@ cost$delta_point  # condition cost κ</code></pre>
 <summary>
 Expand gene contributions and arguments
 </summary>
-<p>Inspect gene contributions.</p>
+<p>Inspect gene contributions and changes in other programs.</p>
 <pre class="r"><code>gene_cost &lt;- ps_condition_gene(cost, detail = &quot;gene&quot;)
 gene_cost$signed_rank
 gene_cost$ratio_status
-ps_condition_pathway(cost, view = &quot;positive&quot;)</code></pre>
+ps_condition_pathway(cost, view = &quot;absolute&quot;)</code></pre>
 <p>In R, type <code>?ps_condition_cost</code> for arguments and return values.</p>
-<p>Read the signed ratio κ_g/κ in <code>gene_cost$signed_rank$kappa_ratio</code>. <code>gene_cost$ratio_status</code> tells you whether the ratio is available. The <a href="23-other-capabilities.html#export-all-tables">backup table in Chapter 23</a> shows how component contrasts shift under the constraint.</p>
+<p>Read the signed ratio κ_g/κ in <code>gene_cost$signed_rank$kappa_ratio</code>. <code>gene_cost$ratio_status</code> tells you whether the ratio is available.</p>
+<p>In the output of <code>ps_condition_pathway()</code>, <code>effect</code> is the change in each contrast after the constraint. <code>view = "absolute"</code> ranks both directions by size and keeps the signs. To find candidate backup programs, look for changes in the same direction as the target’s original contrast. Use <code>"positive"</code> if the target was higher in <code>group.1</code> and <code>"negative"</code> if it was lower. Read Background separately. See also <a href="23-other-capabilities.html#export-all-tables">how to export all components</a>.</p>
 </details>
 </details>
 </main></body></html>

@@ -44,7 +44,7 @@
 <p><a id="native-api"></a></p>
 <h2 id="在自己的数据上计算">在自己的数据上计算</h2>
 <p>想一次比较多条通路？用<a href="../../articles/quick-bulk-zh.html#cc-ranking">批量出图</a>按 CC 排名，还可以加入 Unknown 模块。</p>
-<p>下面用 <code>psobj</code> 表示拟合对象。请根据自己的数据修改目标通路、样本编号列、分组列和组名。</p>
+<p>下面用 <code>psobj</code> 表示拟合对象。请根据自己的数据修改目标通路、样本编号列、分组列和组名。例如，<a href="26-my-data-workflow.html">小鼠练习</a>的分组列是 <code>group</code>，比较组为 <code>d0.5</code>，参照组为 <code>d0</code>。</p>
 <pre class="r"><code>cost &lt;- ps_condition_cost(
   psobj, target = &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;,
   metadata = metadata, sample_col = &quot;sample_id&quot;,
@@ -57,13 +57,14 @@ cost$delta_point  # condition cost κ</code></pre>
 <summary>
 展开基因贡献与参数
 </summary>
-<p>查看基因贡献。</p>
+<p>查看基因贡献和其他程序的变化。</p>
 <pre class="r"><code>gene_cost &lt;- ps_condition_gene(cost, detail = &quot;gene&quot;)
 gene_cost$signed_rank
 gene_cost$ratio_status
-ps_condition_pathway(cost, view = &quot;positive&quot;)</code></pre>
+ps_condition_pathway(cost, view = &quot;absolute&quot;)</code></pre>
 <p>在 R 中输入 <code>?ps_condition_cost</code> 查看参数和返回值。</p>
-<p><code>gene_cost$signed_rank$kappa_ratio</code> 给出带符号的比值 κ_g/κ。<code>gene_cost$ratio_status</code> 说明该比值是否可用。<code>ps_condition_pathway()</code> 的替补程序表列出目标被约束后，各组分的系数组间差变了多少。导出见<a href="23-other-capabilities.html">第 23 章</a>。</p>
+<p><code>gene_cost$signed_rank$kappa_ratio</code> 给出带符号的比值 κ_g/κ。<code>gene_cost$ratio_status</code> 说明该比值是否可用。</p>
+<p><code>effect</code> 是加约束后各组分的组间差减去原组间差。<code>view = "absolute"</code> 按变化的绝对值排序，保留正负号。寻找候选替补程序时，看与目标原组间差同向的变化。目标在 <code>group.1</code> 较高时用 <code>"positive"</code>，较低时用 <code>"negative"</code>。Background 单独看。另见<a href="23-other-capabilities.html#export-all-tables">组分表导出方法</a>。</p>
 </details>
 
 </main></body></html>

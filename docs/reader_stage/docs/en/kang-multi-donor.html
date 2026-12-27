@@ -98,7 +98,7 @@ target &lt;- &quot;HALLMARK_INTERFERON_ALPHA_RESPONSE&quot;</code></pre>
 tests &lt;- ps_pathway_plot(fit, units, group.by = &quot;condition&quot;,
                          group.1 = &quot;stim&quot;, group.2 = &quot;ctrl&quot;, paired_by = &quot;donor_id&quot;,
                          pathways = known, type = &quot;lollipop&quot;)</code></pre>
-<p>For the type I interferon response, the two-sided paired Wilcoxon signed-rank test gives P = 0.0143 and BH q = 0.0255 across the 50 Known pathways. See <code>kang_results/paired_pathway_tests.csv</code> for the other results.</p>
+<p>For the type I interferon response, the exact two-sided Wilcoxon signed-rank test gives P = 0.0078 and BH q = 0.0140 across the 50 Known pathways. See <code>kang_results/paired_pathway_tests.csv</code> for the other results.</p>
 <p><a id="market-position"></a></p>
 <h2 id="4-where-does-the-program-sit-among-all-pathways">4. How does the type I interferon response compare with other pathways?</h2>
 <p>Here each point represents a pathway. The market plot compares the eight stimulated samples with the eight controls without pairing by donor. Use the preceding paired plot to see the change within each donor.</p>

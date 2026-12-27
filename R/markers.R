@@ -32,6 +32,7 @@
 #'   animals, subjects, participants, individuals, or biological units. For
 #'   example, `donor`, `DonorID`, and `mouse_id` are recognized. Use `paired_by`
 #'   for repeated units, including identifiers with other column names.
+#'   For unpaired tests, these IDs must be complete and unique.
 #'   `method="none"` reports defined descriptive effects for
 #'   one or two complete pairs and rejects zero complete pairs. Repeated
 #'   pair-by-group observations require aggregation of raw
@@ -124,7 +125,8 @@ ps_find_markers <- function(psobj, metadata,
       !all(ci_features %in% rownames(expression)))
     stop("interval_features must name retained expression genes.", call. = FALSE)
   columns <- unique(c(group, paired_by))
-  if (method != "none") columns <- union(columns, .ps_fm_marker_identity_columns(metadata))
+  map_ids <- identical(psobj$fit_type, "pseudobulk") && !is.null(names(psobj$membership))
+  if (method != "none" && !map_ids) columns <- union(columns, .ps_iu_identity_columns(metadata))
   meta <- .ps_ph_metadata_for_units(psobj, metadata, colnames(expression),
                                    columns, "ps_find_markers", analysis = TRUE)
   groups <- as.character(meta[[group]])
@@ -135,7 +137,7 @@ ps_find_markers <- function(psobj, metadata,
   meta <- meta[units, , drop = FALSE]
   if (!is.null(paired_by)) {
     pairs <- as.character(meta[[paired_by]])
-    valid <- !is.na(pairs) & nzchar(pairs)
+    valid <- .ps_iu_check_pair_ids(pairs)
     key <- data.frame(pair = pairs[valid],
                       group = as.character(meta[[group]])[valid],
                       stringsAsFactors = FALSE)
@@ -153,31 +155,21 @@ ps_find_markers <- function(psobj, metadata,
     }
   }
   if (method != "none") {
-    identity_sources <- list(supplied = meta)
+    pair <- if (!is.null(paired_by)) pairs
     recorded <- psobj$analysis_metadata
     if (is.data.frame(recorded) && all(units %in% rownames(recorded))) {
-      identity_sources <- c(list(recorded = recorded[units, , drop = FALSE]), identity_sources)
-    }
-    for (source in names(identity_sources)) {
-      source_meta <- identity_sources[[source]]
-      for (identity in .ps_fm_marker_identity_columns(source_meta)) {
-        ids <- as.character(source_meta[[identity]])
-        known <- !is.na(ids) & nzchar(ids)
-        if (is.null(paired_by)) {
-          if (anyDuplicated(ids[known])) {
-            stop("Repeated ", source, " ", identity,
-                 " units require paired_by; they are not independent samples. ",
-                 "Use method='none' for descriptive effects.", call. = FALSE)
-          }
-        } else {
-          map <- unique(data.frame(identity = ids[known & valid], pair = pairs[known & valid]))
-          if (anyDuplicated(map$identity)) {
-            stop("Each ", source, " ", identity, " must map to one paired_by value.",
-                 call. = FALSE)
-          }
-        }
+      recorded <- recorded[units, , drop = FALSE]
+      if (psobj$fit_type == "bulk" && identical(as.character(recorded$patient_id), units)) {
+        recorded$patient_id <- NULL
       }
+      .ps_fm_check_ids(recorded, "recorded", pair)
     }
+    if (map_ids) {
+      saved_ids <- .ps_ph_recorded_ids(psobj, meta, metadata)
+      .ps_fm_check_ids(saved_ids, "recorded", pair)
+      meta <- .ps_ph_unit_ids(meta, metadata, psobj$membership)
+    }
+    .ps_fm_check_ids(meta, "supplied", pair)
   }
   raw <- NULL
   if (method == "edger") {
@@ -202,9 +194,7 @@ ps_find_markers <- function(psobj, metadata,
   tab <- base$table
   # Use the complete pairs selected for the descriptive contrast in every test.
   kept_units <- if (is.null(paired_by)) units else {
-    complete <- setdiff(unique(as.character(meta[[paired_by]])), base$incomplete_pairs$pair)
-    rownames(meta)[!is.na(meta[[paired_by]]) & nzchar(as.character(meta[[paired_by]])) &
-                     as.character(meta[[paired_by]]) %in% complete]
+    rownames(meta)[valid & !pairs %in% base$incomplete_pairs$pair]
   }
   model_meta <- meta[kept_units, , drop = FALSE]
   if (method != "none" && is.null(paired_by) &&
@@ -389,12 +379,28 @@ ps_find_markers <- function(psobj, metadata,
   genes
 }
 
-.ps_fm_marker_identity_columns <- function(metadata) {
-  columns <- names(metadata)
-  keys <- gsub("[._ -]", "", chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", columns))
-  units <- c("animal", "biologicalunit", "donor", "individual", "mouse",
-             "participant", "patient", "subject")
-  columns[keys %in% c(units, paste0(c("sample", units), "id"))]
+.ps_fm_check_ids <- function(metadata, source, pair) {
+  for (identity in .ps_iu_identity_columns(metadata)) {
+    ids <- .ps_iu_trim_id(metadata[[identity]])
+    known <- .ps_iu_has_id(ids, identity)
+    if (!is.null(pair)) {
+      keep <- known & .ps_u_has_pair_id(pair)
+      map <- unique(data.frame(identity = ids[keep], pair = pair[keep]))
+      if (anyDuplicated(map$identity)) {
+        stop("Each ", source, " ", identity, " must map to one paired_by value.", call. = FALSE)
+      }
+      next
+    }
+    if (!all(known)) {
+      stop("Missing ", source, " ", identity,
+           " values. Supply complete IDs or use method='none' for descriptive effects.", call. = FALSE)
+    }
+    if (anyDuplicated(ids)) {
+      stop("Repeated ", source, " ", identity,
+           " units require paired_by; they are not independent samples. ",
+           "Use method='none' for descriptive effects.", call. = FALSE)
+    }
+  }
 }
 
 .ps_fm_marker_design <- function(meta, group, reference, comparison, paired_by) {

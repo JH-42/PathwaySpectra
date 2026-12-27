@@ -30,7 +30,7 @@
 </details>
 <p><a id="复现-pbmc3k-示例"></a> <a id="prepare"></a> <a id="prepare-values-for-your-umap"></a> <a id="为现有-umap-准备数值"></a></p>
 <h2 id="为-umap-准备数值">为 UMAP 准备数值</h2>
-<p>运行下方的 Seurat 示例前，<code>seu</code> 须含 RNA UMAP 和 <code>seurat_clusters</code>。第 07 章的完整脚本把计数和元数据保存为 <code>output/pbmc3k/seurat_input.rds</code>。下方的 PBMC3k 绘图脚本按条形码匹配已提供的坐标、聚类和拟合结果，再导出图表。换用自己的样本时，先在 Seurat 中完成聚类和 <code>RunUMAP()</code>。</p>
+<p>运行下方的 Seurat 示例前，<code>seu</code> 须含 RNA UMAP 和 <code>seurat_clusters</code>。<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">PBMC3k 教程</a>的完整脚本把计数和元数据保存为 <code>output/pbmc3k/seurat_input.rds</code>。下方的 PBMC3k 绘图脚本按条形码匹配已提供的坐标、聚类和拟合结果，再导出图表。换用自己的样本时，先在 Seurat 中完成聚类和 <code>RunUMAP()</code>。</p>
 <p>准备含 UMAP 的 <code>seu</code> 和同一批细胞的 <code>psobj</code>。按细胞条形码对齐，热图使用<a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">聚类表</a>。</p>
 <pre class="r"><code>library(Seurat)
 
@@ -203,7 +203,8 @@ IFN-γ 响应份额 UMAP
 </summary>
 <p><img src="../../assets/single_cell_gallery/cluster_activity_heatmap.png" alt="六条 Hallmark 通路在八个细胞簇中的平均活性热图，每条通路分别标准化" width="580"></p>
 <p>沿一行比较同一通路在各簇的平均 Activity。z 值为正，表示该簇的平均活性高于这条通路在 8 个簇中的平均水平。</p>
-<pre class="r"><code>means &lt;- read.csv(file.path(out, &quot;cluster_pathway_means.csv&quot;), check.names = FALSE)
+<p>下载<a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">聚类均值表</a>，运行后在弹窗中选中它。</p>
+<pre class="r"><code>means &lt;- read.csv(file.choose(), check.names = FALSE) # cluster_pathway_means.csv
 ggplot2::ggplot(means, ggplot2::aes(x = cluster, y = pathway, fill = Activity_cluster_mean_z)) +
   ggplot2::geom_tile()</code></pre>
 <details>

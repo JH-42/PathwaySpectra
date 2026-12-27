@@ -10,12 +10,12 @@
 <p><a id="bulk-csv"></a></p>
 <h2 id="bulk-expression-and-metadata-tables">Bulk: expression and metadata tables</h2>
 <p>In the GSE196793 example, <code>expression.csv</code> contains raw counts. Follow <a href="15-paired-treatment-workflow.html">Chapter 15</a> to normalize all 56 samples together and fit the model with the supplied Hallmark gene sets. Compare Day3 with Pre using <code>visit</code> and pair samples by <code>participant_id</code>.</p>
-<details><summary>Check the paired example against its source table</summary><p>Run the code in Chapter 15 with the supplied Hallmark file. The median paired difference in IFN-γ response Activity was +0.0511 across the 28 participants.</p><p><img src="../../assets/paired/paired_ifng_delta.png" width="647" alt="IFN-γ response Activity, Day3 minus Pre"></p><p><a href="../../assets/paired/participant_Activity_delta.csv">Within-participant differences</a></p></details>
+<details><summary>Check the paired example against its source table</summary><p>Run the code in the <a href="15-paired-treatment-workflow.html">paired-data exercise</a> with the supplied Hallmark file. The median paired difference in IFN-γ response Activity was +0.0511 across the 28 participants.</p><p><img src="../../assets/paired/paired_ifng_delta.png" width="647" alt="IFN-γ response Activity, Day3 minus Pre"></p><p><a href="../../assets/paired/participant_Activity_delta.csv">Within-participant differences</a></p></details>
 <p>For your own data, use a CSV file of linear CPM or TPM values. Put genes in rows and samples in columns. The column names must match <code>sample_id</code> in the sample table. If you have raw counts, follow <a href="03-input-formats.html#conversion-code">Chapter 3</a> first. In the code below, replace the group column name, group labels, pair ID column and pathway with your own. Omit <code>paired_by</code> for independent groups.</p>
 <pre class="r"><code>library(PathwaySpectra)
 
 # Read a matrix of linear CPM or TPM and the sample table.
-# For raw counts, complete the Chapter 3 conversion first.
+# For raw counts, convert them to CPM first.
 exp &lt;- as.matrix(read.csv(&quot;my_linear_cpm_or_tpm.csv&quot;, row.names = 1, check.names = FALSE))
 metadata &lt;- read.csv(&quot;metadata.csv&quot;, colClasses = &quot;character&quot;, check.names = FALSE)
 
@@ -31,7 +31,7 @@ ps_pathway_plot(psobj, metadata, group.by = &quot;my_group&quot;, group.1 = &quo
   paired_by = &quot;participant_id&quot;, pathways = &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
   type = &quot;delta&quot;)
 
-# Save the fit and aligned sample sheet for Chapter 18.
+# Save the fit and aligned sample table for plotting.
 saveRDS(psobj, &quot;ps_result.rds&quot;)
 write.csv(metadata, &quot;aligned_metadata.csv&quot;, row.names = FALSE)</code></pre>
 <details>

@@ -98,7 +98,7 @@ dim(counts)</code></pre>
 metadata &lt;- metadata[match(colnames(counts), metadata$sample_id), , drop = FALSE]
 rownames(metadata) &lt;- metadata$sample_id
 
-# Read group labels from the sample sheet.
+# Read group labels from the sample table.
 group &lt;- factor(metadata$group, levels = c(&quot;d0&quot;, &quot;d0.5&quot;))
 table(group)</code></pre>
 <p>Check that there are four mice each in d0 and d0.5 and that the sample table follows the column order of the expression matrix. For your own data, use the expression column names for <code>sample_ids</code> and record the groups in the <code>group</code> column of <code>metadata.csv</code>. Update <code>levels</code> and specify the reference (<code>group.2</code>) and comparison (<code>group.1</code>) in the plots and tests. Keep the raw counts for edgeR tests.</p>
@@ -146,7 +146,7 @@ saveRDS(mh, file.path(out_dir, &quot;msigdbr_source.rds&quot;))
 write.csv(metadata, file.path(out_dir, &quot;aligned_metadata.csv&quot;), row.names = FALSE)
 write.csv(attr(p, &quot;ps_data&quot;), file.path(out_dir, &quot;pathway_effects.csv&quot;), row.names = FALSE)
 ggplot2::ggsave(file.path(out_dir, &quot;pathway_effects.png&quot;), p,
-                width = 9, height = 8, dpi = 600, bg = &quot;white&quot;)
+                width = 5.5, height = 4, dpi = 600, bg = &quot;white&quot;)
 write.csv(data.frame(gene_id = rownames(counts), kept = keep),
           file.path(out_dir, &quot;gene_filter.csv&quot;), row.names = FALSE)
 write.csv(y$samples, file.path(out_dir, &quot;TMM_factors.csv&quot;))
@@ -173,7 +173,7 @@ rowsum(toy, group = rownames(toy), reorder = FALSE)
 <summary>
 Technical note: what do g and the 95% interval estimate?
 </summary>
-<p>Point labels give the small-sample effect size Hedges’ g. The 28-pair example in Chapter 16 labels paired Cohen&rsquo;s <em>d</em>. The table gives unadjusted 95% intervals for the population standardized effect from the noncentral t distribution. <a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">method reference</a></p>
+<p>Point labels give the small-sample effect size Hedges’ g. The <a href="16-full-reproduction.html">28-pair example</a> labels paired Cohen&rsquo;s <em>d</em>. The table gives unadjusted 95% intervals for the population standardized effect from the noncentral t distribution. See the <a href="https://cran.r-project.org/web/packages/MBESS/MBESS.pdf">method reference</a>.</p>
 </details>
 <p><code>group.1 = "all_others"</code> compares each other group with d0. Here the comparison group is d0.5.</p>
 <pre class="r"><code>target &lt;- &quot;HALLMARK_TNFA_SIGNALING_VIA_NFKB&quot;
@@ -197,19 +197,19 @@ stripchart(psobj$analysis_activity[, target] ~ group, vertical = TRUE, add = TRU
 <tbody>
 <tr>
 <td>3–5 independent replicates per group</td>
-<td>Start with <code>test = "none"</code>: look at effect sizes, intervals and each sample; if you need P values, consider <code>"limma"</code></td>
+<td>Start with <code>test = "none"</code>. Check the effect sizes, intervals and individual values. For P values, consider <code>"limma"</code>.</td>
 </tr>
 <tr>
 <td>At least six independent replicates per group</td>
-<td>Choose between limma and Wilcoxon based on your question and the data’s distribution, not on which one gives more significant results</td>
+<td>Choose limma or Wilcoxon based on your question and the distribution of the data.</td>
 </tr>
 <tr>
 <td>Genuine before/after pairs</td>
-<td>Add the recorded <code>paired_by</code>; look at each pair’s difference first, and remember the number of independent samples is the number of pairs</td>
+<td>Set <code>paired_by</code> to the pairing column. Inspect the within-pair differences. The number of independent units is the number of pairs.</td>
 </tr>
 <tr>
 <td>Batches, litters, repeated measures or several factors</td>
-<td>You need a model that matches the design; the package’s simple two-group and paired tests don’t adjust for these</td>
+<td>Use a model that accounts for these factors. The two-group and paired tests in PathwaySpectra do not adjust for them.</td>
 </tr>
 </tbody>
 </table>
@@ -258,9 +258,9 @@ p_bh &lt;- ps_pathway_plot(psobj, metadata, group.by = &quot;group&quot;, group.
 <a id="real-data-check"></a>
 <details>
 <summary>
-What did the pathway tests show in these mice?
+Which test does this example use?
 </summary>
-<p>With four mice per group, no pathway was significant with the Wilcoxon test after BH adjustment. This example uses limma, as shown in the table for 3–5 replicates per group.</p>
+<p>This example uses limma because each group has four mice.</p>
 <p><a href="../../data/mouse_lps/README_EN.html">Input and version records</a> · <a href="../../scripts/lps_quick_start.R">Runnable script</a></p>
 </details>
 <p><a id="gene-tests"></a></p>
@@ -290,7 +290,7 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 <tbody>
 <tr>
 <td><code>"limma"</code> (default)</td>
-<td>PathwaySpectra-retained log expression; trend+robust empirical Bayes</td>
+<td>Fits log expression retained by PathwaySpectra with trend and robust empirical Bayes moderation.</td>
 </tr>
 <tr>
 <td><code>"edger"</code></td>
@@ -298,11 +298,11 @@ write.csv(deg, file.path(out_dir, &quot;gene_DE_BH005.csv&quot;), row.names = FA
 </tr>
 <tr>
 <td><code>"wilcoxon"</code></td>
-<td>Rank test on retained expression; exact inference is available for small untied samples</td>
+<td>Rank test on retained expression. Small samples without ties may qualify for an exact test.</td>
 </tr>
 <tr>
 <td><code>"welch_t"</code></td>
-<td>Welch test on retained expression; a paired t-test when genuine pairing is specified</td>
+<td>Welch’s t-test on retained expression for independent groups. With <code>paired_by</code>, the test uses within-pair differences.</td>
 </tr>
 </tbody>
 </table>
@@ -349,31 +349,31 @@ ps_gene_plot(count_markers, pathway = target, type = &quot;lollipop&quot;)</code
 </thead>
 <tbody>
 <tr>
-<td>Row names changed to ENSMUSG style, used with the human Symbol Hallmark</td>
-<td><code>no Known pathway has a gene passing detection QC</code></td>
-<td>Both the ID type and the species are wrong; get matching annotation or gene sets</td>
+<td>Row names changed to ENSMUSG style, used with the human Hallmark preset with gene symbols</td>
+<td><code>No Known pathway has genes passing detection QC. Checked 50 pathways. Check species and gene_id_type.</code></td>
+<td>Both the ID type and the species are wrong. Use matching annotation or gene sets.</td>
 </tr>
 <tr>
-<td>Mouse Symbols changed to lowercase, used with the human Hallmark</td>
-<td>Same as above</td>
-<td>Keep the original letter case and choose the correct species</td>
+<td>Mouse gene symbols with the human Hallmark preset, with or without lowercasing</td>
+<td><code>Only X of Y gene-set genes match the expression row names after detection QC, but Z match when letter case is ignored. Check species and gene_id_type.</code></td>
+<td>Keep the original mouse symbols. Set <code>species = "mouse"</code> and <code>gene_id_type = "symbol"</code>. X, Y and Z depend on your data and gene sets.</td>
 </tr>
 <tr>
 <td>Table transposed to 8 samples × 5,800 genes, used with the mouse Hallmark</td>
-<td><code>too few genes pass sample-aware detection QC</code></td>
-<td>Turn it back to genes by samples</td>
+<td><code>At least 10 genes must pass detection QC. 8 passed.</code></td>
+<td>Use one row per gene and one column per sample.</td>
 </tr>
 <tr>
-<td>Row names changed to ENSMUSG style with a <code>.5</code> suffix, used with the human Symbol Hallmark</td>
-<td><code>no Known pathway has a gene passing detection QC</code></td>
-<td>Don’t blame the suffix alone; check the ID type and species first</td>
+<td>Row names changed to ENSMUSG style with a <code>.5</code> suffix, used with the human Hallmark preset with gene symbols</td>
+<td><code>No Known pathway has genes passing detection QC. Checked 50 pathways. Check species and gene_id_type.</code></td>
+<td>Check the ID type and species first. Match versioned IDs to the annotation you used.</td>
 </tr>
 </tbody>
 </table>
-<p>For empty or duplicate IDs, check the original gene annotation or sample sheet. Resolve missing or negative expression in the input table. edgeR QL uses raw integer counts. Bulk fitting uses linear CPM or TPM.</p>
+<p>For empty or duplicate IDs, check the original gene annotation or sample table. Resolve missing or negative expression in the input table. edgeR QL uses raw integer counts. Bulk fitting uses linear CPM or TPM.</p>
 <details>
 <summary>
-Gene-testing boundaries for single-cell or spatial data
+Testing genes in single-cell or spatial data
 </summary>
 <p>For treatment comparisons with single-cell or spatial data, aggregate raw counts by independent sample or donor and use that as the unit of replication.</p>
 </details>

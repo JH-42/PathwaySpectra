@@ -64,7 +64,8 @@ ps_quick_bulk(language = "zh")</code></pre>
 <p>装好 <code>export</code> 后，逐张保存时会在 PNG 和 PDF 旁自动生成可编辑的 <code>plot.pptx</code>。</p>
 <details id="quadrant-options">
 <summary>批量出图的推荐项、作图数据和 PowerPoint</summary>
-<p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。</p>
+<p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。非配对检验要求患者或供者编号完整且不重复。配对编号若只差首尾空格，请先核对样本表。同一供者出现在多个配对中，或未用于配对的 <code>patient_id</code>、<code>sample_id</code> 列有空缺时，仍会画出配对样本和成员基因的图，但不显示 P 值。若 <code>mouse</code> 列记录的是品系，建议改名为 <code>strain</code>。如果编号缺失或重复导致表型图不显示 P 值，控制台和 <code>output_summary.txt</code> 会提示你检查哪一列。</p>
+<p>入模的已知通路超过 50 条时，批量出图默认勾选「Share 分组条形图」。先算各组的平均 Share，再给每组相同的权重，取平均值最高的 8 条。想看其余通路合计占多少，可选「Share 堆叠图」。</p>
 <p>配对时，逐张预览的菜单里仍有四象限图。选中后会提示改用「批量出图」或选择不配对。批量出图仅保留完整配对的样本，四象限图按组比较，不校正配对。</p>
 <p>第一张图比较各通路在两组间的平均 Activity。另两张图展示一条通路在各样本中的 Activity 和成员基因的表达量。默认选择两组平均 Activity 差值绝对值最大的已知通路。直接关闭选择窗口即可保留这条通路。</p>
 <p>推荐哪张图取决于选组后剩下的样本数。配对分析只计入完整配对的样本。不足 10 份时，推荐「占比与活性四象限（δ）」。在这 8 只小鼠中，δ 反映哪一组的校正后 Activity 通常更高。达到 10 份时，推荐「占比与超额回报四象限（α）」，看每条通路比参照曲线的预期高或低多少。有些通路的非零值太少，可能无法估计 α，详见 <code>market_alpha.csv</code> 的 <code>alpha_status</code> 列。<a href="../docs/zh/24-alpha.html#four-quadrants">α 四象限怎么读</a></p>
@@ -153,7 +154,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 <tr><td>占比与超额回报四象限（α）、占比与活性四象限（δ）</td><td><code>market_alpha</code>、<code>market_observed</code></td></tr>
 <tr><td>Known Share 的组间差异及逐样本或配对分布</td><td><code>known_share_difference</code>、<code>known_share_samples</code></td></tr>
 <tr><td>所选通路的成员基因表达差异</td><td><code>gene_difference</code></td></tr>
-<tr><td>单条通路的 CC，按基因、样本和补偿成分查看</td><td><code>cc_genes</code>、<code>cc_samples</code>、<code>cc_components</code></td></tr>
+<tr><td>单条通路的 CC，按基因、样本和替补程序查看</td><td><code>cc_genes</code>、<code>cc_samples</code>、<code>cc_components</code></td></tr>
 <tr><td>按 CC 排名，可加入 Unknown 模块（默认显示前 8 项）</td><td><code>cc_rank</code></td></tr>
 <tr><td>各组的整体组成和 Unknown 模块占比</td><td><code>composition</code>、<code>unknown</code></td></tr>
 <tr><td>Known Share 的堆叠图、分组条形图和哑铃图</td><td><code>share_stack</code>、<code>share_ledger</code>、<code>share_dumbbell</code></td></tr>

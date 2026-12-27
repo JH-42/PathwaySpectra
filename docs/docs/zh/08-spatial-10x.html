@@ -15,9 +15,9 @@ psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = 
 
 # 画通路的空间分布图
 ps_spatial_plot(psobj, pathway = ps_pathways(psobj, &quot;known&quot;)[[1]], measure = &quot;known_share&quot;)</code></pre>
-<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="乳腺 A1 切片的通路 Share" width="647"></p>
+<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="乳腺 A1 切片的脂肪生成通路 Share" width="647"></p>
 <p><a href="../../assets/tenx/breast_A1_plotted_known_share.csv.gz">绘图数据 (CSV.gz)</a></p>
-<p>每个点代表一个 spot，颜色是第一条 Known 通路的 Share，即其 Activity 占该 spot 全部 Known 通路 Activity 之和的百分比。</p>
+<p>每个点代表一个 spot，颜色是第一条 Known 通路（Adipogenesis，脂肪生成）的 Share，即其 Activity 占该 spot 全部 Known 通路 Activity 之和的百分比。如需换通路，从 <code>ps_pathways(psobj, "known")</code> 中选择其他名称。</p>
 <details>
 <summary>
 运行步骤：准备数据、读入、拟合和作图

@@ -1,3 +1,7 @@
+###########################################
+############## NMF discovery ##############
+###########################################
+
 .ps_nmf_algorithm_key <- function(algorithm) {
   tolower(unname(algorithm))
 }
@@ -5,7 +9,10 @@
 # Factorize the discovery expression in the isolated solver worker.
 .ps_fnmf_fit_nmf <- function(expr_matrix, k, contribution_threshold, seed, nmf_algo,
                              num_cores) {
-  set.seed(seed)
+  rng <- .ps_sw_save_rng()
+  on.exit(.ps_sw_restore_rng(rng), add = TRUE)
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
+           sample.kind = "Rejection")
   if (inherits(expr_matrix, "dgCMatrix")) {
     expr_sparse <- expr_matrix
   } else {
@@ -64,6 +71,10 @@
        sigma_median = sigma_med, sv = sv)
 }
 
+#############################################################
+############## Solver workers and random seeds ##############
+#############################################################
+
 # Run one native solver at a time in a fresh process with an explicit budget.
 .ps_sw_solver_threads <- function(operation, cores, algorithm = NULL) {
   requested_cores <- as.integer(cores)
@@ -97,6 +108,18 @@
     c("ps_native_worker_exit", "ps_native_control_error") else "ps_native_control_error"
   if (isTRUE(exit_status == 15L)) classes <- c("ps_native_worker_status15", classes)
   .ps_u_stop_error(message, classes, exit_status = exit_status)
+}
+
+# RNGkind() can create a seed, so record its absence first.
+.ps_sw_save_rng <- function() {
+  list(seed = .ps_sw_save_seed(), kind = RNGkind())
+}
+
+.ps_sw_restore_rng <- function(rng) {
+  if (!identical(RNGkind(), rng$kind)) {
+    suppressWarnings(do.call(RNGkind, as.list(rng$kind)))
+  }
+  .ps_sw_restore_seed(rng$seed)
 }
 
 .ps_sw_save_seed <- function() {
@@ -393,6 +416,10 @@
   value <- worker$run(args)
   if (return_policy) list(value = value, policy = worker$policy) else value
 }
+
+###################################################################
+############## Gene set filtering and rank selection ##############
+###################################################################
 
 .ps_fd_jaccard <- function(a, b) {
   denominator <- length(union(a, b))

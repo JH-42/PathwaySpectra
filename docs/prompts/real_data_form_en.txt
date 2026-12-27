@@ -1,4 +1,4 @@
-Use the installed PathwaySpectra package. Prepare a ps_quick_bulk() call using this form, naming the sample and group columns explicitly. Route: [web or local].
+Use the installed PathwaySpectra package to compare two groups. Specify the sample and group columns. Route: [web or local].
 
 PROJECT_DIR: [absolute existing project folder]
 INPUT_FILES: input/expression.csv; input/metadata.csv
@@ -10,7 +10,7 @@ GENE_IDS_AND_ANNOTATION: [type, annotation version, documented mapping policy]
 GROUP_COLUMN: [exact metadata column]
 REFERENCE: [exact label]
 COMPARISON: [exact label]
-DICTIONARY: [absolute matching-ID GMT path, or supported preset]
+DICTIONARY: [hallmark, kegg, a named list, reactome or a GMT file path]
 DICTIONARY_ID_MATCH: [same species/ID type and how confirmed]
 BIOLOGICAL_UNIT: [what each sample column represents]
 GROUP_SAMPLE_COUNTS: [reference n, comparison n]
@@ -25,7 +25,9 @@ repeated measures, unresolved technical replicates or required covariate adjustm
 make this simple starter unsuitable, stop and identify the study-specific need.
 Do not guess units/independence from numeric values or sample counts.
 
-Use input_type = "counts" for counts, "cpm_tpm" for linear CPM/TPM or "log2" for log2(CPM+1) or log2(TPM+1). For FPKM, confirm that the table covers the complete comparable gene universe, then convert to TPM before calling ps_quick_bulk().
+For FPKM, confirm that the table covers the full, comparable set of genes before converting to TPM.
+For hallmark or kegg, use ps_quick_bulk(). In R, it also accepts a named list. Set input_type = "counts" for raw counts, "cpm_tpm" for linear CPM or TPM, or "log2" for log2(CPM+1) or log2(TPM+1).
+For reactome or a GMT file path, use ps_fit_bulk(). For raw counts, use edgeR to filter low expression by group, apply TMM and calculate linear CPM. Use log = TRUE for linear CPM or TPM and log = FALSE for log2(x+1) values. Use the sample table to compare groups after fitting.
 Web: provide the R call for me to run locally. Local: run that call from PROJECT_DIR and report its output folder and generated figures and tables. For a separate script, use Rscript with the file you saved.
 
 Expression and metadata files

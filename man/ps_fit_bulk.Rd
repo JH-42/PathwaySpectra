@@ -16,8 +16,9 @@ ps_fit_bulk(
 }
 \arguments{
 \item{expression}{Non-negative CPM/TPM or precomputed
-\code{log2(CPM/TPM + 1)} matrix, genes by samples. Raw read counts and
-negative edgeR/voom-style logCPM cannot be supplied.
+\code{log2(CPM/TPM + 1)} matrix, genes by samples. Convert raw read counts
+to CPM first because \code{ps_fit_bulk()} does not detect them. Negative
+edgeR or voom logCPM values are rejected.
 The bulk fit assumes one independent biological sample per input column.
 Column names identify observations. The fit cannot tell whether two
 columns come from the same patient.}
@@ -30,7 +31,9 @@ Custom names must avoid the case-sensitive prefixes \code{Unknown_} and \code{No
 and the exact names \code{Background_noncore} and \code{Unallocated_Residual}.
 The order of sets and members in a custom GMT or list can change the
 starting point of NMF and give differences comparable to changing the
-random seed. Save the ordered gene sets and seed to reproduce a fit.}
+random seed. The order of sample columns has a similar effect.
+Save the ordered gene sets, the sample column order and the seed
+to reproduce a fit.}
 
 \item{species}{Either \code{"human"} or \code{"mouse"}.}
 
@@ -49,7 +52,10 @@ case-sensitive and output order follows each name's first occurrence.}
 \item{gene_id_type}{Output identifier column for presets, \code{"symbol"}
 (default) or \code{"ensembl"}. This declaration is optional for local GMT files
 and named lists.
-Matching retains case and Ensembl version suffixes.}
+Matching retains case and Ensembl version suffixes.
+For presets, fitting stops if at least 10 dictionary genes match after
+ignoring case and fewer than half of those match exactly after detection
+QC. Check the species, identifiers and capitalization of the row names.}
 
 \item{...}{Named advanced thresholds. The defaults include \code{n_hvg = 2000};
 all arguments must be named and recognized.
@@ -95,7 +101,8 @@ For the Reactome preset, sets with identical detected members are
 merged and sets that are linear combinations of smaller sets are removed.
 Inspect \code{psobj$fit$reactome_cleanup$merged_groups} for the merged groups and
 \code{psobj$fit$reactome_cleanup$removed} for the removed sets. Merged names join
-the original names with \code{" + "}.
+the original names with \code{" + "}. In \code{psobj$fit$known_component_status},
+removed sets have \code{active_genes = 0} even if their genes were detected.
 When highly overlapping pathways share Activity, the fit may assign most
 of it to one pathway, so interpret their Activity together.
 Nested collections such as GO cannot be fit directly when their columns are

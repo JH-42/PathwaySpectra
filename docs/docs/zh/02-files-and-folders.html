@@ -9,6 +9,7 @@
 <h2 id="riaz-inputs">首页的 Riaz 示例</h2>
 <p>运行<a href="../../articles/home-zh.html#usage">首页的 Riaz 示例</a>时，请新建 <code>riaz_paper</code> 文件夹，放入 <a href="../../scripts/quick_start.R" download>quick_start.R</a>、<a href="../../data/riaz_paper/exp_TPM.rds" download>exp_TPM.rds</a>、<a href="../../data/riaz_paper/metadata.csv" download>metadata.csv</a> 和 <a href="../../data/riaz_paper/hallmark.rds" download>hallmark.rds</a>。在该目录运行脚本，导出 <code>activity.png</code>、<code>activity.csv</code>、<code>market.png</code> 和 <code>market.csv</code>。</p>
 <p>在 RStudio 中选择 <strong>Session → Set Working Directory → Choose Directory</strong>，选中存放这些文件的文件夹。打开 <code>quick_start.R</code>，点击 <strong>Source</strong>。</p>
+<p>不用 RStudio 时，在 R 控制台运行 <code>setwd(dirname(file.choose()))</code>，任选该文件夹中的一个文件，再运行 <code>source("quick_start.R")</code>。</p>
 <h2 id="paired-inputs">GSE196793 配对练习</h2>
 <p>请将<a href="../../PUBLIC_DATA_INPUTS.html#paired">配对练习的文件</a>另存到一个文件夹。两个示例都有名为 <code>metadata.csv</code> 的样本表，其中的样本编号不同。</p>
 <ol type="1">

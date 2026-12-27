@@ -85,7 +85,7 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <a id="3-fit-once-and-save-results"></a>
 <a id="3-拟合一次并保存结果"></a>
 <h2 id="paper-fit-plots">用论文拟合继续作图</h2>
-<p>把绘图脚本下载到上面三个输入文件所在的文件夹。 绘制 Unknown 富集图前，先运行 <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code>。在 RStudio 仍以该文件夹为工作目录，打开绘图脚本，点击 <strong>Source</strong>。脚本读取 <code>riaz_paper_output</code> 中的拟合，将图和表保存到 <code>riaz_paper_output/walkthrough</code>。</p>
+<p>把绘图脚本下载到上面三个输入文件所在的文件夹。绘图前先运行 <code>BiocManager::install(c("fgsea", "ragg"), ask = FALSE, update = FALSE)</code>。在 RStudio 仍以该文件夹为工作目录，打开绘图脚本，点击 <strong>Source</strong>。脚本读取 <code>riaz_paper_output</code> 中的拟合，将图和表保存到 <code>riaz_paper_output/walkthrough</code>。</p>
 <p><a href="../../scripts/plot_riaz_paper_walkthrough.R">绘图脚本</a> · <a href="21-visualization-gallery.html#riaz-paper">可视化图库</a> · <a href="16-full-reproduction.html">疫苗接种配对示例</a></p>
 <a id="tutorial-section-07"></a>
 <a id="4-start-with-phenotype-heatmaps"></a>
@@ -125,6 +125,7 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="两组患者的 IFN-γ 响应通路活性（箱线图）" width="581"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">来源表</a></p>
 <p><img src="../../assets/riaz_paper/walkthrough/riaz_genes.png" alt="IFN-γ 响应通路各基因的组间表达差异" width="581"></p>
+<p>图中显示原始 P 值最小的 16 个基因。横轴为应答组减未应答组的平均表达差。</p>
 <p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">来源表</a></p>
 <p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="两组患者的 CXCL9、CXCL10 和 STAT1 表达" width="673"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">来源表</a></p>

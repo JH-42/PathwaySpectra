@@ -1,3 +1,7 @@
+##########################################
+############## Input checks ##############
+##########################################
+
 .ps_fd_check_counts <- function(counts, label = "counts") {
   if ((!is.matrix(counts) && !inherits(counts, "Matrix")) ||
       is.null(rownames(counts)) || is.null(colnames(counts))) {
@@ -47,8 +51,11 @@
     stop(label, " must contain finite non-negative log-expression values")
   }
   sample_mass <- as.numeric(Matrix::colSums(expression))
-  if (any(!is.finite(sample_mass) | sample_mass <= 0)) {
-    stop(label, " contains an empty sample")
+  empty <- !is.finite(sample_mass) | sample_mass <= 0
+  if (any(empty)) {
+    stop(label, " contains an empty sample: ",
+         paste(utils::head(colnames(expression)[empty], 5L), collapse = ", "),
+         ".", call. = FALSE)
   }
   expression
 }
@@ -85,6 +92,10 @@
   out <- lapply(known_gene_sets, function(x) unique(as.character(x[!is.na(x) & nzchar(x)])))
   out
 }
+
+####################################################
+############## Expression preparation ##############
+####################################################
 
 .ps_fd_bounded_row_variance <- function(x, max_dense_bytes = 64 * 1024^2) {
   nr <- nrow(x)
@@ -202,6 +213,10 @@
   )
 }
 
+##########################################################
+############## Component roles and coverage ##############
+##########################################################
+
 .ps_fd_make_component_roles <- function(known, unknown) {
   data.frame(
     component = c(names(known), names(unknown), "Background_noncore", "Unallocated_Residual"),
@@ -290,6 +305,10 @@
     nonalpha_contribution_within_known = contribution_share
   )
 }
+
+###################################################
+############## Dictionary projection ##############
+###################################################
 
 # Project counts using the fitted normalization and dictionary. No discovery runs here.
 .ps_fd_project_dictionary <- function(
@@ -454,6 +473,10 @@
   out
 }
 
+################################################
+############## Dictionary fitting ##############
+################################################
+
 # Require at least 10 solver genes and 5 discovery genes. Keep a nonempty background
 # and check full column rank before direct NNLS.
 .ps_fd_fit_dictionary <- function(
@@ -480,7 +503,8 @@
     metacell_membership = NULL,
     metacell_metadata = NULL,
     input_scale = c("raw_counts", "log_expression"),
-    reactome = FALSE
+    reactome = FALSE,
+    msigdb = FALSE
 ) {
   if (reactome && !isTRUE(getOption("PathwaySpectra.experimental_sparse_active", FALSE))) {
     message(
@@ -517,11 +541,24 @@
          length(solver_genes), " passed.", call. = FALSE)
   }
   known_active <- .ps_gs_map(known_identity, solver_genes)
+  if (msigdb) {
+    # Compare case only for diagnosis. Small panels can match few genes exactly.
+    wanted <- unique(unlist(known_identity, use.names = FALSE))
+    exact <- sum(wanted %in% solver_genes)
+    loose <- sum(toupper(wanted) %in% toupper(solver_genes))
+    if (loose >= 10L && exact < loose / 2) {
+      stop("Only ", exact, " of ", length(wanted),
+           " gene-set genes match the expression row names after detection QC, but ",
+           loose, " match when letter case is ignored. Check species and gene_id_type.",
+           call. = FALSE)
+    }
+  }
   inactive_known <- names(known_active)[!lengths(known_active)]
   known_active <- known_active[lengths(known_active) > 0L]
   if (!length(known_active))
     stop("No Known pathway has genes passing detection QC. Checked ",
-         length(known_identity), " pathways.", call. = FALSE)
+         length(known_identity), " pathways.",
+         if (msigdb) " Check species and gene_id_type.", call. = FALSE)
 
   normalized_all <- if (identical(input_scale, "raw_counts")) {
     .ps_fd_log_cpm(counts, scale_factor = 1e6)

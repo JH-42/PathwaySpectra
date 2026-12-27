@@ -1,3 +1,7 @@
+#####################################################
+############## Market plots and labels ##############
+#####################################################
+
 #' Share and adjusted Activity quadrants
 #'
 #' @param psobj A `psobj`, a validated [ps_aggregate_units()] result,
@@ -34,7 +38,7 @@
 #'   Visual controls also include `size_by = "none"` or `"abs_alpha"`,
 #'   `point_size_range = c(1.8, 6)`, `show_residual_segments = FALSE`, and
 #'   `label_format = "id"` or `"pretty"`. Pretty labels (the default) abbreviate standard
-#'   Hallmark names and wrap at 24 characters without changing pathway IDs.
+#'   Hallmark names without changing pathway IDs.
 #'   The rendering device supplies the text extents and panel dimensions for label placement.
 #'   Lines connect the labels to their points. When point size encodes absolute alpha,
 #'   the largest plotted size determines the clearance. Redraws use the current
@@ -63,6 +67,8 @@
 #'   the axes uses the recorded tolerances (0.01 by default).
 #'   With `alpha = FALSE`, the plot shows Share and Activity coordinates
 #'   without fitting a market. Unevaluable points remain in the returned table.
+#'   The default bounded market rescales Cliff's delta to `(delta + 1) / 2`
+#'   and limits the result to `[1e-6, 1 - 1e-6]` before the logit transformation.
 #' @return A plot, table, or a classed `list(plot, table)` according to `output`.
 #'   The latter can be saved with `saveRDS()` and passed back to `ps_market_plot()`.
 #'   The table always has explicit `dShare`, `dStrength`, `market_expected`,
@@ -283,6 +289,10 @@ makeContent.ps_market_labels <- function(x) {
   pmax(pmin(ix$hi, iy$hi, 1) - pmax(ix$lo, iy$lo, 0), 0) * sqrt(dx^2 + dy^2)
 }
 
+#########################################################
+############## Target and coordinate alpha ##############
+#########################################################
+
 #' Diagnostic target-specific leave-one-out alpha
 #'
 #' The paper uses the common-market alpha from [ps_market_plot()] with
@@ -374,8 +384,12 @@ ps_alpha_exclude_target <- function(psobj, metadata,
 #'   coefficients on each market's actual comparison set, before transformation
 #'   or load correction. Reference defaults to query. Coordinates alone cannot
 #'   establish support. Sparse status is evaluated with the current thresholds.
-#'   Coordinates from a market plot can be evaluated against a new reference
-#'   after a reference fit failure. Other coordinate failures are retained.
+#'   A [ps_market_plot()] table can use `Pathway` in place of `target`.
+#'   Keep the role and projection columns in both tables. Only Known rows
+#'   can be scored or enter the reference. Ineligible or unavailable Known
+#'   projection coverage prevents scoring the entire market. Coordinates
+#'   can be evaluated against a new reference after a market plot reference
+#'   fit failure. Other coordinate failures are retained.
 #' @param reference_mode Use `"common"` to fit one market using all eligible
 #'   reference targets, or `"target_loo"` to remove each query target from its
 #'   own reference.
@@ -397,8 +411,9 @@ ps_alpha_exclude_target <- function(psobj, metadata,
 #' delta nor infers support counts from coordinates. Common-market alpha is the
 #' default; target-LOO is a separate diagnostic. The bounded model requires
 #' `dStrength` in `[-1, 1]`. A reference needs at least two eligible rows, varying
-#' `dShare`, positive weight and finite coefficients. No Known denominator is
-#' recalculated here.
+#' `dShare`, positive weight and finite coefficients. A common reference
+#' from a market plot requires three eligible rows, as in [ps_market_plot()].
+#' No Known denominator is recalculated here.
 #' @return A list with query results (`table`) and settings (`settings`).
 #'   With too few reference targets, the
 #'   expected and alpha values are missing and the status is `too_few_market_points`.
@@ -429,6 +444,9 @@ ps_alpha_from_coordinates <- function(
   market_weighting <- .ps_mf_check_market_weights(
     market_model, market_weighting, reference_weights)
   check <- function(x) {
+    if (is.data.frame(x) && !"target" %in% names(x) && "Pathway" %in% names(x)) {
+      x$target <- x$Pathway
+    }
     if (!is.data.frame(x) || !all(c("target", "dShare", "dStrength") %in% names(x)) ||
       !nrow(x) || !is.character(x$target) || anyNA(x$target) ||
       any(!nzchar(x$target)) || anyDuplicated(x$target) ||
@@ -444,6 +462,8 @@ ps_alpha_from_coordinates <- function(
   }
   query <- check(query)
   reference <- check(reference)
+  from_plot <- any(c("alpha_estimand", "projection_known_eligible") %in% names(reference))
+  minimum <- if (from_plot && reference_mode == "common") 3L else 2L
   if (reference_mode == "target_loo" && any(!query$target %in% reference$target))
     stop("target_loo requires every query target in reference.", call. = FALSE)
   weights <- .ps_mr_align_weights(reference_weights, reference, market_weighting)
@@ -458,6 +478,11 @@ ps_alpha_from_coordinates <- function(
   support_fields <- c("n_units", "n_nonzero", "nonzero_fraction", "sparse_threshold",
     "sparse_pass", "sparse_status")
   tab[support_fields] <- query[support_fields]
+  identity_fields <- intersect(c(
+    "role", "projection_known_coverage_fraction", "projection_known_coverage_status",
+    "projection_known_estimable", "projection_known_eligible"
+  ), names(query))
+  tab[identity_fields] <- query[identity_fields]
   for (i in seq_along(fit_ids)) {
     id <- fit_ids[i]
     keep <- reference$market_eligible & if (reference_mode == "common") TRUE else reference$target != id
@@ -466,12 +491,12 @@ ps_alpha_from_coordinates <- function(
     index <- if (reference_mode == "common") seq_len(nrow(query)) else which(query$target == id)
     tab$n_market[index] <- nrow(ref)
     qi <- index[query$market_eligible[index]]
-    valid <- nrow(ref) >= 2L && length(unique(ref$dShare)) >= 2L &&
+    valid <- nrow(ref) >= minimum && length(unique(ref$dShare)) >= 2L &&
       any(is.finite(w) & w > 0)
     fit_status <- if (valid) "ok" else "too_few_market_points"
     fit <- NULL
     fit_reason <- if (valid) NA_character_ else
-      "Reference needs >=2 eligible rows, varying dShare and positive weight."
+      paste0("Reference needs >=", minimum, " eligible rows, varying dShare and positive weight.")
     if (valid && !length(qi)) fit_status <- "not_requested_no_evaluable_query"
     if (valid && length(qi)) {
       fit <- tryCatch(.ps_mf_fit_market(ref$dShare, ref$dStrength, unname(w),
@@ -541,14 +566,51 @@ ps_alpha_from_coordinates <- function(
   prior <- if ("status" %in% names(coords)) as.character(coords$status) else rep("ok", nrow(coords))
   prior_bad <- !is.na(prior) &
     (grepl("^not_evaluable|^not_estimable", prior) |
-      prior %in% c("too_few_market_points", "market_fit_failed")) &
+      prior %in% c("too_few_market_points", "market_fit_failed", "partial_coverage",
+                   "unknown_program")) &
     !prior %in% c("not_evaluable_sparse", "too_sparse")
   finite <- is.finite(coords$dShare) & is.finite(coords$dStrength)
   status <- ifelse(!finite, "not_evaluable_nonfinite_coordinate", "ok")
   status[!coords$sparse_pass] <- "too_sparse"
   status[prior_bad] <- prior[prior_bad]
+
+  # A descriptive market can label Unknown coordinates as "ok".
+  if ("alpha_status" %in% names(coords)) {
+    saved <- as.character(coords$alpha_status)
+    blocked <- saved %in% c("partial_coverage", "unknown_program")
+    status[blocked] <- saved[blocked]
+  }
+  coverage <- coords[["projection_known_coverage_status"]]
+  if ("role" %in% names(coords)) {
+    status[!tolower(trimws(coords$role)) %in% "known"] <- "unknown_program"
+  } else if (!is.null(coverage)) {
+    status[coverage %in% "not_applicable"] <- "unknown_program"
+  }
+
+  # Dropping a poorly covered Known row cannot repair the Share denominator.
+  has_eligible <- "projection_known_eligible" %in% names(coords)
+  if (is.null(coverage) && !has_eligible) return(status)
+
+  bad <- status == "partial_coverage"
+  if (!is.null(coverage)) bad <- bad | !coverage %in% c("not_projected", "estimable")
+  if (has_eligible) bad <- bad | !coords$projection_known_eligible %in% TRUE
+  .ps_pm_require_coverage(coords$target[bad & status != "unknown_program"])
   status
 }
+
+.ps_pm_require_coverage <- function(ineligible) {
+  n <- length(ineligible)
+  if (!n) return(invisible(NULL))
+  examples <- paste(utils::head(ineligible, 5L), collapse = ", ")
+  stop("Alpha scoring is unavailable. Known projection coverage is below the minimum ",
+       "or missing for ", n, if (n == 1L) " pathway" else " pathways",
+       ". Use ps_market_plot(alpha = FALSE) for descriptive coordinates. ",
+       "Affected pathways: ", examples, if (n > 5L) ", ..." else ".", call. = FALSE)
+}
+
+#########################################################
+############## Rendering saved coordinates ##############
+#########################################################
 
 #' Render a market map from existing coordinates
 #'
@@ -703,8 +765,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
       name = "Program type", labels = if (is.null(shape) || is.logical(data[[shape]]))
         c(`FALSE` = "Known", `TRUE` = "Unknown module", All = "All") else ggplot2::waiver()) +
     ggrepel::geom_text_repel(
-      ggplot2::aes(label = .ps_ph_short_component_names(.ps_market_label), color = .ps_market_color),
-      size = label_size, seed = 1, na.rm = TRUE, max.overlaps = Inf,
+      ggplot2::aes(label = .ps_ph_pathway_labels(.ps_market_label, 35L), color = .ps_market_color),
+      size = label_size, lineheight = .9, seed = 1, na.rm = TRUE, max.overlaps = Inf,
       min.segment.length = 0, segment.size = 0.25, show.legend = FALSE) +
     ggplot2::scale_x_continuous(labels = .ps_ph_format_number) +
     ggplot2::scale_y_continuous(labels = .ps_ph_format_number) +
@@ -734,6 +796,10 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   }
 )
 
+####################################################################
+############## Group contrasts and market coordinates ##############
+####################################################################
+
 .ps_pm_cliff_delta <- function(x, group, comparison, reference) {
   a <- x[group == comparison]
   b <- x[group == reference]
@@ -742,7 +808,7 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   if (length(a) < 2L || length(b) < 2L ||
     length(unique(c(a, b))) < 2L) return(NA_real_)
   w <- suppressWarnings(stats::wilcox.test(a, b, exact = FALSE))
-  as.numeric(2 * unname(w$statistic) / (length(a) * length(b)) - 1)
+  as.numeric(2 * unname(w$statistic) / (as.numeric(length(a)) * length(b)) - 1)
 }
 
 .ps_pm_check_market_groups <- function(group, reference, comparison) {
@@ -920,6 +986,10 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   out
 }
 
+######################################################
+############## Market plot construction ##############
+######################################################
+
 .ps_pm_quadrant_background <- function(palette, x_tol, y_tol) {
   list(
     ggplot2::annotate("rect", xmin = 0, xmax = Inf, ymin = 0, ymax = Inf,
@@ -1025,13 +1095,7 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
     title <- dots$title %||% "Pathway Share and Activity"
   } else {
     ineligible <- tab$role == "known" & !tab$projection_known_eligible
-    if (any(ineligible)) {
-      stop("Alpha scoring is unavailable: Known projection coverage is below ",
-        "the minimum set for this projection or unavailable for ",
-        paste(tab$Pathway[ineligible], collapse = ", "),
-        ". Use ps_market_plot(alpha = FALSE) for descriptive coordinates.",
-        call. = FALSE)
-    }
+    .ps_pm_require_coverage(tab$Pathway[ineligible])
     tab$status <- ifelse(tab$role == "unknown", "unknown_program",
       ifelse(grepl("^not_evaluable", tab$load_adjustment_status),
         tab$load_adjustment_status, "not_evaluable"))
@@ -1198,9 +1262,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   repel_tab <- plot_tab
   repel_tab$.ps_display_label <- rep("", nrow(repel_tab))
   label_id <- match(labels$Pathway, plot_tab$Pathway)
-  repel_tab$.ps_display_label[label_id] <- .ps_rmar_market_labels(
-    labels$Pathway, controls$label_format %||% "pretty"
-  )
+  text <- .ps_rmar_market_labels(labels$Pathway, controls$label_format %||% "pretty")
+  repel_tab$.ps_display_label[label_id] <- .ps_ph_wrap_labels(text, 35L)
   corner_tab <- if (isTRUE(alpha)) data.frame(
     code = names(corners), label = unname(corners),
     x = c(Inf, -Inf, -Inf, Inf), y = c(Inf, Inf, -Inf, -Inf),
@@ -1347,6 +1410,10 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
 # Bounded fitting uses lm on the logit scale. Its interval and the linear
 # model interval are pointwise fitted-mean limits (estimate +/- 1.96 SE).
 # Bounded limits are back-transformed. Robust and Theil-Sen fits omit limits.
+
+#########################################################
+############## Market models and residuals ##############
+#########################################################
 
 .ps_mf_match_market_model <- function(market_model) {
   match.arg(market_model, c("bounded_logit_lm", "rlm", "lm", "theil_sen"))
@@ -1617,6 +1684,10 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
 }
 
 
+######################################################
+############## Labels and alpha support ##############
+######################################################
+
 # Draw leaders before points so markers cover the line ends.
 .ps_ml_market_label_layer <- function(data, text_size, point_size, corners = NULL, corner_size = 3) {
   ggplot2::layer(
@@ -1624,7 +1695,7 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
     data = data, mapping = ggplot2::aes(label = .data$.ps_display_label),
     show.legend = FALSE, inherit.aes = TRUE,
     params = list(corners = corners, corner_size = corner_size,
-      size = text_size, point.size = point_size, min.segment.length = 0,
+      size = text_size, lineheight = .9, point.size = point_size, min.segment.length = 0,
       colour = "black")
   )
 }

@@ -85,7 +85,8 @@ plots. The interactive batch checklist recommends \code{"basic"} and
 \code{"quadrants"}. With fewer than ten retained
 samples it recommends \code{"basic"} and \code{"observed"}, since alpha requires
 positive Activity in at least 10 samples and at least 5\% of all included
-samples per pathway.}
+samples per pathway. With more than 50 fitted Known pathways, both
+defaults also include \code{"ledger"}. Explicit plot choices take precedence.}
 
 \item{pathway}{Exact Known pathway ID for the sample, gene, single-pathway
 Share and condition cost plots. The default is the pathway with the largest
@@ -109,7 +110,12 @@ determines the sample order.}
 \item{sample_test}{Test for single-pathway Activity, Known Share and member
 gene distributions. Choose \code{"none"}, \code{"wilcoxon"}, \code{"welch_t"} or \code{"limma"}.
 The default \code{NULL} prompts in the dialog and uses \code{"none"} in scripts.
-Paired comparisons use signed-rank, paired t or paired limma tests.}
+For unpaired comparisons, missing IDs in a declared patient or donor
+column leave the plots descriptive, without P values.
+Paired comparisons use signed-rank, paired t or paired limma tests.
+Paired plots omit P values if a donor appears in more than one pair or
+if a \code{patient_id} or \code{sample_id} column other than \code{paired_by} contains
+missing values.}
 
 \item{sample_fdr}{Show BH-adjusted q values instead of unadjusted P values
 when testing. In single-plot mode these settings preselect a menu option.}
@@ -238,7 +244,10 @@ in that module. \code{NA} means the count is unavailable. Check \code{status}
 and \code{output_summary.txt} for details. Results near 0.05 may vary
 across R or fgsea versions.
 \item \code{"stack"}, \code{"ledger"} and \code{"dumbbell"}: stacked bars, grouped bars
-and dumbbell plots.
+and dumbbell plots. They show up to eight pathways ranked by the
+mean of the two group means, with equal weight per group.
+Each percentage uses the total Activity of all Known pathways.
+Use \code{"share"} to rank differences instead.
 \item \code{"correlation"} and \code{"ecdf"}: Pearson correlations of Known pathway
 Activity across both groups. The heatmap shows up to eight eligible
 pathways with the largest absolute differences in mean Activity.

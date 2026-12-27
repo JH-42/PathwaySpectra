@@ -1,3 +1,7 @@
+##############################################################
+############## Plot options and Visium geometry ##############
+##############################################################
+
 .ps_ps_spatial_plot_options <- function(dots) {
   allowed <- c("image", "image_scale", "spot_alpha", "border_colour",
                "border_width", "na_colour", "title", "legend_title",
@@ -228,6 +232,9 @@
   )
 }
 
+##########################################################
+############## Field of view and image type ##############
+##########################################################
 
 .ps_ps_fov_display_extent <- function(values) {
   r <- range(values, finite = TRUE)
@@ -332,6 +339,9 @@
   )
 }
 
+###################################################
+############## Spatial pathway plots ##############
+###################################################
 
 #' @title Plot a PathwaySpectra result with retained spatial geometry
 #' @noMd

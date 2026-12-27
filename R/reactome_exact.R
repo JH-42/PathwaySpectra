@@ -1,3 +1,7 @@
+######################################################
+############## Exact Reactome reduction ##############
+######################################################
+
 # Break pivot frequency ties by lexical order of the gene index.
 .ps_r_layout <- function(known) {
   if (!is.list(known) || !length(known) || is.null(names(known)) ||

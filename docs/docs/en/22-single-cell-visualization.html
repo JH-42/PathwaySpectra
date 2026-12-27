@@ -4,7 +4,7 @@
 </head><body><nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../zh/22-single-cell-visualization.html">中文</a></nav><main>
 <p><a id="single-cell-plots-put-pathwayspectra-values-on-a-umap"></a></p>
 <h1 id="single-cell-plotting-mapping-pathwayspectra-values-onto-umap">Mapping single-cell results onto a UMAP</h1>
-<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial index</a> · <a href="../../reader_stage/docs/en/07-single-cell-10x.html">Single-cell analysis of one sample</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="../zh/22-single-cell-visualization.html">中文</a></p>
+<p><a href="../../README.html">Home</a> · <a href="index.html">Tutorial contents</a> · <a href="../../reader_stage/docs/en/07-single-cell-10x.html">Single-cell analysis of one sample</a> · <a href="21-visualization-gallery.html">Visualization gallery</a> · <a href="../zh/22-single-cell-visualization.html">中文</a></p>
 <p>These six plots map pathway results onto the original RNA UMAP and summarize them by cluster.</p>
 <details>
 <summary>
@@ -30,7 +30,7 @@ On this page
 </details>
 <p><a id="prepare"></a> <a id="prepare-values-for-your-umap"></a></p>
 <h2 id="prepare-values-for-umap">Prepare values for UMAP</h2>
-<p>For your own data, run Seurat clustering and <code>RunUMAP()</code> before trying the inline Seurat examples. The full script in Chapter 07 saves counts and metadata in <code>output/pbmc3k/seurat_input.rds</code>. The PBMC3k plotting script combines the fit with the supplied coordinates and cluster labels by barcode and exports figures and tables.</p>
+<p>For your own data, run Seurat clustering and <code>RunUMAP()</code> before trying the inline Seurat examples. The full script in the <a href="../../reader_stage/docs/en/07-single-cell-10x.html">PBMC3k tutorial</a> saves counts and metadata in <code>output/pbmc3k/seurat_input.rds</code>. The PBMC3k plotting script combines the fit with the supplied coordinates and cluster labels by barcode and exports figures and tables.</p>
 <p>Use <code>seu</code> with a UMAP and <code>psobj</code> for the same cells. Match by barcode. The heatmap uses the <a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">cluster table</a>.</p>
 <pre class="r"><code>library(Seurat)
 
@@ -137,7 +137,7 @@ IFN-γ response Activity on UMAP
 <summary>
 IFN-γ response Share on UMAP
 </summary>
-<p><img src="../../assets/single_cell_gallery/umap_ifng_known_share_percent.png" alt="UMAP of PBMC3k cells shaded by the percentage of known pathway Activity attributed to the IFN-γ response" width="518"></p>
+<p><img src="../../assets/single_cell_gallery/umap_ifng_known_share_percent.png" alt="UMAP of PBMC3k cells shaded by the percentage of Known pathway Activity attributed to the IFN-γ response" width="518"></p>
 <p>Color shows IFN-γ Activity as a percentage of total Known Activity in each cell. For other denominators, see the <a href="25-choosing-plots-and-share.html#share-guide">Share guide</a>.</p>
 <pre class="r"><code>Seurat::FeaturePlot(seu, features = &quot;PS_selected_Share&quot;, reduction = &quot;umap&quot;)</code></pre>
 <p><a href="../../assets/single_cell_gallery/cell_plot_values.csv.gz">Source CSV (CSV.gz)</a></p>
@@ -198,7 +198,8 @@ Mean Activity of six pathways by cluster
 </summary>
 <p><img src="../../assets/single_cell_gallery/cluster_activity_heatmap.png" alt="Heatmap of mean Activity across eight Seurat clusters, standardized separately for each of six Hallmark pathways" width="580"></p>
 <p>Read across one pathway at a time. A positive z-score indicates above-average cluster mean Activity for that pathway.</p>
-<pre class="r"><code>means &lt;- read.csv(file.path(out, &quot;cluster_pathway_means.csv&quot;), check.names = FALSE)
+<p>Download the <a href="../../assets/single_cell_gallery/cluster_pathway_means.csv">cluster table</a> and select it when prompted.</p>
+<pre class="r"><code>means &lt;- read.csv(file.choose(), check.names = FALSE) # cluster_pathway_means.csv
 ggplot2::ggplot(means, ggplot2::aes(x = cluster, y = pathway, fill = Activity_cluster_mean_z)) +
   ggplot2::geom_tile()</code></pre>
 <details>

@@ -1,3 +1,7 @@
+#####################################################
+############## NNLS checks and retries ##############
+#####################################################
+
 .ps_nc_check_nnls_kkt <- function(C, X, coef, gram = NULL) {
   G <- if (is.null(gram)) as.matrix(Matrix::crossprod(C)) else gram
   B <- as.matrix(Matrix::crossprod(C, X))
@@ -46,6 +50,10 @@
                                     "; alternate: ", result$error, call. = FALSE)
   result
 }
+
+###############################################################
+############## Dictionary weights and allocation ##############
+###############################################################
 
 # Accumulate gene overlap counts before weighting each row of the binary dictionary.
 .ps_da_build_dictionary <- function(gene_sets, genes, overlap_alpha = 0) {
@@ -222,6 +230,9 @@
   )
 }
 
+#################################################
+############## Direct NNLS fitting ##############
+#################################################
 
 .ps_fd_solve_direct_nnls <- function(expression, dictionary, num_cores = 1L,
                                      worker = NULL, gram = NULL, return_provenance = FALSE,
@@ -287,10 +298,6 @@
     fallback_reason = failure_reason, fallback_error = failure_message, kkt = attempt$kkt)
   out
 }
-
-#######################################################
-############## Direct NNLS fitting ####################
-#######################################################
 
 .ps_fd_direct_blocks <- function(expression, blocks, dictionary, num_cores) {
   sparse_error <- NULL
@@ -372,9 +379,9 @@
   output
 }
 
-#######################################################
-############## Sparse active-set NNLS #################
-#######################################################
+####################################################
+############## Sparse active-set NNLS ##############
+####################################################
 
 .ps_fd_sparse_blocks <- function(expression, blocks, dictionary) {
   if (!inherits(dictionary, "dgCMatrix")) stop("Expected a sparse CSC dictionary.")

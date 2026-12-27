@@ -21,6 +21,8 @@ layer must still contain integer-like raw counts.}
 A projected \code{psobj} preserving spot order and image slots exactly.
 Projection coverage and estimability for each Known component are stored in
 \code{projection$known_projection_coverage}.
+Reactome sets that were merged or removed appear as \code{inactive_in_fit}.
+For a merged group, use the row with the combined name.
 }
 \description{
 Project a fitted dictionary to the original spatial spots

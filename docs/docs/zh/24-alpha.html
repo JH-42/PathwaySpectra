@@ -114,7 +114,7 @@
 </figure>
 <details>
 <summary>坐标轴和边界带</summary>
-<p>横轴为 ΔShare（百分点），纵轴为 α。任一坐标落在边界带内（ΔShare 在 ±0.01 个百分点内，或 α 在 ±0.01 内）时标为 <code>Boundary</code>。</p>
+<p>横轴为 ΔShare（百分点），纵轴为 α。任一坐标落在边界带内（ΔShare 在 ±0.01 个百分点内，或 α 在 ±0.01 内，含端点）时，图中标为 <code>Boundary band</code>，表中记为 <code>boundary</code>。</p>
 <p><a href="21-visualization-gallery.html#alloplot_load_off">δ 图</a>的纵轴是观测 δ。α 象限使用扣除参照后的纵轴。</p>
 </details>
 <a id="tutorial-page-toc"></a>
@@ -162,7 +162,7 @@
 <li><p><strong>读出目标通路的期望值。</strong>用这次比较中所有符合条件的 Known 通路拟合共同的参照曲线 <code>f_M</code>。符合条件的目标通路也参与拟合。在目标通路的 ΔShare 处，曲线对应的值就是该通路的期望值 E(ΔShare)，保存在 <code>market_expected</code> 列中。</p></li>
 <li><p><strong>用观测值减去期望值。</strong></p>
 <p><strong>α = δ − E(ΔShare)</strong></p>
-<p>目标点在参照曲线上方时，α 为正，在曲线下方时，α 为负。结合 ΔShare 和 α 的正负判断象限。落在边界带内的点在下图中标为 Boundary，在结果表中记为 alpha_quadrant = "boundary"。</p></li>
+<p>目标点在参照曲线上方时，α 为正，在曲线下方时，α 为负。结合 ΔShare 和 α 的正负判断象限。落在边界带内的点在下图中标为 Boundary band，在结果表中记为 alpha_quadrant = "boundary"。</p></li>
 </ol>
 <details>
 <summary>
@@ -212,7 +212,7 @@
 </tr>
 </tbody>
 </table>
-<p>在第 13 章的工作目录读回市场结果，查看 IFN-γ 响应这一行。</p>
+<p>在<a href="13-real-data-workflow.html">Riaz 教程</a>的工作目录读回市场结果，查看 IFN-γ 响应这一行。</p>
 <pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
 market$table[market$table$Pathway == &quot;HALLMARK_INTERFERON_GAMMA_RESPONSE&quot;,
   c(&quot;dShare&quot;, &quot;dStrength&quot;, &quot;market_expected&quot;, &quot;alpha&quot;, &quot;alpha_quadrant&quot;)]</code></pre>

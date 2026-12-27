@@ -15,8 +15,14 @@ ps_condition_pathway(
 \arguments{
 \item{result}{A result from \code{\link[=ps_condition_cost]{ps_condition_cost()}}.}
 
-\item{view}{Rank positive effects (default), negative effects, or all
-effects by absolute magnitude. Equal scores are ordered by component ID.}
+\item{view}{\code{"positive"} (default) ranks increases in the contrast,
+largest first. \code{"negative"} ranks decreases, most negative first.
+\code{"absolute"} ranks all effects by magnitude and retains their signs.
+When constraining the target contrast to zero, look for effects with
+the same sign as the target's baseline contrast. For a target lower
+in \code{group.1}, use \code{"negative"} or check for negative effects in
+\code{"absolute"}. Magnitude alone cannot establish the direction.
+Ties are ordered by component ID.}
 
 \item{exclude_target}{Remove the constrained target from the table.}
 
@@ -36,8 +42,8 @@ Read each component's coefficient contrast before and after the constraint.
 Components other than the target whose contrasts change are candidate
 backup programs within the fitted model.
 The effect is the saved contrast applied to constrained minus baseline
-coefficients. In group mode this is the change in the comparison-minus-
-reference mean contrast. Known, Unknown and Background retain their roles.
+coefficients. In group mode the contrast is the mean in \code{group.1} minus
+the mean in \code{group.2}. Known, Unknown and Background retain their roles.
 Values describe the supplied coefficients without establishing a unique
 solution or biological compensation.
 }

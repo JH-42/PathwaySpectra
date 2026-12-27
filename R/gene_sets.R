@@ -1,3 +1,7 @@
+##############################################
+############## Gene set loading ##############
+##############################################
+
 # Gene IDs are matched exactly. Preserve case and punctuation, without
 # alias conversion, so the same identifiers reach every input route.
 .ps_gs_load_gene_sets <- function(source,
@@ -85,6 +89,10 @@
   selected[[1L]]
 }
 
+###########################################################
+############## Membership and module overlap ##############
+###########################################################
+
 # Keep member and pathway order, including sets with no matching genes.
 .ps_gs_map <- function(sets, universe) {
   if (!length(sets)) return(sets)
@@ -159,6 +167,10 @@
   attr(novel_gene_sets, "top_subset") <- top_subsets[names(novel_gene_sets)]
   novel_gene_sets
 }
+
+#########################################################################
+############## Gene set preparation and Reactome reduction ##############
+#########################################################################
 
 # Match gene IDs as written. A gene can belong to more than one set.
 .ps_rgs_prepare_gene_sets <- function(value) {
@@ -248,6 +260,10 @@
   list(known = known[sort(kept)], merged_groups = aliases[lengths(aliases) > 1L],
        removed = names(known)[setdiff(ordered, kept)])
 }
+
+##########################################################
+############## Gene set sources for fitting ##############
+##########################################################
 
 .ps_fap_validate_species <- function(species) {
   match.arg(species, c("human", "mouse"))

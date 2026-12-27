@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_composition.R
 \name{ps_share_stack_plot}
 \alias{ps_share_stack_plot}
-\title{Stacked pathway Share plots (multi-view)}
+\title{Compare pathway Share across groups}
 \usage{
 ps_share_stack_plot(
   result,
@@ -40,7 +40,9 @@ supplied explicitly. Calls omitting it display eight pathways unless
 \code{Sample} column must contain unique sample IDs.}
 
 \item{sort_by}{One of \code{"mean"}, \code{"variance"}, \code{"cv"}, \code{"alphabetical"}.
-Defaults to \code{"mean"}.}
+The default ranks pathways by the mean of the group means, giving
+each group equal weight. With one group, variance and CV fall back to
+the mean because between-group variation is undefined.}
 
 \item{drop_noise}{Logical. If \code{TRUE}, drop noise-pattern columns.
 Defaults to \code{FALSE}.}
@@ -49,7 +51,7 @@ Defaults to \code{FALSE}.}
 Unknown modules.}
 
 \item{pathway_colors}{Optional named pathway colors. Unspecified pathways
-use category colors and within-category tints.}
+use category tints and distinct colors for other pathways in stacks.}
 
 \item{plot_theme}{A ggplot theme. Defaults to \code{theme_yting()}.}
 
@@ -57,17 +59,18 @@ use category colors and within-category tints.}
 \code{showpathway} is omitted. An explicit \code{n_top} overrides the \code{showpathway} limit. Selection uses
 \code{sort_by}; input matrices are unchanged.}
 
-\item{display}{\code{"stack"} (default), \code{"ledger"}, or \code{"dumbbell"}.
-Alternate displays consume the same summaries and preserve each slot's
-units. Dumbbells require exactly two groups and connect group summaries,
-not paired samples. Items are ranked by the absolute difference of the
-group.1 minus group.2 summary. No tests or
-uncertainty estimates are added; ledger and dumbbell do not display SEM.
-Dumbbell group-shape legends are placed inside the top of the panel.}
+\item{display}{With more than 50 fitted Known pathways, Known Share defaults
+to grouped bars (\code{"ledger"}). Smaller dictionaries and closed allocations
+default to stacked bars (\code{"stack"}). Set either explicitly to override.
+In the grouped Known Share plots, the bars show the selected pathways
+on the original percentage scale. The pooled remainder is retained in
+\code{allpath$data} and shown in the stack. Use \code{"dumbbell"} for two groups.
+Dumbbells connect group means, not paired samples. Known Share uses
+the same \code{sort_by} order in each view. Neither alternative shows SEM.}
 
 \item{highlight}{Optional pathway or category names to show in the focus
-color in alternate displays. Ledger levels use category tints and gray
-Unknown/Other by default; dumbbell endpoints use gray. Explicit user
+color in alternate displays. Grouped Known Share bars use group colors
+and dumbbell endpoints use gray by default. Explicit user
 colors take priority.}
 
 \item{label_categories}{Logical. Add direct category names to the three
@@ -92,11 +95,12 @@ Activity panels retain raw units when available.}
 
 \item{...}{No additional arguments are used.}
 
-\item{group.by}{Optional grouping column in \code{meta}.}
+\item{group.by}{Optional grouping column in \code{meta}. Factors follow their
+level order. Samples with missing group labels are omitted.}
 
 \item{group.1, group.2}{Supply one comparison and one reference level for
-\code{display = "dumbbell"}. Differences and ranking use \code{group.1 - group.2}, independent
-of sample or metadata order. Other groups are excluded from this display.}
+\code{display = "dumbbell"}. Lines connect the reference to the comparison
+group. Other groups are excluded from this display.}
 
 \item{group_colors}{Optional named character vector of group -> color.}
 }

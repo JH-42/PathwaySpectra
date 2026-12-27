@@ -252,8 +252,8 @@ save_view(view, &quot;unknown&quot;)</code></pre>
   diff_stat = &quot;median&quot;, test = &quot;wilcoxon&quot;, top_n = 20, use_fdr = TRUE)
 print(p)
 save_view(p, &quot;pathway_lollipop_activity&quot;)</code></pre>
-<p>横坐标是比较组减参照组的中位 Activity 差，点大小表示差的绝对值。本例按 BH FDR 着色。</p>
-<p>均值图的标签给出标准化效应 d，小样本用 g。</p>
+<p>横坐标是各参与者 Day3 减 Pre 的 Activity 差值的中位数，点大小表示差的绝对值。本例按 BH FDR 着色。</p>
+<p>设为 <code>diff_stat = "median"</code> 时，标签显示中位数差，配对时显示配对内差值的中位数。设为 <code>diff_stat = "mean"</code> 时，若完整配对少于 6 对，或独立分组中任一组少于 6 个样本，标签显示 Hedges’ <em>g</em>，其余情况显示 Cohen’s <em>d</em>。</p>
 <p>表中 <code>plot_delta</code> 对应横坐标。<code>top_n</code> 按差值绝对值选通路。NE 表示无法估计。</p>
 <p>两段代码都以拟合的 Activity 单位比较同一组 Known 通路。配对比较取参与者内差值的中位数，<code>diff_stat = "mean"</code> 改取均值。</p>
 <pre class="r"><code>ps_pathway_plot(psobj, metadata, group.by = group_column,
@@ -299,7 +299,7 @@ print(view$plot)
 save_view(view, &quot;gene_boxplot&quot;)</code></pre>
 <p><strong>箱线图。</strong>横轴展示两个分组，纵轴展示拟合所用尺度的表达量。颜色区分分组，每个圆点代表一个已拟合的分析单元，不同基因的分面可各自采用独立的纵轴范围。如果你将 <code>paired_by</code> 传入了 <code>ps_find_markers()</code>，灰色连线会把同一配对中的样本连接起来。箱线图标签由 <code>label</code> 决定，默认显示效应量。<code>label = "p"</code> 显示 P 值，<code>label = "fdr"</code> 显示 FDR。单个基因的表达变化方向可以与所属程序的系数不同。</p>
 <p>请确认所选基因属于已拟合的通路，且拟合对象的 <code>analysis_expression</code> 中仍有这些基因在拟合尺度上的表达值。然后用 <code>genes=c("GENE1","GENE2")</code> 指定要画的基因。</p>
-<p>随图返回的表格只包含你请求的基因，完整结果保存在 <code>gene_markers$table</code> 中。默认情况下，BH 校正覆盖 PathwaySpectra 保留的全部可检验基因，而 selected 模式仅校正你明确选定的基因。<code>top_n</code> 仅用于限制展示的基因数量（默认 30 个），按绝对标准化效应排序（小样本用 g，其余用 d），若该指标不可用，则改按绝对均值差排序。</p>
+<p>随图返回的表格只包含你请求的基因，完整结果保存在 <code>gene_markers$table</code> 中。默认情况下，BH 校正覆盖 PathwaySpectra 保留的全部可检验基因，而 selected 模式仅校正你明确选定的基因。<code>top_n</code> 只限制展示的基因数，默认为 30 个。有检验时按 P 值从小到大排序，P 值相同再按均值差绝对值从大到小排序。设为 <code>method = "none"</code> 时只按均值差绝对值从大到小排序。</p>
 <p><a id="gene-de-export"></a> <a id="export-de-genes"></a> <a id="导出差异基因"></a></p>
 <h3 id="导出-de-基因">导出 DE 基因</h3>
 <pre class="r"><code>write.csv(gene_markers$table, file.path(figure_folder, &quot;gene_DE_all.csv&quot;), row.names = FALSE)
@@ -327,10 +327,10 @@ if (phenotype_column %in% names(metadata) &amp;&amp; is.numeric(metadata[[phenot
 } else {
   message(&quot;Skip: supply an independent sample table with a measured numeric phenotype.&quot;)
 }</code></pre>
-<p>横轴显示表型列，Activity 视图的纵轴显示 Known 通路和保留的 Unknown 模块；Share 视图只显示 Known 通路。颜色和数字表示相关系数。本例设了 <code>method = "spearman"</code>，所以显示 Spearman 相关，省略该参数时默认用 Pearson。正值说明更高的表型值伴随更高的 Activity（若设为 <code>measure="known_share"</code>，则对应更高的 Share）。中间色代表零相关，灰色 <code>NE</code> 表示无法评估。默认情况下星号依据未校正 P 值标注，而本例设置了 use_fdr=TRUE，因此星号标示的是 BH FDR 阈值 &lt;0.05、&lt;0.01 和 &lt;0.001。点的大小在此没有含义。估计连续表型的相关系数至少需要两个同时具有有限表型值与有限模块值的分析单元，且两个变量均不能为常数。检验其 P 值则至少需要三个这样的完整、独立分析单元。修改 <code>method</code> 只会改变相关系数和检验方式，不会影响拟合结果。</p>
-<p>如果是分类表型，例如处理条件或细胞类型：</p>
-<p>处理分类变量时，每个组都会与其余所有单元进行比较。</p>
-<pre class="r"><code>view &lt;- ps_phenotype_plot(psobj, metadata, group.by = group_column,
+<p>横轴显示表型列，Activity 视图的纵轴显示 Known 通路和保留的 Unknown 模块；Share 视图只显示 Known 通路。颜色和数字表示相关系数。本例设了 <code>method = "spearman"</code>，所以显示 Spearman 相关，省略该参数时默认用 Pearson。正值说明更高的表型值伴随更高的 Activity（若设为 <code>measure="known_share"</code>，则对应更高的 Share）。中间色代表零相关，灰色 <code>NE</code> 表示无法评估。默认情况下星号依据未校正 P 值标注，而本例设置了 <code>use_fdr=TRUE</code>，因此星号标示的是 BH FDR 阈值 &lt;0.05、&lt;0.01 和 &lt;0.001。估计连续表型的相关系数至少需要两个同时具有有限表型值与有限模块值的分析单元，且两个变量均不能为常数。检验其 P 值则至少需要三个这样的完整、独立分析单元。修改 <code>method</code> 只会改变相关系数和检验方式，不会影响拟合结果。</p>
+<p>分类表型图把每个类别与其余所有单元进行比较。配对练习中每位参与者有两个样本。第一行将参与者编号记入 <code>patient_id</code>，因此图中只显示相关系数，不给出 P 值。</p>
+<pre class="r"><code>metadata$patient_id &lt;- metadata$participant_id
+view &lt;- ps_phenotype_plot(psobj, metadata, group.by = group_column,
   phenotype_type = &quot;categorical&quot;, measure = &quot;activity&quot;,
   method = &quot;pearson&quot;, show_nonsignificant = TRUE, output = &quot;both&quot;, use_fdr = TRUE)
 print(view$plot)
@@ -348,7 +348,7 @@ save_view(view, &quot;phenotype_categorical&quot;)</code></pre>
   group.2 = reference_group, group.1 = comparison_group,
   alpha = FALSE, control_total_load = TRUE, output = &quot;both&quot;)
 print(view$plot)
-save_view(view, &quot;alloplot_allocation&quot;)</code></pre>
+save_view(view, &quot;market_observed&quot;)</code></pre>
 <p>实心点代表 Known 通路。未计算 α 时，图中还用空心点表示保留的 Unknown 模块。计算横坐标时，先将每个通路或核心在单个样本中的 Activity 除以该样本全部 Known 通路的 Activity 之和，换算成百分比。横轴显示<strong>两组均值之差</strong>，按比较组减参照组计算，单位为百分点。第 4 节的组成图采用另一个分母，即分配给 Known 通路和保留的 Unknown 模块的表达总量。纵轴为 <code>dStrength = 2×AUC−1</code>，即校正后 Activity 的 <a href="10-glossary.html#cliffs-delta">Cliff’s δ</a>。正值表示比较组的取值倾向于更高。默认设置 <code>control_total_load=TRUE</code> 将两组数据合并，拟合 <code>asinh(Activity) ~ log1p(sum(Known raw Activity))</code>，再用残差计算 δ。该回归只校正总 Known Activity。设为 <code>FALSE</code> 时，纵轴改用原始 Activity 计算，横坐标的计算方式相同。</p>
 <p>横轴是 Share 差，纵轴是 Cliff’s δ。按这个顺序读两个符号，四个象限分别为 Q1（正，正）、Q2（负，正）、Q3（负，负）和 Q4（正，负）。任一坐标与零的距离小于或等于该轴的容差时，该点归入边界带。<code>x_tolerance</code> 和 <code>y_tolerance</code> 分别控制横、纵坐标的容差。默认点大小相同。图中按距原点的远近选标签，每个象限最多标出 3 条 Known 通路，全图最多标出 10 个 Unknown 模块。此图未拟合参照。结果表的 <code>alpha</code> 列为 NA，<code>alpha_status</code> 列为 <code>not_requested</code>。</p>
 <p>加入共同参照后，可以查看每条通路高出或低于其期望关联的幅度。</p>
@@ -357,7 +357,7 @@ save_view(view, &quot;alloplot_allocation&quot;)</code></pre>
   alpha = TRUE, control_total_load = TRUE, size_by = &quot;abs_alpha&quot;,
   label_format = &quot;pretty&quot;, output = &quot;both&quot;)
 print(alpha_view$plot)
-save_view(alpha_view, &quot;alloplot_alpha&quot;)</code></pre>
+save_view(alpha_view, &quot;market_alpha&quot;)</code></pre>
 <p>横轴仍为 ΔShare。纵轴给出校正后 Activity 的观测关联超出期望的量，即 <strong>α = Cliff’s δ − E(ΔShare)</strong>。α 为正时，观测关联高于参照在该 ΔShare 下给出的期望值，为负时则低于期望值。点的颜色区分各个象限和边界带，<code>size_by="abs_alpha"</code> 将点大小与 α 的绝对值对应起来。超额收益 α 是点估计，不带 P 值。</p>
 <p><code>ps_market_plot(alpha = TRUE)</code> 用本次比较中横纵坐标均为有限值、且满足支持条件的全部 Known 通路拟合一条共同参照曲线。评估其中一条通路时，共同参照里也包含这条通路自己的点，彼此高度相关的通路仍保留在参照中。</p>
 <p>在两组比较中，<code>dShare</code> 是比较组减参照组的平均 Share 差，单位为百分点。在每个样本内，市场图用全部 Known 通路 Activity 之和作分母，计算每条 Known 通路和每个 Unknown 模块的百分比。<code>dStrength</code> 是校正后 Activity 的 Cliff’s δ，<code>market_expected</code> 是共同参照在该 ΔShare 下的期望值 E。Cliff’s δ 减去 E 即为 α。参照曲线的拟合度以观测值与拟合值之间的相关系数平方表示。</p>
@@ -366,11 +366,11 @@ save_view(alpha_view, &quot;alloplot_alpha&quot;)</code></pre>
 <p>当<a href="10-glossary.html#load">总 Known 负荷</a>保持恒定时，负载校正状态会记为 <code>not_needed_constant_load</code>。</p>
 <p>α 图显示具有有限 α 估计值的 Known 通路。Unknown 模块仍列在表中，α 为缺失值，状态说明它们不属于 α 的计算对象。解读通路时请查看表中的状态列，它区分了位于边界的点与缺少有效估计的点。象限表示通路在本次比较中的位置。</p>
 <p>直接用保存的 α 结果调整标签、点大小或配色。</p>
-<pre class="r"><code>saved_alpha &lt;- readRDS(file.path(figure_folder, &quot;alloplot_alpha.rds&quot;))
+<pre class="r"><code>saved_alpha &lt;- readRDS(file.path(figure_folder, &quot;market_alpha.rds&quot;))
 redrawn &lt;- ps_market_plot(saved_alpha, label_format = &quot;pretty&quot;,
   size_by = &quot;abs_alpha&quot;, top_per_quadrant = 2, output = &quot;both&quot;)
 print(redrawn$plot)
-save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
+save_view(redrawn, &quot;market_alpha_redraw&quot;)</code></pre>
 </details>
 <details class="reference-topic">
 <summary><h2 id="9-可选函数">9. 可选函数</h2></summary>
@@ -397,7 +397,7 @@ save_view(redrawn, &quot;alloplot_alpha_redraw&quot;)</code></pre>
 </ul>
 <p><strong>绘制已保存的结果。</strong></p>
 <ul>
-<li><code>ps_share_stack_plot()</code> 根据已保存的结果绘制堆叠汇总图。默认计算 Known Share 组均值时排除无法估计 Share 的样本，并在图注中标明受影响组的有效样本数。单独的 Unknown 面板使用已保存的总输入百分比。<code>ps_overview_plot(type = "composition")</code> 绘制组成图。如果返回的 <code>p</code> 是列表，请取出其中一张图（如 <code>p$allpath</code>）再显示或保存。</li>
+<li><code>ps_share_stack_plot()</code> 按组汇总 Share。已知通路超过 50 条时默认用分组条形图，否则用堆叠图。可用 <code>display = "ledger"</code> 或 <code>display = "stack"</code> 指定图型。默认计算 Known Share 组均值时排除无法估计 Share 的样本，并在图注中标明受影响组的有效样本数。单独的 Unknown 面板使用已保存的总输入百分比。<code>ps_overview_plot(type = "composition")</code> 绘制组成图。如果返回的 <code>p</code> 是列表，请取出其中一张图（如 <code>p$allpath</code>）再显示或保存。</li>
 <li>只有坐标表时，可用 <code>ps_render_market(view = "quadrant")</code> 画四象限图。若原图边界带不同于默认值（横纵轴各 0.01），用 <code>x_tolerance</code> 和 <code>y_tolerance</code> 传入原值。显式指定的匹配颜色优先于高亮。用默认配色时，高亮优先于象限色。若保留了原市场结果对象，使用 <code>ps_market_plot(saved_result)</code> 重绘。</li>
 <li><code>ps_pathway_corr_plot()</code> 以数值矩阵为输入，绘制通路间的相关性矩阵。若要考察已拟合程序与表型的关联，请使用 <code>ps_phenotype_plot()</code>。</li>
 </ul>
@@ -462,7 +462,7 @@ attr(p, &quot;ps_spatial_info&quot;)</code></pre>
 <summary><h2 id="12-可选-umap-适配器外部-seurat-图形">12. 可选 UMAP 适配器：外部 Seurat 图形</h2></summary>
 <p><a id="tutorial-section-13"></a> <a id="12-optional-umap-adapter-external-seurat-graphics"></a> <a id="12-可选-umap明确使用外部-seurat-绘图"></a></p>
 <p>下面的 UMAP 图使用 Seurat 的坐标和绘图函数。如果你已有保留了 Seurat 对象的单细胞拟合结果，<strong>并且已经计算好 UMAP</strong>，下面的代码会调用公开的 Seurat 函数，将单个 Activity 评分与细胞精确对齐，并作为一列添加到对象副本中。绘图沿用已有拟合和 UMAP 坐标。</p>
-<p>先在 R Console 运行 <code>names(psobj$seurat@reductions)</code>。结果里有 <code>"umap"</code> 时继续下方代码。第 07 章的 PBMC3k 拟合未计算 UMAP，可按<a href="22-single-cell-visualization.html">第 22 章的绘图脚本路线</a>使用固定坐标。</p>
+<p>先在 R Console 运行 <code>names(psobj$seurat@reductions)</code>。结果里有 <code>"umap"</code> 时继续下方代码。<a href="../../reader_stage/docs/zh/07-single-cell-10x.html">PBMC3k 练习</a>的拟合未计算 UMAP，可按<a href="22-single-cell-visualization.html">第 22 章的绘图脚本路线</a>使用固定坐标。</p>
 <pre class="r"><code>seurat_view &lt;- psobj$seurat
 
 # 按细胞条形码匹配通路 Activity 与 UMAP 坐标
@@ -515,7 +515,7 @@ ggplot2::ggsave(file.path(figure_folder, &quot;seurat_umap_activity.png&quot;), 
 </tr>
 <tr>
 <td>通路 delta 图</td>
-<td><code>measure="activity"</code>，隐式选择通路时用 <code>top_n=12</code>，<code>plot_type="boxplot"/"violin"</code>，<code>point_alpha=.55</code>（设为 0 可隐藏点），<code>ncol=min(3, pathways)</code>，<code>title</code>、<code>palette</code>、<code>paired_by</code>，无检验标签</td>
+<td><code>measure="activity"</code>，隐式选择通路时用 <code>top_n=12</code>，<code>plot_type="boxplot"/"violin"</code>，<code>point_alpha=.55</code>（设为 0 可隐藏点），<code>ncol=min(3, pathways)</code>，<code>title</code>、<code>palette</code>、<code>paired_by</code>，默认 <code>test="none"</code>。只有一个比较组时可选 <code>"wilcoxon"</code>、<code>"welch_t"</code> 或 <code>"limma"</code>，默认 <code>use_fdr=FALSE</code></td>
 </tr>
 <tr>
 <td>基因推断</td>
@@ -561,6 +561,7 @@ if (is.null(width)) width &lt;- 9
 if (is.null(height)) height &lt;- 7
 ggplot2::ggsave(file.path(figure_folder, &quot;figure.pdf&quot;), plot = p,
   device = grDevices::cairo_pdf, width = width, height = height)</code></pre>
+<p>Windows 下若中文组名显示为方框，可在 <code>ggsave()</code> 里加上 <code>family = "Microsoft YaHei"</code>。</p>
 <p>对于通路图和空间图，直接从返回的 ggplot 对象 <code>p</code> 开始，跳过第一行即可。PNG 是默认的便携格式，导出 PDF 时则可能需要可用的 Cairo 和字体配置。</p>
 <table>
 <colgroup>

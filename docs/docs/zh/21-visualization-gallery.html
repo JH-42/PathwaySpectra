@@ -54,7 +54,7 @@
 </details>
 <p><a id="prepare"></a> <a id="prepare-variables-and-inputs"></a> <a id="载入用于示例的结果"></a> <a id="准备变量与输入"></a></p>
 <h2 id="载入论文拟合">载入论文拟合</h2>
-<p>运行第 13 章后，把绘图脚本下载到同一工作目录。脚本需要 <code>ragg</code> 和 <code>fgsea</code>。先安装缺少的包，再运行绘图代码。</p>
+<p>运行<a href="13-real-data-workflow.html">Riaz 教程</a>后，把绘图脚本下载到同一工作目录。脚本需要 <code>ragg</code> 和 <code>fgsea</code>。先安装缺少的包，再运行绘图代码。</p>
 <p><a href="13-real-data-workflow.html#riaz-paper">第 13 章论文流程</a> · <a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz 绘图脚本</a></p>
 <pre class="r"><code>if (!requireNamespace(&quot;ragg&quot;, quietly = TRUE)) install.packages(&quot;ragg&quot;)
 if (!requireNamespace(&quot;fgsea&quot;, quietly = TRUE))
@@ -252,7 +252,7 @@ rownames(paired_metadata) &lt;- paired_metadata$sample_id</code></pre>
 11 · IFN-γ 响应通路各基因的组间表达差异
 </summary>
 <p><img src="../../assets/riaz_paper/walkthrough/gene_lollipop.png" alt="IFN-γ 响应通路各基因的组间表达差异" width="581"></p>
-<p>先找两组平均表达量相差最大的基因。正值表示应答组更高，负值表示未应答组更高。</p>
+<p>图中显示前 12 个基因。按 Wilcoxon 原始 P 值从小到大排列，P 值相同时，平均表达差的绝对值越大越靠前。正值表示应答组更高，负值表示未应答组更高。</p>
 <pre class="r"><code>gene_markers &lt;- ps_find_markers(psobj, metadata, group.by = &quot;response&quot;,
   group.1 = &quot;R&quot;, group.2 = &quot;N&quot;, method = &quot;wilcoxon&quot;,
   pathway = pathway_id, wilcoxon_exact = FALSE)
@@ -312,7 +312,7 @@ market$plot</code></pre>
 <summary>
 16 · 突出显示与预期相差最大的通路
 </summary>
-<p>用第 13 章的结果重画图 15。点越大，实际关联与预期相差越大。零线上方高于预期（α &gt; 0），下方低于预期（α &lt; 0）。</p>
+<p>用<a href="13-real-data-workflow.html">Riaz 教程</a>的结果重画图 15。点越大，实际关联与预期相差越大。零线上方高于预期（α &gt; 0），下方低于预期（α &lt; 0）。</p>
 <pre class="r"><code>market &lt;- readRDS(file.path(&quot;riaz_paper_output&quot;, &quot;riaz_market.rds&quot;))
 PathwaySpectra::ps_market_plot(market, size_by = &quot;abs_alpha&quot;)</code></pre>
 <p><a href="13-real-data-workflow.html#riaz-paper">Riaz 论文案例与下载</a> · <a href="#tutorial-page-toc">返回目录</a></p>
@@ -426,7 +426,7 @@ ps_gsea(psobj, gene_sets, pathway = unknown_id)$plot</code></pre>
 <p><a href="29-condition-cost.html">查看 TNF-α 和 LY294002 两个例子</a>。左图看通路排名，右图找贡献最大的基因。</p>
 <p><a id="coverage"></a> <a id="export"></a> <a id="batch-reproduction-and-source-data"></a> <a id="批量复现和源表"></a></p>
 <h2 id="批量复现与源数据">批量复现与源数据</h2>
-<p>在第 13 章的工作目录运行 Riaz 绘图脚本。绘制配对图和空间图时，请用另一个图库脚本分别读入两项分析保存的拟合结果。</p>
+<p>在<a href="13-real-data-workflow.html">Riaz 教程</a>的工作目录运行 Riaz 绘图脚本。绘制配对图和空间图时，请用另一个图库脚本分别读入两项分析保存的拟合结果。</p>
 <p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Riaz 绘图脚本</a> · <a href="../../scripts/render_native_gallery.R">配对与空间图库脚本</a></p>
 <p>如只需图 21–23，将下载的 <code>render_native_gallery.R</code> 和保存的 <code>gallery_paired</code> 文件夹放在当前目录，在终端运行以下命令。</p>
 <pre><code>Rscript --vanilla render_native_gallery.R - gallery_figures gallery_paired</code></pre>

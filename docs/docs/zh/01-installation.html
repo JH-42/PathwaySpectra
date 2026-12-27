@@ -54,7 +54,7 @@ install.packages(c(&quot;BiocManager&quot;, &quot;remotes&quot;))
 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE)
 library(PathwaySpectra)
 packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
-<aside>最后一行显示 <code>1.1.1</code>，就可以<a href="../../articles/quick-bulk-zh.html"><strong>用弹窗画出第一张图</strong></a>。首次使用 Hallmark 可能需要联网。</aside>
+<aside>最后一行显示 <code>1.1.2</code>，就可以<a href="../../articles/quick-bulk-zh.html"><strong>用弹窗画出第一张图</strong></a>。首次使用 Hallmark 可能需要联网。</aside>
 <details>
 <summary>在哪里输入代码？RStudio 和 R Console</summary>
 <p><a id="tutorial-section-05"></a> <a id="optional-install-rstudio"></a></p>
@@ -124,7 +124,7 @@ packageVersion(&quot;PathwaySpectra&quot;)</code></pre>
 <img src="../../assets/getting_started_ui/03_file_choose.png" alt="从 R Console 打开的文件选择器" />
 <figcaption aria-hidden="true">从 R Console 打开的文件选择器</figcaption>
 </figure>
-<p>截图展示的是分析时选择表达表的界面。使用本地源码包安装时，请在同一个文件选择器里选择下载的 <code>PathwaySpectra_1.1.1.tar.gz</code>。</p>
+<p>截图展示的是分析时选择表达表的界面。使用本地源码包安装时，请在同一个文件选择器里选择下载的 <code>PathwaySpectra_1.1.2.tar.gz</code>。</p>
 <figure>
 <img src="../../assets/getting_started_ui/04_r_console_zh.png" alt="启动时的 R Console" />
 <figcaption aria-hidden="true">启动时的 R Console</figcaption>
@@ -206,7 +206,7 @@ R 版本要求
 <details>
 <summary>R 版本、原始计数和 Hallmark 基因集</summary>
 <p>处理原始计数需要 <code>edgeR</code>。</p>
-<p>首次调用 <code>hallmark</code> 预设时，msigdbr 可能需要联网下载基因集。<a href="../../articles/home-zh.html#example-hallmark-sets">首页示例</a>提供固定版本。不同版本中的部分基因名有更新，例如 <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 改为 RIGI</a>。在我们复核的例子中，排名靠前的通路基本一致。α 接近 0 的通路可能因数值略有变化而变号或换象限。</p>
+<p>首次调用 <code>hallmark</code> 预设时，msigdbr 可能需要联网下载基因集。<a href="../../articles/home-zh.html#example-hallmark-sets">首页的 Riaz 示例</a>提供固定版本。不同版本中的部分基因名有更新，例如 <a href="https://www.ncbi.nlm.nih.gov/gene/23586">DDX58 改为 RIGI</a>。基因集更新可能影响拟合结果。复现时请使用同一份基因集文件。</p>
 </details>
 <p><a id="source-backup"></a></p>
 <a id="optional-install-a-local-source-package"></a>
@@ -214,7 +214,7 @@ R 版本要求
 <summary>
 从本地源码包安装
 </summary>
-<p>下载<a href="../../dist/PathwaySpectra_1.1.1.tar.gz" download>源码包</a>，保留 <code>.tar.gz</code>。如果已解压离线教程，在 <code>docs/dist</code> 中选择该文件。</p>
+<p>下载<a href="../../dist/PathwaySpectra_1.1.2.tar.gz" download>源码包</a>，保留 <code>.tar.gz</code>。如果已解压离线教程，在 <code>docs/dist</code> 中选择该文件。</p>
 <p>安装需要上面的编译工具。缺少依赖时，R 会尝试联网下载。</p>
 
 <pre class="r"><code>options(repos = c(CRAN = &quot;https://cloud.r-project.org&quot;))
@@ -242,13 +242,12 @@ sessionInfo()</code></pre>
 <p><a id="tutorial-section-02"></a> <a id="agent-setup-copy-this-request"></a> <a id="让-agent-帮你装复制这段话"></a></p>
 <h2 id="ai-配置复制下方请求">AI 配置：复制下方请求</h2>
 <p>把本页和下方请求一起发给能运行 R 的本地助手。</p>
-<pre class="text"><code>我没有编程基础。先检查执行电脑是否安装了 R/Rscript。按我提供的
-安装页，从官方 R/CRAN/Bioconductor 来源安装缺失的 R 和依赖，
+<pre class="text"><code>我没有编程基础。请先检查这台电脑有没有安装 R 和 Rscript。
+请按我提供的安装指南，从 R 官网、CRAN 或 Bioconductor 安装缺少的 R 或依赖包。
 再用 BiocManager::install(c(&quot;JH-42/PathwaySpectra&quot;, &quot;edgeR&quot;), ask = FALSE, update = FALSE) 安装 PathwaySpectra。
 如果打不开安装说明，请向我要一份。若安装器需要手动操作，请告诉我。安装后核对
 library(PathwaySpectra)、packageVersion(&quot;PathwaySpectra&quot;)、
-find.package(&quot;PathwaySpectra&quot;) 和 sessionInfo()。失败就记录真实错误，
-不要在安装失败后继续宣称分析成功。</code></pre>
+find.package(&quot;PathwaySpectra&quot;) 和 sessionInfo()。如有报错，请在开始分析前告诉我。</code></pre>
 <p>已有兼容的 R 可直接使用。</p>
 </details>
 <details>

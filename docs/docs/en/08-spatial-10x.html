@@ -15,9 +15,9 @@ psobj &lt;- ps_fit_spatial(spatial, gene_sets = &quot;hallmark&quot;, species = 
 
 # Plot the pathway across the tissue
 ps_spatial_plot(psobj, pathway = ps_pathways(psobj, &quot;known&quot;)[[1]], measure = &quot;known_share&quot;)</code></pre>
-<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="Pathway Share in the breast A1 section" width="647"></p>
+<p><img src="../../assets/tenx/breast_A1_known_share.png" alt="Adipogenesis Share in the breast A1 section" width="647"></p>
 <p><a href="../../assets/tenx/breast_A1_plotted_known_share.csv.gz">Plot data (CSV.gz)</a></p>
-<p>Each point represents a spot. Its color shows Share, the percentage of total Known pathway Activity in that spot contributed by the selected pathway.</p>
+<p>Each point represents a spot. Its color shows Share, the percentage of total Known pathway Activity in that spot contributed by the selected pathway. This example shows Adipogenesis, the first Known pathway in the list. Choose another name from <code>ps_pathways(psobj, "known")</code> to change pathways.</p>
 <details>
 <summary>
 Prepare the input files and run the full analysis

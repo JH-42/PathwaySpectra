@@ -79,7 +79,7 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <a id="tutorial-section-06"></a>
 <a id="3-fit-once-and-save-results"></a>
 <h2 id="paper-fit-plots">More plots from the saved Riaz fit</h2>
-<p>Install fgsea first with <code>BiocManager::install("fgsea", ask = FALSE, update = FALSE)</code>. Download the plotting script to the same folder as the three inputs above. With that folder still open in RStudio, open the plotting script and click <strong>Source</strong>. It uses the fit saved in <code>riaz_paper_output</code> and writes figures and tables to <code>riaz_paper_output/walkthrough</code>.</p>
+<p>Install fgsea and ragg first with <code>BiocManager::install(c("fgsea", "ragg"), ask = FALSE, update = FALSE)</code>. Download the plotting script to the same folder as the three inputs above. With that folder still open in RStudio, open the plotting script and click <strong>Source</strong>. It uses the fit saved in <code>riaz_paper_output</code> and writes figures and tables to <code>riaz_paper_output/walkthrough</code>.</p>
 <p><a href="../../scripts/plot_riaz_paper_walkthrough.R">Plotting script</a> · <a href="21-visualization-gallery.html#riaz-paper">Visualization gallery</a> · <a href="16-full-reproduction.html">Paired vaccination samples</a></p>
 <a id="tutorial-section-07"></a>
 <a id="4-start-with-phenotype-heatmaps"></a>
@@ -102,8 +102,8 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <p><img src="../../assets/riaz_paper/walkthrough/riaz_cyt_activity.png" alt="Spearman correlation between pathway Activity and the cytolytic score" width="623"></p>
 <p><strong>Spearman correlation between pathway Activity and the cytolytic score.</strong> Compare patient ranks. Patients with higher cytolytic scores tended to have higher IFN-γ response Activity (ρ = 0.790).</p>
 <p><a href="../../assets/riaz_paper/walkthrough/phenotype_continuous_spearman_table.csv">Source table</a></p>
-<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to known pathways and unknown modules" width="432"></p>
-<p>Compare matching colors in responders and nonresponders. Known pathways and unknown modules together account for 100% of each bar.</p>
+<p><img src="../../assets/riaz_paper/walkthrough/composition.png" alt="Expression assigned to Known pathways and Unknown modules" width="432"></p>
+<p>Compare matching colors in responders and nonresponders. Known pathways and Unknown modules together account for 100% of each bar.</p>
 <p><a href="../../assets/riaz_paper/walkthrough/composition_table.csv">Source table</a></p>
 <a id="tutorial-section-08"></a>
 <a id="5-follow-the-chosen-ifn-γ-program-down-to-its-genes"></a>
@@ -116,6 +116,7 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <p><img src="../../assets/riaz_paper/walkthrough/pathway_delta_box.png" alt="IFN-γ response Activity by group (boxplot)" width="581"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/pathway_delta_box_table.csv">Source table</a></p>
 <p><img src="../../assets/riaz_paper/walkthrough/riaz_genes.png" alt="Expression differences for genes in the IFN-γ response pathway" width="581"></p>
+<p>The plot shows the 16 genes with the smallest unadjusted P values. The x-axis shows the difference in mean expression between responders and nonresponders (R minus N).</p>
 <p><a href="../../assets/riaz_paper/walkthrough/gene_lollipop_table.csv">Source table</a></p>
 <p><img src="../../assets/riaz_paper/walkthrough/gene_boxplot.png" alt="CXCL9, CXCL10 and STAT1 expression by response group" width="673"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/gene_boxplot_table.csv">Source table</a></p>
@@ -125,10 +126,10 @@ market &lt;- ps_market_plot(patients, response, group.by = &quot;response&quot;,
 <h3 id="paper-fit-unknown">Unknown modules and enrichment</h3>
 <p>The composition of the Unknown allocation is shown by response group. The enrichment plot ranks the discovery genes by their loadings in the first retained Unknown module.</p>
 <p>The input contained 56,269 genes, of which 29,046 entered the solver. The fit retained eight Unknown modules.</p>
-<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each unknown module" width="432"></p>
+<p><img src="../../assets/riaz_paper/walkthrough/unknown.png" alt="Share of total expression assigned to each Unknown module" width="432"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/unknown_table.csv">Source table</a></p>
 <p>MYC Targets V1 ranked first for Unknown_Core_001 (NES +1.692, BH q = 1.66 × 10⁻²²).</p>
-<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in unknown module 1" width="663"></p>
+<p><img src="../../assets/riaz_paper/walkthrough/gsea_unknown.png" alt="Pathway enrichment in Unknown module 1" width="663"></p>
 <p><a href="../../assets/riaz_paper/walkthrough/gsea_unknown_table.csv">Source table</a></p>
 <a id="tutorial-section-10"></a>
 <a id="what-to-open-when-its-done"></a>

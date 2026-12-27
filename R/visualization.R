@@ -1,3 +1,7 @@
+##############################################
+############## Program overview ##############
+##############################################
+
 #' Plot pathway composition or retained Unknown modules
 #'
 #' @param psobj A `psobj`.
@@ -128,11 +132,9 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
       Unknown_total = "#7C7D82"
     )
     displayed_known <- intersect(top_known, plot_components)
-    known_colors <- unique(c("#C0553C", "#345F9C", "#4C9A5C", "#94588F", "#B0813E",
-                             "#1E8E9E", .ps_palette_sets$color1))
-    known_pal <- .ps_ph_palette_for(displayed_known, palette, default = stats::setNames(
-      rep_len(known_colors, length(displayed_known)), displayed_known
-    ))
+    default <- rep_len(.ps_known_colors, length(displayed_known))
+    known_pal <- .ps_ph_palette_for(displayed_known, palette,
+                                    default = stats::setNames(default, displayed_known))
     reserved_levels <- intersect(names(reserved), plot_components)
     reserved_pal <- reserved[reserved_levels]
     if (!is.null(palette) && !.ps_ph_is_catalog_palette(palette) &&
@@ -152,7 +154,7 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
       ggplot2::scale_x_discrete(expand = ggplot2::expansion(add = .65)) +
       ggplot2::coord_cartesian(ylim = c(0, 100)) +
       ggplot2::labs(
-        x = NULL, y = "Allocation within Known programs and Unknown modules (%)", fill = NULL,
+        x = NULL, y = "Allocation within Known programs\nand Unknown modules (%)", fill = NULL,
         title = dots$title %||% "Program composition"
       ) + .ps_ph_plot_theme()
     if (!length(plot_components)) {
@@ -203,6 +205,11 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
 .ps_po_stack_layout <- function(p, type, groups, base_height) {
   recommended_height <- .75 * base_height
   width <- .625 * max(2L, groups)
+  label_width <- max(0L, nchar(as.character(p$data$group), type = "width"), na.rm = TRUE)
+  if (label_width > 10L) {
+    recommended_height <- recommended_height + .06 * label_width
+    p <- p + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1))
+  }
   p$facet <- ggplot2::ggproto(NULL, .ps_stack_facet, panel_inches = width,
                              recommended_height = recommended_height)
   base_legend <- ggplot2::guide_legend(ncol = 1, byrow = FALSE,
@@ -248,10 +255,19 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
   }, add = TRUE, after = FALSE)
   gt <- ggplot2::ggplotGrob(p)
   p$facet$outer_height <- grid::convertHeight(sum(gt$heights), "inches", valueOnly = TRUE)
+  # Rotated CJK labels can be taller on the export device.
+  wide <- nchar(as.character(p$data$group), type = "width") > nchar(as.character(p$data$group))
+  if (label_width > 10L && any(wide, na.rm = TRUE)) {
+    p$facet$outer_height <- p$facet$outer_height + .015 * label_width
+  }
   attr(p, "ps_recommended_width_in") <- grid::convertWidth(sum(gt$widths),
     "inches", valueOnly = TRUE) + .06
   p
 }
+
+####################################################
+############## Phenotype associations ##############
+####################################################
 
 #' Plot pathways associated with a phenotype
 #'
@@ -283,9 +299,11 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
 #' heatmap only.
 #' @return A heatmap, a complete association table, or `list(plot, table)`.
 #'   Eligible bulk or sample-level pseudobulk units receive p/q values.
-#'   If a recorded or supplied sample or patient ID repeats across units,
-#'   associations are descriptive only. For bulk profiles identified only by column labels, the
-#'   table records `bulk_independence_assumed_from_input` as the basis for testing.
+#'   Associations are descriptive only if a sample, patient or donor ID is
+#'   missing or repeated among units with a usable phenotype. See
+#'   [ps_find_markers()] for recognized ID columns. For bulk profiles with
+#'   only column labels, the table records
+#'   `bulk_independence_assumed_from_input` as the basis for testing.
 #' @export
 #' @examples
 #' if (interactive() && requireNamespace("edgeR", quietly = TRUE)) {
@@ -363,8 +381,20 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
   features <- c(known, unknown)
   if (!length(features)) stop("No estimable Known programs or Unknown modules.")
   matrix <- matrix[, features, drop = FALSE]
-  phenotype_raw <- meta[[group.by]]
-  independent <- .ps_iu_check_inference_units(psobj, meta)
+  phenotype <- meta[[group.by]]
+  if (phenotype_type == "continuous" && !is.numeric(phenotype)) {
+    stop("phenotype_type='continuous' requires a numeric metadata column.",
+         call. = FALSE)
+  }
+  valid <- if (phenotype_type == "continuous") {
+    is.finite(phenotype)
+  } else {
+    labels <- as.character(phenotype)
+    !is.na(labels) & nzchar(trimws(labels))
+  }
+  phenotype <- phenotype[valid]
+  matrix <- matrix[valid, , drop = FALSE]
+  independent <- .ps_ph_check_units(psobj, meta[valid, , drop = FALSE], metadata)
 
   cohen_d <- function(x1, x0) {
     .ps_es_standardized_effect(x0, x1, FALSE, compute_interval = FALSE)$cohens_d
@@ -390,30 +420,25 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
   }
 
   if (phenotype_type == "continuous") {
-    if (!is.numeric(phenotype_raw)) {
-      stop("phenotype_type='continuous' requires a numeric metadata column.",
-           call. = FALSE)
-    }
     rows <- lapply(features, function(feature) {
-      ok <- is.finite(matrix[, feature]) & is.finite(phenotype_raw)
-      defined <- sum(ok) >= 2L && length(unique(phenotype_raw[ok])) >= 2L &&
+      ok <- is.finite(matrix[, feature])
+      defined <- sum(ok) >= 2L && length(unique(phenotype[ok])) >= 2L &&
         length(unique(matrix[ok, feature])) >= 2L
       testable <- defined && independent$eligible && sum(ok) >= 3L
-      association_row(feature, group.by, matrix[ok, feature], phenotype_raw[ok],
+      association_row(feature, group.by, matrix[ok, feature], phenotype[ok],
                       defined, testable, sum(ok), NA_integer_)
     })
   } else {
-    phenotype <- as.character(phenotype_raw)
-    phenotype_levels <- if (is.factor(phenotype_raw)) {
-      base::levels(phenotype_raw)[base::levels(phenotype_raw) %in%
-        phenotype[!is.na(phenotype) & nzchar(phenotype)]]
-    } else unique(phenotype[!is.na(phenotype) & nzchar(phenotype)])
+    phenotype_levels <- if (is.factor(phenotype)) {
+      levels(droplevels(phenotype))
+    } else unique(as.character(phenotype))
+    phenotype <- as.character(phenotype)
     if (length(phenotype_levels) < 2L) {
       stop("categorical phenotype needs at least two levels.", call. = FALSE)
     }
     rows <- unlist(lapply(features, function(feature) {
       lapply(phenotype_levels, function(level) {
-        ok <- is.finite(matrix[, feature]) & !is.na(phenotype) & nzchar(phenotype)
+        ok <- is.finite(matrix[, feature])
         binary <- as.numeric(phenotype == level)
         n_level <- sum(ok & binary == 1)
         n_other <- sum(ok & binary == 0)
@@ -541,17 +566,23 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
         labels = .ps_ph_format_number,
         guide = ggplot2::guide_colourbar(barwidth = grid::unit(30, "mm"))
       ) +
-      ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names) +
-      ggplot2::scale_x_discrete(labels = level_labels) +
+      ggplot2::scale_y_discrete(labels = .ps_ph_pathway_labels) +
+      ggplot2::scale_x_discrete(labels = .ps_ph_wrap_labels(level_labels, 34L)) +
       ggplot2::labs(x = NULL, y = NULL,
                     title = dots$title %||% paste(measure_label, "and", trait_label),
                     subtitle = subtitle) + .ps_ph_plot_theme() +
-      ggplot2::theme(legend.box.spacing = grid::unit(.8, "mm"))
+      ggplot2::theme(plot.title.position = "plot", legend.location = "plot",
+                     legend.title = ggplot2::element_text(margin = ggplot2::margin(r = 8)),
+                     legend.box.spacing = grid::unit(.8, "mm"))
 
   }
   attr(p, "ps_data") <- tab
   .ps_ph_return_plot(p, tab, output)
 }
+
+#################################################
+############## Pathway comparisons ##############
+#################################################
 
 #' Compare fitted pathways
 #'
@@ -603,6 +634,8 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
 #' @details Paired difference plots show comparison observations relative to each pair's reference.
 #' The horizontal line marks zero. The reference observations remain in the returned data.
 #' Unpaired plots retain the distribution around the reference-group mean.
+#' For unpaired tests, sample and donor IDs must be complete and unique
+#' in the compared groups. See [ps_find_markers()] for recognized ID columns.
 #' Delta plots are descriptive by default. For one comparison group, use
 #' `test = "wilcoxon"`, `"welch_t"` or `"limma"` to test the original values
 #' before centering. Use at least two independent samples per group or three
@@ -710,12 +743,17 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
   if (!is.logical(use_fdr) || length(use_fdr) != 1L || is.na(use_fdr)) {
     stop("use_fdr must be TRUE or FALSE.", call. = FALSE)
   }
+  selected <- meta[[group]] %in% c(reference, comparison)
+  if (!is.null(paired_by)) {
+    .ps_iu_check_pair_ids(meta[[paired_by]][selected])
+  }
   if (test != "none") {
     if (length(comparison) != 1L) {
       stop("Choose one comparison group for testing or set test='none'.", call. = FALSE)
     }
-    qualification <- .ps_iu_check_inference_units(
-      psobj, meta, group, reference, comparison, paired_by
+    qualification <- .ps_ph_check_units(
+      psobj, meta[selected, , drop = FALSE], metadata, group,
+      reference, comparison, paired_by
     )
     if (!qualification$eligible) {
       stop("Pathway inference requires independent analysis units: ",
@@ -783,6 +821,8 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     )
     tab$direction_group <- ifelse(tab$plot_delta == 0, "No difference",
                                   ifelse(tab$plot_delta > 0, comparison, reference))
+    tab$direction <- ifelse(tab$plot_delta == 0, "No difference",
+                            paste("Higher in", tab$direction_group))
     effect_symbol <- if (tab$display_effect_metric[1] == "hedges_g") "g" else "d"
     tab$display_label <- if (diff_stat == "median") {
       ifelse(is.finite(tab$plot_delta), .ps_ph_format_fixed(tab$plot_delta), "NE")
@@ -808,16 +848,20 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     plot_tab$direction_group <- colours$direction
     colour_labels <- colours$labels
     threshold_name <- if (use_fdr) "BH q" else "unadjusted p"
-    subtitle <- paste(comparison, "\u2212", reference)
-    if (!is.null(test_label)) subtitle <- paste(subtitle, test_label, sep = ", ")
-    if (test != "none") subtitle <- paste(subtitle, threshold_name, sep = ", ")
+    contrast_label <- paste(comparison, "\u2212", reference)
     effect_name <- if (tab$display_effect_metric[1L] == "hedges_g") "Hedges' g" else "Cohen's d"
     if (!is.null(paired_by)) effect_name <- paste("paired", effect_name)
-    if (diff_stat == "mean") subtitle <- paste(subtitle, effect_name, sep = ", ")
+    details <- c(test_label, if (test != "none") threshold_name,
+                 if (diff_stat == "mean") effect_name)
+    subtitle <- paste(c(contrast_label, details), collapse = ", ")
+    if (length(details) && nchar(subtitle, type = "width") > 70L) {
+      subtitle <- paste(.ps_ph_wrap_labels(contrast_label, 65L),
+                        paste(details, collapse = ", "), sep = "\n")
+    }
     labels <- plot_tab
     delta_range <- range(c(0, labels$plot_delta), finite = TRUE)
-    label_gap <- .06 * diff(delta_range)
-    if (label_gap == 0) label_gap <- .06
+    label_gap <- .10 * diff(delta_range)
+    if (label_gap == 0) label_gap <- .10
     labels$.ps_label_x <- labels$plot_delta + ifelse(labels$plot_delta < 0, -label_gap, label_gap)
     labels$.ps_hjust <- ifelse(labels$plot_delta < 0, 1, 0)
     labels$.ps_effect <- gsub("-", "\u2212", labels$display_label, fixed = TRUE)
@@ -829,7 +873,9 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
                     not_evaluable = "Not evaluable", effect_only = "Effect size only")
 
     opacity <- if (test == "none") ifelse(is.finite(plot_tab$plot_delta), 1, .14) else NULL
-    group_key_rows <- if (is.null(paired_by)) 1L else 2L
+    dense <- nrow(plot_tab) > 8L
+    label_width <- if (dense) 65L else 25L
+    pathway_labels <- .ps_ph_pathway_labels(levels(plot_tab$pathway), label_width)
     p <- ggplot2::ggplot(
       plot_tab, ggplot2::aes(x = .data$plot_delta, y = .data$pathway)
     ) +
@@ -856,29 +902,37 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
       ggplot2::scale_colour_manual(
         values = pal, labels = colour_labels, name = NULL,
         guide = if (direction_guide == "legend") ggplot2::guide_legend(
-          order = 1, nrow = group_key_rows, override.aes = list(size = 2.5, alpha = 1)) else "none") +
+          order = 1, nrow = .ps_ph_legend_rows(reference, comparison),
+          override.aes = list(size = 2.5, alpha = 1)) else "none") +
       { if (test != "none") ggplot2::scale_alpha_manual(
         values = c(significant = 1, not_significant = alpha_non_sig,
                    not_evaluable = .14, effect_only = 1), labels = sig_labels,
-        guide = ggplot2::guide_legend(order = 2, nrow = group_key_rows, override.aes = list(size = 2.5))
+        guide = ggplot2::guide_legend(order = 2, nrow = 1L, override.aes = list(size = 2.5))
       ) } +
       ggplot2::scale_size_continuous(name = paste0("|", measure_label, " difference|"), range = c(2, 5),
-        breaks = .ps_ph_size_legend_breaks,
+        breaks = .ps_ph_size_legend_breaks, labels = .ps_ph_size_labels,
         limits = if (all(plot_tab$point_size == 0)) c(0, 1) else NULL,
         guide = ggplot2::guide_legend(order = 3, nrow = 1)) +
-      ggplot2::scale_y_discrete(labels = .ps_ph_short_component_names) +
+      ggplot2::scale_y_discrete(labels = pathway_labels) +
       ggplot2::scale_x_continuous(labels = .ps_ph_format_number,
-                                 expand = ggplot2::expansion(mult = c(if (delta_range[1L] < 0) .30 else .06,
-                                                                      if (any(labels$plot_delta >= 0, na.rm = TRUE)) .30 else .06))) +
+                                 expand = ggplot2::expansion(mult = c(if (delta_range[1L] < 0) .48 else .06,
+                                                                      if (any(labels$plot_delta >= 0, na.rm = TRUE)) .48 else .06))) +
       ggplot2::labs(
         x = if (is_share) share_axis else paste0("\u0394Activity (", diff_stat, ")"),
         y = NULL, alpha = NULL,
         title = dots$title %||% paste("Differences in pathway", measure_label),
         subtitle = subtitle
       ) + .ps_ph_plot_theme() +
-      ggplot2::theme(legend.box.spacing = grid::unit(.65, "mm"))
+      ggplot2::theme(
+        legend.location = "plot", legend.box = "vertical", legend.box.just = "left",
+        legend.spacing.y = grid::unit(0, "mm"), legend.box.spacing = grid::unit(.65, "mm"),
+        plot.margin = ggplot2::margin(3, 10, 3, 3),
+        plot.title.position = "plot"
+      )
 
+    if (dense) p <- p + ggplot2::theme(axis.text.y = ggplot2::element_text(size = 6, lineheight = .85))
     plot_tab$direction_group[zero] <- "No difference"
+    attr(p, "ps_row_labels") <- pathway_labels
     attr(p, "ps_data") <- tab
     attr(p, "ps_plot_data") <- plot_tab
     attr(p, "ps_incomplete_pairs") <- contrast$incomplete_pairs
@@ -912,11 +966,10 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     stop("ncol must be one positive integer.", call. = FALSE)
   }
   facet_ncol <- as.integer(facet_ncol)
-  facet_labels <- .ps_ph_short_component_names(pathways)
-  facet_labels <- vapply(facet_labels, function(label) {
-    paste(strwrap(gsub("\n", " ", label), width = 22L), collapse = "\n")
-  }, character(1))
-  subtitle <- paste(paste(comparison, collapse = ", "), "\u2212", reference)
+  facet_labels <- .ps_ph_wrap_labels(.ps_ph_short_component_names(pathways),
+                                     if (length(pathways) == 1L) 40L else 22L)
+  contrast <- paste(paste(comparison, collapse = ", "), "\u2212", reference)
+  subtitle <- .ps_ph_wrap_labels(contrast, 50L)
   if (test != "none") {
     tests$test_status <- ifelse(is.finite(tests$p_value), "estimable", "not_evaluable")
     fields <- c("test", "test_detail", "p_value", "q_value", "test_status",
@@ -927,7 +980,7 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     labels <- ifelse(is.finite(value),
                      paste(if (use_fdr) "BH q =" else "p =", .ps_ph_format_pvalue(value)),
                      "Not estimable")
-    subtitle <- paste(subtitle, test_label, sep = ", ")
+    subtitle <- paste(subtitle, test_label, sep = "\n")
     if (length(pathways) == 1L) {
       subtitle <- paste(subtitle, labels, sep = ", ")
     } else {
@@ -989,17 +1042,20 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     labeller = ggplot2::as_labeller(facet_labels)
   )
   relative_to <- if (is.null(paired_by)) paste(reference, "mean") else paste("paired", reference)
+  axis_order <- c(reference, setdiff(delta$group_levels, reference))
   p <- p +
     ggplot2::scale_fill_manual(values = pal, guide = "none") +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
+    ggplot2::scale_x_discrete(limits = function(x) intersect(axis_order, x),
+                              labels = function(x) .ps_ph_wrap_labels(x, 20L)) +
     ggplot2::scale_y_continuous(labels = .ps_ph_format_number) +
     ggplot2::labs(
       x = NULL, y = if (is_share) paste0("\u0394", measure_label, " (pp)") else
-        paste("Activity difference from", relative_to),
+        paste("Activity difference from", .ps_ph_wrap_labels(relative_to, 24L), sep = "\n"),
       title = dots$title %||% if (length(pathways) == 1L) unname(facet_labels[1L]) else
         paste("Pathway", measure_label, "differences"),
       subtitle = subtitle
-    ) + .ps_ph_plot_theme()
+    ) + .ps_ph_plot_theme() + ggplot2::theme(plot.title.position = "plot")
 
   attr(p, "ps_data") <- tab
   attr(p, "ps_plot_data") <- plot_long
@@ -1033,11 +1089,21 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
   values
 }
 
+.ps_ph_size_labels <- function(x) {
+  rounded <- signif(x, 3L)
+  if (anyDuplicated(rounded)) return(scales::label_number()(x))
+  .ps_ph_format_number(rounded)
+}
+
 .ps_ph_effect_layer <- function(geom, mapping, opacity, ...) {
   if (is.null(opacity)) return(geom(mapping, ...))
   mapping$alpha <- NULL
   geom(mapping, alpha = opacity, ...)
 }
+
+################################################################
+############## Group contrasts and paired samples ##############
+################################################################
 
 .ps_pcon_gene_contrast_table <- function(matrix, meta, group, reference, comparison,
                                     paired_by = NULL,
@@ -1223,7 +1289,7 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
 }
 
 .ps_pcon_prepare_paired_units <- function(matrix, groups, pairs) {
-  valid <- !is.na(pairs) & nzchar(pairs)
+  valid <- .ps_u_has_pair_id(pairs)
   matrix <- matrix[valid, , drop = FALSE]
   groups <- groups[valid]
   pairs <- pairs[valid]
@@ -1339,6 +1405,10 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     group_levels = group_levels, incomplete_pairs = incomplete
   )
 }
+
+###############################################
+############## Member gene plots ##############
+###############################################
 
 #' Plot a saved gene contrast within one fitted pathway
 #'
@@ -1507,6 +1577,9 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
     if (type == "boxplot" && label == "fdr") "BH q" else
       if (use_fdr) "BH q" else "unadjusted p"
   subtitle <- if (test == "none") contrast_label else paste(contrast_label, method_label, basis, sep = ", ")
+  if (test != "none" && nchar(subtitle, type = "width") > 70L) {
+    subtitle <- paste(contrast_label, paste(method_label, basis, sep = ", "), sep = "\n")
+  }
   gene_title <- paste(
     strwrap(dots$title %||% paste0("Genes in ", .ps_ph_short_component_names(pathway)), width = 58L),
     collapse = "\n"
@@ -1554,6 +1627,7 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
       ) +
       ggplot2::scale_colour_manual(values = pal, labels = colour_labels,
         guide = if (length(unique(plot_tab$direction)) > 1L) ggplot2::guide_legend(
+          nrow = .ps_ph_legend_rows(reference, comparison),
           override.aes = list(size = 2.5)) else "none") +
       { if (test != "none") ggplot2::scale_alpha_manual(
         values = c(significant = 1, not_significant = .35, not_evaluable = .18, effect_only = 1),
@@ -1562,7 +1636,7 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
                    not_evaluable = "Not evaluable")
       ) } +
       ggplot2::scale_size_continuous(name = paste0("|", effect_name, "|"),
-        range = c(2, 5), breaks = .ps_ph_size_legend_breaks,
+        range = c(2, 5), breaks = .ps_ph_size_legend_breaks, labels = .ps_ph_size_labels,
         limits = if (all(plot_tab$effect_point_size == 0)) c(0, 1) else NULL,
         guide = "legend") +
       ggplot2::geom_vline(
@@ -1575,7 +1649,9 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
         alpha = if (use_fdr) "BH q" else "Unadjusted p",
         title = gene_title, subtitle = subtitle
       ) + .ps_ph_plot_theme() +
-      ggplot2::theme(legend.box.spacing = grid::unit(.65, "mm"))
+      ggplot2::theme(plot.title.position = "plot", legend.location = "plot",
+                     legend.box = "vertical", legend.box.just = "left",
+                     legend.box.spacing = grid::unit(.65, "mm"))
   } else {
     selected_genes <- as.character(plot_tab$gene)
     box <- markers$long[markers$long$feature %in% selected_genes, , drop = FALSE]
@@ -1638,6 +1714,14 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
         title = gene_title, subtitle = subtitle
       ) + .ps_ph_plot_theme() +
       ggplot2::theme(legend.position = "none")
+    label_width <- max(nchar(c(reference, comparison), type = "width"))
+    if (label_width > 8L) {
+      angle <- if (label_width > 13L) 90 else 65
+      p <- p + ggplot2::theme(
+        axis.text.x = ggplot2::element_text(angle = angle, hjust = 1)
+      )
+      attr(p, "ps_group_label_cm") <- .11 * label_width
+    }
   }
   p <- p + ggplot2::labs(caption = ranking)
   plot_tab$direction[zero] <- "No difference"
@@ -1647,6 +1731,10 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
   attr(p, "ps_contrast") <- paste0(comparison, " - ", reference)
   .ps_ph_return_plot(p, tab, output)
 }
+
+#################################################
+############## Shared plot helpers ##############
+#################################################
 
 # A fixed width per discrete group keeps the bar-to-gap ratio constant when
 # the device is wide. Additional groups receive more space at the same scale.
@@ -1720,6 +1808,34 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
   stats::setNames(labels, components)
 }
 
+.ps_ph_wrap_labels <- function(labels, width) {
+  width <- max(width, 2L)
+  long <- which(nchar(labels, type = "width") > width)
+  labels[long] <- vapply(labels[long], function(label) {
+    lines <- character()
+    while (nchar(label, type = "width") > width) {
+      # Count display columns, then break at the last word or ID boundary.
+      line <- strtrim(label, width)
+      next_char <- nchar(line) + 1L
+      if (substr(label, next_char, next_char) != " ") {
+        line <- sub("([ _])[^ _]*$", "\\1", line)
+      }
+      lines <- c(lines, trimws(line, "right"))
+      label <- trimws(substring(label, nchar(line) + 1L), "left")
+    }
+    paste(c(lines, label), collapse = "\n")
+  }, character(1))
+  labels
+}
+
+.ps_ph_pathway_labels <- function(ids, width = 25L) {
+  .ps_ph_wrap_labels(.ps_ph_short_component_names(ids), width)
+}
+
+.ps_ph_legend_rows <- function(reference, comparison) {
+  if (sum(nchar(c(reference, comparison), type = "width")) > 44L) 2L else 1L
+}
+
 .ps_ph_metadata_for_units <- function(psobj, metadata, unit_ids, columns,
                                    caller, analysis = FALSE) {
   if (is.null(metadata)) {
@@ -1748,9 +1864,10 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
     cells <- cells_by_unit[[unit]]
     if (!length(cells)) return(NULL)
     vals <- lapply(columns, function(column) {
-      x <- unique(as.character(metadata[cells, column, drop = TRUE]))
-      x <- x[!is.na(x)]
-      if (length(x) != 1L) {
+      x <- metadata[cells, column, drop = TRUE]
+      if (!is.numeric(x)) x <- as.character(x)
+      x <- unique(x[!is.na(x)])
+      if (length(x) > 1L) {
         stop(
           caller, "(): metadata column '", column,
           "' is not unique within analysis unit '", unit,
@@ -1758,10 +1875,10 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
           "ps_fit_pseudobulk(label_column=...).", call. = FALSE
         )
       }
-      x
+      x[1L]
     })
     names(vals) <- columns
-    as.data.frame(vals, stringsAsFactors = FALSE)
+    as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
   })
   if (any(vapply(rows, is.null, logical(1)))) {
     stop(caller, "(): at least one analysis unit has no metadata-linked cells.",
@@ -1770,6 +1887,55 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
   out <- do.call(rbind, rows)
   rownames(out) <- unit_ids
   out
+}
+
+.ps_ph_check_units <- function(psobj, meta, metadata, ...) {
+  membership <- psobj$membership
+  if (!identical(psobj$fit_type, "pseudobulk") || is.null(names(membership))) {
+    return(.ps_iu_check_inference_units(psobj, meta, ...))
+  }
+
+  # A table containing only group labels must not hide a recorded donor.
+  supplied <- .ps_ph_unit_ids(meta, metadata, membership)
+  check <- .ps_iu_check_inference_units(psobj, supplied, ...)
+  if (!check$eligible) return(check)
+  recorded <- .ps_ph_recorded_ids(psobj, meta, metadata)
+  if (!ncol(recorded)) return(check)
+
+  # Check the saved identities against the original grouping and pairing.
+  psobj$analysis_metadata <- psobj$analysis_metadata[rownames(meta), , drop = FALSE]
+  psobj$analysis_metadata[names(recorded)] <- recorded
+  .ps_iu_check_inference_units(psobj, meta, ...)
+}
+
+.ps_ph_recorded_ids <- function(psobj, meta, metadata) {
+  supplied <- .ps_iu_identity_columns(metadata)
+  ids <- intersect(supplied, c("sample_id", "patient_id"))
+  units <- rownames(meta)
+
+  # Keep checking recorded IDs while either column still contains sample labels.
+  if (length(ids) && all(units %in% rownames(metadata))) {
+    samples <- .ps_iu_trim_id(psobj$analysis_metadata[units, "sample_id"])
+    copied <- vapply(metadata[units, ids, drop = FALSE],
+                     \(x) any(.ps_iu_trim_id(x) == samples, na.rm = TRUE), logical(1))
+    supplied <- setdiff(supplied, ids[copied])
+  }
+  .ps_ph_unit_ids(meta[0], psobj$metadata, psobj$membership, supplied)
+}
+
+.ps_ph_unit_ids <- function(meta, cells, membership, exclude = names(meta)) {
+  if (!all(names(membership) %in% rownames(cells))) return(meta)
+  for (name in setdiff(.ps_iu_identity_columns(cells), exclude)) {
+    ids <- .ps_iu_trim_id(cells[names(membership), name])
+    by_unit <- lapply(split(ids, membership)[rownames(meta)],
+                      \(x) unique(x[.ps_iu_has_id(x, name)]))
+    # Several libraries can describe one sample. A donor must be unambiguous.
+    sample_id <- grepl("^sample[._ -]?id$", name, ignore.case = TRUE)
+    if (sample_id && any(lengths(by_unit) > 1L)) next
+    meta[[name]] <- vapply(by_unit, \(x) if (length(x) == 1L) x else NA_character_,
+                           character(1))
+  }
+  meta
 }
 
 .ps_ph_roles_for_matrix <- function(psobj, columns) {

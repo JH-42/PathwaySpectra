@@ -46,9 +46,11 @@ All cells for retained components are shown. Use \code{top_n} to limit their num
 \value{
 A heatmap, a complete association table, or \code{list(plot, table)}.
 Eligible bulk or sample-level pseudobulk units receive p/q values.
-If a recorded or supplied sample or patient ID repeats across units,
-associations are descriptive only. For bulk profiles identified only by column labels, the
-table records \code{bulk_independence_assumed_from_input} as the basis for testing.
+Associations are descriptive only if a sample, patient or donor ID is
+missing or repeated among units with a usable phenotype. See
+\code{\link[=ps_find_markers]{ps_find_markers()}} for recognized ID columns. For bulk profiles with
+only column labels, the table records
+\code{bulk_independence_assumed_from_input} as the basis for testing.
 }
 \description{
 Plot pathways associated with a phenotype

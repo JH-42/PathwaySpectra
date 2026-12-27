@@ -171,7 +171,8 @@
 
 .ps_qb_check_choice <- function(x, choices, name, tr) {
   if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
-    stop(tr("choice_invalid", name, paste(choices, collapse = ", ")), call. = FALSE)
+    msg <- tr("choice_invalid", name, paste(choices, collapse = ", "))
+    stop(errorCondition(msg, class = "ps_choice_error"))
   }
 }
 
@@ -454,8 +455,11 @@
   labels
 }
 
-.ps_qb_recommended <- function(n_samples) {
-  c("basic", if (n_samples < 10L) "observed" else "quadrants")
+.ps_qb_recommended <- function(n_samples, n_known = 0L, guided = TRUE) {
+  plots <- "basic"
+  if (guided) plots <- c(plots, if (n_samples < 10L) "observed" else "quadrants")
+  if (.ps_pcom_default_display(n_known) == "ledger") plots <- c(plots, "ledger")
+  plots
 }
 
 .ps_qb_groups <- function(language) {
@@ -575,7 +579,7 @@
 }
 
 .ps_qb_plot_options <- function(plots, pathway, pptx, use_dialogs, paired, language, tr,
-                                n_samples = Inf) {
+                                n_samples = Inf, n_known = 0L) {
   labels <- .ps_qb_choices(language)
   keys <- names(labels)
   .ps_qb_check_pptx(pptx, tr)
@@ -585,7 +589,7 @@
     requireNamespace("export", quietly = TRUE)
   }
   if (!use_dialogs || !is.null(plots)) {
-    if (is.null(plots)) plots <- "basic"
+    if (is.null(plots)) plots <- .ps_qb_recommended(n_samples, n_known, guided = FALSE)
     return(list(plots = .ps_qb_validate_plots(plots, keys, tr),
                 pptx = if (is.null(pptx)) available else pptx, pick = FALSE))
   }
@@ -594,7 +598,7 @@
   if (!available) settings["pptx"] <- tr("no_export")
   if (!is.null(pathway)) settings <- settings[names(settings) != "pick"]
   if (!is.null(pptx)) settings <- settings[names(settings) != "pptx"]
-  defaults <- c(stats::setNames(keys %in% .ps_qb_recommended(n_samples), keys),
+  defaults <- c(stats::setNames(keys %in% .ps_qb_recommended(n_samples, n_known), keys),
                 pick = FALSE, pptx = available)
   locked <- if (!available) "pptx"
   note <- paste(c(if (n_samples < 10L) tr("small_sample", n_samples),
@@ -736,12 +740,37 @@
   answer
 }
 
+###########################################################
+############## Sample IDs and test selection ##############
+###########################################################
+
+.ps_qb_identity_note <- function(tr, reason, paired = FALSE) {
+  if (!paired) return(tr("check_identity", sub("^(missing|repeated)_", "", reason)))
+  if (endsWith(reason, "_maps_to_multiple_pairs")) {
+    return(tr("pair_conflict", sub("_maps_to_multiple_pairs$", "", reason)))
+  }
+  if (reason %in% c("missing_patient_id", "missing_sample_id")) {
+    return(tr("pair_missing_id", sub("^missing_", "", reason)))
+  }
+  stop(tr("pair_check_failed", reason), call. = FALSE)
+}
+
 # Both plotting modes offer the same tests for the selected two groups.
-.ps_qb_sample_test <- function(tr, paired, n, test = "none", fdr = FALSE,
-                               ask = TRUE, allow_cancel = FALSE) {
-  if (paired && n < 6L) {
-    if (ask || test != "none") message(tr("two_pairs"))
-    return(list(test = "none", fdr = FALSE))
+.ps_qb_sample_test <- function(tr, paired, fit, metadata, test = "none", fdr = FALSE,
+                               ask = TRUE, allow_cancel = FALSE, report = message,
+                               contrast = NULL) {
+  none <- list(test = "none", fdr = FALSE)
+  if (!ask && test == "none") return(none)
+  if (paired && nrow(metadata) < 6L) {
+    report(tr("two_pairs"))
+    return(none)
+  }
+  units <- .ps_iu_check_inference_units(
+    fit, metadata, contrast$group.by, contrast$group.2, contrast$group.1, contrast$paired_by
+  )
+  if (!units$eligible) {
+    report(.ps_qb_identity_note(tr, units$reason, paired))
+    return(none)
   }
   if (!ask) return(list(test = test, fdr = fdr))
   methods <- if (paired) {
@@ -756,7 +785,7 @@
   selected <- .ps_qb_select(tr, "sample_test_title", labels, default, allow_cancel = allow_cancel)
   if (!length(selected)) return(NULL)
   i <- match(selected, labels)
-  list(test = tests[i], fdr = adjust[i])
+  list(test = tests[i], fdr = adjust[i], chosen = TRUE)
 }
 
 ##########################################################
@@ -820,6 +849,22 @@
   paired_t = c("Paired t test", "\u914d\u5bf9 t \u68c0\u9a8c"),
   welch_t = c("Welch t test", "Welch t \u68c0\u9a8c"),
   paired_limma = c("Paired limma", "\u914d\u5bf9 limma"),
+  check_identity = c(
+    "Showing descriptive plots without P values. Check that IDs in %s are complete and unique.",
+    "\u672c\u6b21\u53ea\u5c55\u793a\u63cf\u8ff0\u56fe\uff0c\u4e0d\u8ba1\u7b97 P \u503c\u3002\u8bf7\u68c0\u67e5 %s \u5217\u7684\u7f16\u53f7\u662f\u5426\u5b8c\u6574\u4e14\u65e0\u91cd\u590d\u3002"
+  ),
+  pair_conflict = c(
+    "Showing descriptive plots without P values. An ID in %s occurs in multiple pairs.",
+    "%s \u5217\u4e2d\u6709\u540c\u4e00\u7f16\u53f7\u51fa\u73b0\u5728\u591a\u4e2a\u914d\u5bf9\u4e2d\u3002\u672c\u6b21\u53ea\u5c55\u793a\u63cf\u8ff0\u56fe\uff0c\u4e0d\u8ba1\u7b97 P \u503c\u3002"
+  ),
+  pair_missing_id = c(
+    "Showing descriptive plots without P values. Some IDs in %s are missing.",
+    "%s \u5217\u6709\u7f16\u53f7\u7f3a\u5931\u3002\u672c\u6b21\u53ea\u5c55\u793a\u63cf\u8ff0\u56fe\uff0c\u4e0d\u8ba1\u7b97 P \u503c\u3002"
+  ),
+  pair_check_failed = c(
+    "Could not verify paired samples (%s).",
+    "\u65e0\u6cd5\u6838\u5b9e\u914d\u5bf9\u6837\u672c\uff08%s\uff09\u3002"
+  ),
   two_pairs = c(
     "Only two complete pairs. Tests need at least three pairs. Showing descriptive plots only.",
     "\u672c\u6b21\u53ea\u6709\u4e24\u5bf9\u5b8c\u6574\u6837\u672c\u3002\u68c0\u9a8c\u81f3\u5c11\u9700\u8981\u4e09\u5bf9\uff0c\u672c\u6b21\u4ec5\u5c55\u793a\u5206\u5e03\u3002"
@@ -887,7 +932,7 @@
   mode_title = c("How would you like to start?", "\u9009\u62e9\u5206\u6790\u65b9\u5f0f"),
   new_fit = c("New analysis", "\u65b0\u5206\u6790"),
   open_fit = c("Open a saved fit to regroup and plot", "\u6253\u5f00\u5df2\u6709\u62df\u5408\uff0c\u91cd\u65b0\u5206\u7ec4\u753b\u56fe"),
-  fit_file = c("Saved bulk fit", "\u5df2\u4fdd\u5b58\u7684 bulk \u62df\u5408\u6587\u4ef6"),
+  fit_file = c("saved bulk fit", "\u5df2\u4fdd\u5b58\u7684 bulk \u62df\u5408"),
   fit_title = c("Open ps_result.rds", "\u6253\u5f00 ps_result.rds"),
   fit_invalid = c(
     "Choose ps_result.rds from a completed bulk analysis.",
@@ -1118,6 +1163,10 @@
     "Repeated patient_id values require pairing or one sample per patient.",
     "patient_id \u6709\u91cd\u590d\u503c\u3002\u8bf7\u9009\u62e9\u914d\u5bf9\u5206\u6790\uff0c\u6216\u6bcf\u4f4d\u60a3\u8005\u4ec5\u4fdd\u7559\u4e00\u4e2a\u6837\u672c\u3002"
   ),
+  pair_whitespace = c(
+    "Pair IDs differ only by leading or trailing whitespace.",
+    "\u90e8\u5206\u914d\u5bf9\u7f16\u53f7\u53ea\u5728\u9996\u5c3e\u7a7a\u683c\u4e0a\u6709\u533a\u522b\uff0c\u8bf7\u6838\u5bf9\u7f16\u53f7\u3002"
+  ),
   pair_repeated = c(
     "Use one sample per pair and group. Repeated pairs: %s.",
     "\u6bcf\u4e2a\u914d\u5bf9\u5728\u6bcf\u7ec4\u4e2d\u53ea\u80fd\u6709\u4e00\u4e2a\u6837\u672c\u3002\u91cd\u590d\u7684\u914d\u5bf9\u6807\u8bc6\uff1a%s\u3002"
@@ -1159,9 +1208,15 @@
     "\u8bf7\u9009\u62e9 CSV\u3001TSV \u6216\u5236\u8868\u7b26\u5206\u9694\u7684 TXT \u4f5c\u4e3a%s\u6587\u4ef6\u3002"
   ),
   file_missing = c("Cannot find the %s file: %s", "\u627e\u4e0d\u5230%s\u6587\u4ef6\uff1a%s"),
+  unmatched_quote = c("Check for an unmatched double quote.",
+                      "\u8bf7\u68c0\u67e5\u53cc\u5f15\u53f7\u662f\u5426\u6210\u5bf9\u3002"),
   file_unreadable = c(
     "Could not read the %s file. %s",
     "\u65e0\u6cd5\u8bfb\u53d6%s\u6587\u4ef6\u3002\u8be6\u7ec6\u4fe1\u606f\uff1a%s"
+  ),
+  file_encoding = c(
+    "The %s file contains invalid UTF-8. Save it as CSV UTF-8 and try again. See chapter 19 at %s",
+    "%s\u6587\u4ef6\u542b\u6709\u65e0\u6548\u7684 UTF-8 \u5b57\u7b26\u3002\u8bf7\u53e6\u5b58\u4e3a CSV UTF-8 \u540e\u91cd\u8bd5\u3002\u53c2\u89c1\u7b2c 19 \u7ae0 %s"
   ),
   file_empty = c(
     "The %s file contains no data rows. If you saved the CSV in Excel, follow tutorial chapter 19 to save it as CSV UTF-8: %s",

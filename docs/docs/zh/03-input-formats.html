@@ -4,7 +4,7 @@
 </head><body><nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../en/03-input-formats.html">English</a></nav><main><p><a id="prepare-your-expression-table-and-sample-sheet"></a> <a id="准备自己的表达表和样本表"></a></p>
 <h1 id="准备表达表和样本表">准备表达表和样本表</h1>
 <p>没有现成分组？可以<a href="bulk-grouping.html">按基因表达量或临床指标自动分组</a>。</p>
-<p>表达表和样本表都准备好后，可以直接看第 27 章的 <a href="27-quickstart.html#bulk-csv">bulk 示例</a>。</p>
+<p>表达表和样本表都准备好后，可以直接看<a href="27-quickstart.html#bulk-csv">bulk 示例</a>。</p>
 <!-- tutorial-navigation:start -->
 <p><a href="../../articles/home-zh.html">首页</a> · <a href="index.html">教程目录</a> · <a href="21-visualization-gallery.html">可视化图库</a> · <a href="#tutorial-page-toc">本页目录</a> · <a href="../en/03-input-formats.html">English</a> · <a href="00-start-here.html">从零开始</a> · <a href="10-glossary.html">术语表</a> · <a href="11-from-sequencing-to-ps.html">从测序文件开始</a></p>
 <a id="tutorial-page-toc"></a>
@@ -175,7 +175,7 @@
 )</code></pre>
 <p>单细胞、空间和 pseudobulk 拟合同样支持这些预设。自定义 GMT 或列表的成员须直接匹配矩阵行名。</p>
 <p>发现 Unknown 模块时，可按基因 Symbol 前缀排除 <code>MT-</code>、<code>RPL</code>、<code>RPS</code> 等基因。这一步使用 Symbol，Ensembl ID 不含这些前缀。<a href="https://igordot.github.io/msigdbr/reference/msigdbr.html">msigdbr 文档</a></p>
-<p>自备 GMT 或命名列表时，通路和成员的顺序会影响 NMF 从哪里开始。换序带来的差异可能与换随机种子相当。要复现结果，请保存当次使用的基因集顺序和种子。<code>ps_quick_bulk()</code> 会将基因集存成 <code>gene_sets_used.rds</code>。用 <code>gene_sets = readRDS("gene_sets_used.rds")</code> 读回这份列表，可沿用当时的基因集，无需依赖原来的 msigdbr 版本。开始新分析时，可把自己的命名列表按固定顺序排列：</p>
+<p>自备 GMT 或命名列表时，通路和成员的顺序会影响 NMF 从哪里开始。换序带来的差异可能与换随机种子相当。表达矩阵的样本列顺序也会影响拟合。复现时请保留基因集和成员的原始顺序、样本列顺序及随机种子。<code>ps_quick_bulk()</code> 会将基因集存成 <code>gene_sets_used.rds</code>。用 <code>gene_sets = readRDS("gene_sets_used.rds")</code> 读回这份列表，可沿用当时的基因集，无需依赖原来的 msigdbr 版本。开始新分析时，可把自己的命名列表按固定顺序排列：</p>
 <pre class="r"><code>gene_sets &lt;- gene_sets[sort(names(gene_sets), method = "radix")]
 gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
 <p><code>ENSG</code>、<code>ENSMUSG</code> 表示基因，<code>ENST</code>、<code>ENSMUST</code> 表示转录本。先将转录本定量汇总到基因。如果要去掉 ID 版本后缀，用副本处理并检查重复。<a href="https://www.ensembl.org/info/genome/stable_ids/index.html">Ensembl 官方说明</a></p>

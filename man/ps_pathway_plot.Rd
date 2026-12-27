@@ -85,6 +85,8 @@ mean or to the paired reference. Choose \code{plot_type = "boxplot"} or \code{"v
 Paired difference plots show comparison observations relative to each pair's reference.
 The horizontal line marks zero. The reference observations remain in the returned data.
 Unpaired plots retain the distribution around the reference-group mean.
+For unpaired tests, sample and donor IDs must be complete and unique
+in the compared groups. See \code{\link[=ps_find_markers]{ps_find_markers()}} for recognized ID columns.
 Delta plots are descriptive by default. For one comparison group, use
 \code{test = "wilcoxon"}, \code{"welch_t"} or \code{"limma"} to test the original values
 before centering. Use at least two independent samples per group or three

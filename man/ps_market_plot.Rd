@@ -54,7 +54,7 @@ and \code{sparse_min_fraction}. Other controls include \code{market_model},
 Visual controls also include \code{size_by = "none"} or \code{"abs_alpha"},
 \code{point_size_range = c(1.8, 6)}, \code{show_residual_segments = FALSE}, and
 \code{label_format = "id"} or \code{"pretty"}. Pretty labels (the default) abbreviate standard
-Hallmark names and wrap at 24 characters without changing pathway IDs.
+Hallmark names without changing pathway IDs.
 The rendering device supplies the text extents and panel dimensions for label placement.
 Lines connect the labels to their points. When point size encodes absolute alpha,
 the largest plotted size determines the clearance. Redraws use the current
@@ -94,6 +94,8 @@ are displayed only when \code{alpha = TRUE}. The shaded boundary band around
 the axes uses the recorded tolerances (0.01 by default).
 With \code{alpha = FALSE}, the plot shows Share and Activity coordinates
 without fitting a market. Unevaluable points remain in the returned table.
+The default bounded market rescales Cliff's delta to \code{(delta + 1) / 2}
+and limits the result to \verb{[1e-6, 1 - 1e-6]} before the logit transformation.
 }
 \section{Sparse support}{
 

@@ -4,11 +4,12 @@
 </head><body><nav><a href="index.html">Home</a><a href="articles/home-zh.html">中文首页</a></nav><main><h1>中英文完整目录 · Bilingual contents</h1><p><a href="docs/zh/00-start-here.html">中文入门</a> · <a href="docs/en/00-start-here.html">Start here in English</a></p><label>搜索章节 / Search chapters <input id="chapter-search" type="search"></label><p id="chapter-count" aria-live="polite"></p><section id="contents-group-1"><h2>安装与第一次运行 · Install and run your first analysis</h2><table><thead><tr><th>中文教程</th><th>English tutorial</th></tr></thead><tbody>
 <tr data-chapter="01"><td><a href="docs/zh/01-installation.html">安装 R 和 PathwaySpectra</a></td><td><a href="docs/en/01-installation.html">Install R and PathwaySpectra</a></td></tr>
 <tr><td><a href="articles/quick-bulk-zh.html">分步分析 bulk RNA-seq 数据</a></td><td><a href="articles/quick-bulk-en.html">Analyze bulk RNA-seq data step by step</a></td></tr>
+<tr><td><a href="articles/replot-zh.html">从已保存的 bulk 拟合一次画一张图</a></td><td><a href="articles/replot-en.html">Make one plot at a time from a saved bulk fit</a></td></tr>
 <tr><td><a href="docs/zh/bulk-grouping.html">按基因表达量或临床指标自动分组</a></td><td><a href="docs/en/bulk-grouping.html">Group samples by gene expression or a clinical measure</a></td></tr>
 </tbody></table></section>
 <section id="contents-group-2"><h2>准备和分析自己的数据 · Prepare and analyze your data</h2><table><thead><tr><th>中文教程</th><th>English tutorial</th></tr></thead><tbody>
 <tr data-chapter="02"><td><a href="docs/zh/02-files-and-folders.html">管理输入文件</a></td><td><a href="docs/en/02-files-and-folders.html">Organize your input files</a></td></tr>
-<tr data-chapter="03"><td><a href="docs/zh/03-input-formats.html">准备表达表和样本表</a></td><td><a href="docs/en/03-input-formats.html">Prepare the expression table and sample sheet</a></td></tr>
+<tr data-chapter="03"><td><a href="docs/zh/03-input-formats.html">准备表达表和样本表</a></td><td><a href="docs/en/03-input-formats.html">Prepare the expression table and sample table</a></td></tr>
 <tr data-chapter="05"><td><a href="docs/zh/05-gene-sets.html">选择基因集与下载 GMT</a></td><td><a href="docs/en/05-gene-sets.html">Choose gene sets and download GMT files</a></td></tr>
 <tr data-chapter="11"><td><a href="docs/zh/11-from-sequencing-to-ps.html">测序服务商交付的文件</a></td><td><a href="docs/en/11-from-sequencing-to-ps.html">Are the files from your sequencing provider ready for PathwaySpectra?</a></td></tr>
 <tr data-chapter="19"><td><a href="docs/zh/19-excel-to-input.html">从 Excel 导出输入表</a></td><td><a href="docs/en/19-excel-to-input.html">Export input tables from Excel</a></td></tr>
@@ -43,4 +44,6 @@
 <tr data-chapter="14"><td><a href="docs/zh/14-technical-reference.html">绘图技术参考</a></td><td><a href="docs/en/14-technical-reference.html">Plotting API reference</a></td></tr>
 <tr data-chapter="23"><td><a href="docs/zh/23-other-capabilities.html">其他功能</a></td><td><a href="docs/en/23-other-capabilities.html">Other features</a></td></tr>
 <tr data-chapter="04"><td><a href="docs/zh/04-ai-assisted.html">用 AI 协助分析</a></td><td><a href="docs/en/04-ai-assisted.html">Using AI for your first analysis</a></td></tr>
+<tr><td><a href="PUBLIC_DATA_INPUTS.html">示例数据下载</a></td><td><a href="PUBLIC_DATA_INPUTS.html">Example data downloads</a></td></tr>
+<tr><td><a href="docs/zh/release-notes.html">更新说明</a></td><td><a href="docs/en/release-notes.html">Release notes</a></td></tr>
 </tbody></table></section></main><script>const search=document.getElementById("chapter-search");const rows=[...document.querySelectorAll("tbody tr")];function filter(){const query=search.value.trim().toLocaleLowerCase();let shown=0; for(const row of rows){row.hidden=!row.textContent.toLocaleLowerCase().includes(query)&&row.dataset.chapter!==query;if(!row.hidden)shown++;}for(const section of document.querySelectorAll("main section")){section.hidden=!section.querySelector("tbody tr:not([hidden])");}document.getElementById("chapter-count").textContent=query?shown+" / "+rows.length:"";}search.value=new URLSearchParams(location.search).get("q")||"";search.addEventListener("input",filter);filter();</script></body></html>

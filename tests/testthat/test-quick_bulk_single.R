@@ -1,3 +1,20 @@
+test_that("single Share previews replay selected groups and exclude other samples", {
+  activity <- rbind(s1 = c(A = 4, B = 1), s2 = c(1, 1), s3 = c(3, 2))
+  psobj <- list(fit = list(raw_activity_matrix = activity))
+  meta <- data.frame("Arm ID" = c("A / 1", "B", NA), row.names = rownames(activity), check.names = FALSE)
+  contrast <- list(group.by = "Arm ID", group.2 = "B", group.1 = "A / 1")
+  tr <- .ps_qb_text("en")
+  for (kind in c("stack", "ledger")) {
+    palette <- if (kind == "ledger") "color4"
+    view <- .ps_qb_single_plot(psobj, meta, contrast, kind, NULL, 2L, palette, tr)
+    replay <- new.env()
+    eval(parse(text = view$lines), envir = replay)
+    expect_identical(levels(view$p$data$Group), c("B", "A / 1"))
+    expect_identical(view$p$data, replay$p$data)
+    expect_equal(ggplot2::ggplot_build(view$p)$data, ggplot2::ggplot_build(replay$p)$data)
+  }
+})
+
 test_that("single-plot cancellation keeps the comparison and saved statistics replay", {
   run <- quick_bulk_test_inputs("log2")
   ids <- colnames(run$input)
@@ -144,6 +161,45 @@ test_that("single plots use the initial comparison and allow a new one", {
   source(file.path(folder, "replot.R"), local = replay, encoding = "UTF-8")
   expect_equal(replay$p$data, previews[[1L]]$view$p$data)
   expect_equal(attr(replay$p, "ps_data"), attr(previews[[1L]]$view$p, "ps_data"))
+})
+
+test_that("single plots remember the test choice after a donor conflict", {
+  fit <- fit_small_bulk()
+  ids <- rownames(fit$analysis_activity)
+  meta <- data.frame(
+    id = ids, arm = rep(c("Pre", "Post"), each = 3L),
+    donor = rep(letters[1:3], 2L), wrong = c(1:3, 2, 3, 1),
+    row.names = ids
+  )
+  defaults <- tests <- character()
+  testthat::local_mocked_bindings(
+    .ps_qb_select = function(tr, key, choices, preselect = NULL, ...) {
+      switch(key,
+        single_title = choices[2L],
+        paired_title = tr("yes"),
+        pair_title = "donor",
+        sample_test_title = {
+          defaults <<- c(defaults, preselect)
+          tr("no_test")
+        },
+        preview_title = tr(c("new_groups", "same_groups", "exit")[length(tests)]),
+        choices[1L]
+      )
+    },
+    .ps_qb_single_plot = function(psobj, meta, contrast, kind, path, top, palette,
+                                  tr, style, sample_test, sample_fdr) {
+      tests <<- c(tests, sample_test)
+      list(p = NULL)
+    },
+    .package = "PathwaySpectra"
+  )
+  invisible(capture.output(suppressMessages(
+    .ps_qb_single(fit, meta, "id", "arm", NULL, .ps_qb_text("en"), "en",
+                  sample_test = "wilcoxon", sample_fdr = TRUE,
+                  group.2 = "Pre", group.1 = "Post", paired_by = "wrong")
+  )))
+  expect_identical(defaults, c("Wilcoxon signed-rank - BH q", "No test"))
+  expect_identical(tests, rep("none", 3L))
 })
 
 test_that("the reference menu excludes an explicit comparison group", {

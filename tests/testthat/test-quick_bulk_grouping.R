@@ -1,3 +1,34 @@
+test_that("a misspelled split or pathway is caught before dictionary fitting", {
+  testthat::local_mocked_bindings(
+    .ps_fd_fit_dictionary = function(...) stop("Unexpected fit"),
+    .package = "PathwaySpectra"
+  )
+  args <- quick_bulk_test_inputs("log2")$args
+  args$pptx <- FALSE
+  args$pathway <- "not_a_pathway"
+  expect_error(suppressMessages(do.call(ps_quick_bulk, args)), "pathway")
+  args[c("pathway", "group.by", "group.1", "group.2")] <- NULL
+  args$gene <- "not_a_gene"
+  expect_error(suppressMessages(do.call(ps_quick_bulk, args)), "Gene IDs absent")
+  args$gene <- NULL
+  args$phenotype <- "not_a_trait"
+  expect_error(suppressMessages(do.call(ps_quick_bulk, args)), "phenotype must name")
+})
+
+test_that("a new fit draws all basic plots for either automatic grouping source", {
+  for (source in c("gene", "phenotype")) {
+    input <- quick_bulk_test_inputs("log2")
+    args <- input$args
+    args[c("group.by", "group.1", "group.2")] <- NULL
+    args[[source]] <- if (source == "gene") rownames(input$input)[1L] else "Subject"
+    args$pptx <- FALSE
+    result <- suppressMessages(do.call(ps_quick_bulk, args))
+    expect_setequal(names(result$plots), c("pathway_effects", "pathway_samples", "pathway_genes"))
+    script <- readLines(file.path(result$output_dir, "run_record.R"))
+    expect_false(any(grepl("group.by", script, fixed = TRUE)))
+  }
+})
+
 test_that("automatic groups keep the full counts fit and reuse the same sample order", {
   skip_if_not_installed("edgeR")
   input <- quick_bulk_test_inputs("counts")

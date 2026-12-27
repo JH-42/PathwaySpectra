@@ -40,7 +40,8 @@
 #'   `"quadrants"`. With fewer than ten retained
 #'   samples it recommends `"basic"` and `"observed"`, since alpha requires
 #'   positive Activity in at least 10 samples and at least 5% of all included
-#'   samples per pathway.
+#'   samples per pathway. With more than 50 fitted Known pathways, both
+#'   defaults also include `"ledger"`. Explicit plot choices take precedence.
 #' @param pathway Exact Known pathway ID for the sample, gene, single-pathway
 #'   Share and condition cost plots. The default is the pathway with the largest
 #'   absolute difference in mean Activity. The checklist also offers a choice
@@ -59,7 +60,12 @@
 #' @param sample_test Test for single-pathway Activity, Known Share and member
 #'   gene distributions. Choose `"none"`, `"wilcoxon"`, `"welch_t"` or `"limma"`.
 #'   The default `NULL` prompts in the dialog and uses `"none"` in scripts.
+#'   For unpaired comparisons, missing IDs in a declared patient or donor
+#'   column leave the plots descriptive, without P values.
 #'   Paired comparisons use signed-rank, paired t or paired limma tests.
+#'   Paired plots omit P values if a donor appears in more than one pair or
+#'   if a `patient_id` or `sample_id` column other than `paired_by` contains
+#'   missing values.
 #' @param sample_fdr Show BH-adjusted q values instead of unadjusted P values
 #'   when testing. In single-plot mode these settings preselect a menu option.
 #' @param cc_rank_top_n Maximum number of certified programs to show in the
@@ -168,7 +174,10 @@
 #'     and `output_summary.txt` for details. Results near 0.05 may vary
 #'     across R or fgsea versions.
 #'   * `"stack"`, `"ledger"` and `"dumbbell"`: stacked bars, grouped bars
-#'     and dumbbell plots.
+#'     and dumbbell plots. They show up to eight pathways ranked by the
+#'     mean of the two group means, with equal weight per group.
+#'     Each percentage uses the total Activity of all Known pathways.
+#'     Use `"share"` to rank differences instead.
 #'   * `"correlation"` and `"ecdf"`: Pearson correlations of Known pathway
 #'     Activity across both groups. The heatmap shows up to eight eligible
 #'     pathways with the largest absolute differences in mean Activity.
@@ -274,6 +283,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     if (mode == "open_fit") fit_rds <- .ps_qb_choose_file(tr, "fit_title")
   }
   reuse <- !is.null(fit_rds)
+  fit_only <- !reuse && identical(plots, character())
+  .ps_qb_check_pptx(pptx, tr)
+  if (!is.null(plots) && !fit_only) {
+    .ps_qb_validate_plots(plots, names(.ps_qb_choices(language)), tr)
+  }
   if (reuse) {
     fit_inputs <- list(expression = expression, input_type = input_type, species = species,
                        gene_id_type = gene_id_type, gene_sets = gene_sets,
@@ -302,7 +316,6 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                       input_type = input_type, species = species,
                       gene_id_type = gene_id_type, gene_sets = gene_sets)
   }
-  fit_only <- !reuse && identical(plots, character())
   if (fit_only) mandatory[c("group.1", "group.2")] <- NULL
   if (derived) mandatory[c("group.by", "group.1", "group.2")] <- NULL
   pending <- names(mandatory)[vapply(mandatory, is.null, logical(1L))]
@@ -369,6 +382,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   prepared <- NULL
   if (!reuse) {
+    if (!is.null(split_args$phenotype)) .ps_gb_phenotype(metadata_table, split_args$phenotype)
     input_types <- c("counts", "cpm_tpm", "log2")
     if (is.null(input_type)) input_type <- .ps_qb_select_value(tr, "units_title", input_types)
     .ps_qb_check_choice(input_type, input_types, "input_type", tr)
@@ -408,13 +422,26 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     }
     .ps_qb_progress(tr("processing"))
     prepared <- .ps_qb_prepare_expression(expression_data, input_type, factor(groups), tr)
+    absent <- setdiff(split_args$gene, rownames(prepared$expression))
+    if (length(absent)) {
+      stop("Gene IDs absent from fitted expression: ", paste(absent, collapse = ", "), ".",
+           call. = FALSE)
+    }
+    check_pathway <- NULL
+    if (!fit_only && !is.null(pathway)) {
+      check_pathway <- function(ids) .ps_qb_check_choice(pathway, ids, "pathway", tr)
+    }
     .ps_qb_progress(tr("fitting"))
     psobj <- tryCatch(
-      suppressMessages(ps_fit_bulk(prepared$expression, gene_sets = gene_sets, species = species,
-                                  log = input_type != "log2", gene_id_type = gene_id_type,
-                                  seed = 1, num_cores = 1)),
+      suppressMessages(.ps_fap_fit_bulk(
+        prepared$expression, gene_sets, species, log = input_type != "log2",
+        gene_id_type = gene_id_type, dots = list(seed = 1, num_cores = 1),
+        check_pathway = check_pathway
+      )),
       error = function(e) {
-        if (language == "zh") e$message <- tr("fit_failed", conditionMessage(e))
+        if (language == "zh" && !inherits(e, "ps_choice_error")) {
+          e$message <- tr("fit_failed", conditionMessage(e))
+        }
         stop(e)
       }
     )
@@ -492,10 +519,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   plot_fit <- .ps_qb_subset_fit(psobj, rownames(contrast_metadata), tr)
   rerun_options <- c(fit_options, list(group.2 = group.2, group.1 = group.1,
                                         paired_by = paired_by, output_dir = NULL))
+  rerun_options$group.by <- group.by
   summary_file <- reuse || use_dialogs || !is.null(plots) || !is.null(pathway) || !is.null(pptx)
+  known <- colnames(ps_known_coefficient_share(plot_fit))
   selection <- .ps_qb_plot_options(
     plots, pathway, pptx, use_dialogs, !is.null(paired_by), language, tr,
-    n_samples = nrow(contrast_metadata)
+    n_samples = nrow(contrast_metadata), n_known = length(known)
   )
   if ("cc_rank" %in% selection$plots) {
     if (ask_plots) {
@@ -515,17 +544,19 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     if (ask_plots && missing(gsea_gene_sets)) gsea_gene_sets <- NULL
     if (!ask_plots) gsea_ids <- utils::head(gsea_ids, 1L)
   }
-  if (any(selection$plots %in% c("basic", "share"))) {
-    stats <- .ps_qb_sample_test(tr, !is.null(paired_by), nrow(contrast_metadata),
-                                sample_test, sample_fdr, ask = use_dialogs && ask_test)
-    rerun_options$sample_test <- stats$test
-    rerun_options$sample_fdr <- stats$fdr
-  }
   notes <- character()
   report <- function(text) {
+    text <- setdiff(text, notes)
     if (!length(text)) return(invisible(NULL))
     notes <<- c(notes, text)
     message(paste(text, collapse = "\n"))
+  }
+  if (any(selection$plots %in% c("basic", "share"))) {
+    stats <- .ps_qb_sample_test(tr, !is.null(paired_by), plot_fit, contrast_metadata,
+                                sample_test, sample_fdr, ask = use_dialogs && ask_test,
+                                report = report, contrast = contrast)
+    rerun_options$sample_test <- stats$test
+    rerun_options$sample_fdr <- stats$fdr
   }
   if (!is.null(paired_by) &&
       any(selection$plots %in% c("quadrants", "observed", "cc", "cc_rank"))) {
@@ -545,7 +576,6 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     diff_stat = "mean", test = "none", top_n = 8
   ))
   displayed <- attr(effects, "ps_plot_data", exact = TRUE)
-  known <- colnames(ps_known_coefficient_share(plot_fit))
   auto_pathway <- is.null(pathway)
   if (auto_pathway) {
     pathway <- as.character(displayed$pathway[1L])
@@ -625,7 +655,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
 
   # Limit the group picker to available samples, but keep all fitted IDs for validation.
-  if (use_dialogs && !is.null(group.by)) {
+  if (use_dialogs) {
     unfitted <- setdiff(rownames(meta), ids)
     if (length(unfitted)) message(tr("unfitted", paste(unfitted, collapse = ", ")))
     available <- intersect(ids, rownames(meta))
@@ -835,14 +865,32 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   if (!file.exists(path) || dir.exists(path)) {
     stop(tr("file_missing", label, path), call. = FALSE)
   }
+  # A stray quote can turn the rest of the file into one field. Check only on a read warning.
+  check_quotes <- function(w) {
+    lines <- readLines(path, warn = FALSE)
+    plain <- gsub('"', "", lines, fixed = TRUE, useBytes = TRUE)
+    quotes <- sum(nchar(lines, "bytes") - nchar(plain, "bytes"))
+    if (quotes %% 2L) stop(tr("unmatched_quote"), call. = FALSE)
+  }
+  # Mark bytes as UTF-8 without converting the connection. Conversion can
+  # return just the rows before a bad byte, which can look like a valid subset.
   table <- tryCatch({
-    sep <- if (ext == "csv") "," else "\t"
-    header <- readLines(path, n = 1L, warn = FALSE)
-    if (ext == "txt" && length(header) && !grepl("\t", header, fixed = TRUE)) sep <- ","
-    utils::read.table(path, header = TRUE, sep = sep, quote = "\"",
-                      row.names = NULL, colClasses = "character", check.names = FALSE,
-                      comment.char = "", na.strings = "", fileEncoding = "UTF-8-BOM")
+    header <- if (ext == "txt") readLines(path, n = 1L, warn = FALSE)
+    comma_txt <- length(header) && !grepl("\t", header, fixed = TRUE, useBytes = TRUE)
+    sep <- if (ext == "csv" || comma_txt) "," else "\t"
+    withCallingHandlers(
+      utils::read.table(path, header = TRUE, sep = sep, quote = "\"",
+                        row.names = NULL, colClasses = "character", check.names = FALSE,
+                        comment.char = "", na.strings = "", encoding = "UTF-8"),
+      warning = check_quotes
+    )
   }, error = function(e) stop(tr("file_unreadable", label, conditionMessage(e)), call. = FALSE))
+  valid_text <- \(x) all(validUTF8(x))
+  if (!valid_text(names(table)) || !all(vapply(table, valid_text, logical(1)))) {
+    stop(tr("file_encoding", label, guide), call. = FALSE)
+  }
+  # Some non-UTF-8 locales retain the BOM on the first column name.
+  names(table)[1L] <- sub("^\ufeff", "", names(table)[1L])
   if (!nrow(table)) stop(tr("file_empty", label, guide), call. = FALSE)
   table
 }
@@ -917,15 +965,15 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       return(meta)
     }
     patients <- meta$patient_id
-    patients <- patients[!is.na(patients) & nzchar(trimws(patients))]
-    if (anyDuplicated(patients)) {
+    patients <- patients[.ps_u_has_pair_id(patients)]
+    if (anyDuplicated(.ps_iu_trim_id(patients))) {
       stop(tr("patient_repeated"), call. = FALSE)
     }
     return(meta)
   }
 
   pairs <- meta[[paired_by]]
-  has_pair_id <- !is.na(pairs) & nzchar(trimws(pairs))
+  has_pair_id <- .ps_iu_check_pair_ids(pairs, tr)
   pair_table <- table(pairs[has_pair_id], groups[has_pair_id])
   if (any(pair_table > 1L)) {
     repeated_pairs <- rownames(pair_table)[rowSums(pair_table > 1L) > 0L]
@@ -1031,6 +1079,43 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 ############## Pathway plots and source tables ##############
 #############################################################
 
+# Use the displayed rows, since a small dictionary can yield fewer than top_n.
+# All devices take inches. Keep the defaults in cm alongside the resize prompt.
+.ps_qb_plot_size <- function(kind, plot) {
+  if (is.null(plot)) return(NULL)
+  n <- if (kind == "gene_box") length(unique(plot$data$gene)) else nrow(plot$data)
+  ids <- switch(kind,
+    activity_difference = , share_difference = , gsea = plot$data$pathway,
+    phenotype = plot$data$module,
+    correlation = plot$data$pathway1,
+    stack = , ledger = , dumbbell = plot$data$Category
+  )
+  labels <- attr(plot, "ps_row_labels", exact = TRUE) %||%
+    .ps_ph_pathway_labels(unique(as.character(ids)))
+  rows <- strsplit(as.character(labels), "\n", fixed = TRUE)
+  lines <- lengths(rows)
+  # Discrete axes space rows evenly, so each row must fit the tallest label.
+  panel <- .32 * length(lines) * max(1L, lines)
+  extra_width <- max(0, nchar(unlist(rows), type = "width") - 25L) * .18
+  cm <- switch(kind,
+    activity_difference = , share_difference = c(10.5 + extra_width, 3.8 + max(2.3, .65 * n, panel)),
+    activity_samples = , share_samples = c(8.5, 6),
+    gene_lollipop = c(10.5, max(5.6, 3.3 + .55 * n)),
+    gene_box = c(if (n <= 3L) 10.5 else 13,
+                 2.1 + 3.2 * ceiling(n / 4) + (attr(plot, "ps_group_label_cm") %||% 0)),
+    observed = , alpha = c(12.5, 9.5),
+    cc = c(12, 2.5 + max(2.5, .6 * n, panel)),
+    gsea = c(14, max(9, 2.5 + panel)),
+    stack = c(12.5, max(9, 1 + .36 * sum(lines))),
+    ledger = c(15, max(9, 2.5 + panel)),
+    dumbbell = c(12.5, max(9, 2.5 + panel)),
+    phenotype = c(12, max(10, 2.5 + panel)),
+    correlation = c(max(14, 4.5 + panel), max(12, 6 + panel)),
+    ecdf = c(11, 7.5)
+  )
+  cm / 2.54
+}
+
 .ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report,
                                 full_fit = psobj, full_meta = metadata, gsea_ids = NULL,
                                 gsea_gene_sets = "fitted") {
@@ -1059,8 +1144,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     output$plots <- Filter(Negate(is.null), list(
       pathway_effects = effects, pathway_samples = samples, pathway_genes = member_genes
     ))
-    output$sizes <- list(pathway_effects = c(9, 8), pathway_samples = c(6.6, 3.9),
-                         pathway_genes = c(8, 5))
+    output$sizes <- list(
+      pathway_effects = .ps_qb_plot_size("activity_difference", effects),
+      pathway_samples = .ps_qb_plot_size("activity_samples", samples),
+      pathway_genes = .ps_qb_plot_size("gene_box", member_genes)
+    )
     output$tables <- Filter(Negate(is.null), list(
       pathway_effects = attr(effects, "ps_data", exact = TRUE),
       pathway_samples = attr(samples, "ps_plot_data", exact = TRUE),
@@ -1107,7 +1195,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                      paired_by, pathway, language,
                      markers = if (test == "none") markers, sample_test = test,
                      sample_fdr = fdr, gsea_module = output$gsea_module,
-                     gsea_gene_sets = gsea_gene_sets)
+                     gsea_gene_sets = gsea_gene_sets, report = report)
       }
     })
     if (is.null(item)) next
@@ -1127,11 +1215,17 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   output
 }
 
-#######################################################
-############## Pathway association plots ##############
-#######################################################
+##########################################################
+############## Plot output and market plots ##############
+##########################################################
 
 .ps_qb_view <- function(name, plot, table, size, notes = character(), object = NULL) {
+  # Keep the continuous colour key editable in PowerPoint.
+  if (!is.null(plot) && name %in% c("correlation", "phenotype")) {
+    plot <- plot + ggplot2::guides(fill = ggplot2::guide_colourbar(
+      display = "rectangles", barwidth = ggplot2::unit(30, "mm")
+    ))
+  }
   named <- function(value) {
     if (!is.null(value)) stats::setNames(list(value), name)
   }
@@ -1175,7 +1269,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   # Redraw uses the complete coordinate table and ps_market_spec. Keeping the
   # ggplot would also serialize its enclosing environment, including the fit.
   view$plot <- NULL
-  .ps_qb_view(name, p, view$table, c(6.6, 4.8), notes, view)
+  size <- .ps_qb_plot_size(if (alpha) "alpha" else "observed", p)
+  .ps_qb_view(name, p, view$table, size, notes, view)
 }
 
 #######################################################
@@ -1264,7 +1359,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     if (!batch) out$notes <- tr("gsea_loading", module)
     if (result$status == "ok") {
       out$plots[[key]] <- result$plot
-      out$sizes[[key]] <- c(6.8, 4.4)
+      out$sizes[[key]] <- .ps_qb_plot_size("gsea", result$plot)
     }
 
     summary$status[i] <- result$status
@@ -1337,11 +1432,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
         ggplot2::labs(title = "Activity correlations", subtitle = sprintf(
           "Pearson correlations across both groups\nTop %d of %d eligible Known pathways by absolute mean Activity difference",
           length(ids), ncol(mat))) +
-        ggplot2::theme(legend.key.width = ggplot2::unit(0.3, "in"))
+        ggplot2::theme(plot.title.position = "plot", legend.location = "plot",
+                       legend.key.width = ggplot2::unit(0.3, "in"))
     }
   }
-  size <- if (ecdf) c(5.2, 3.8) else c(6.5, 5.5)
-  out <- .ps_qb_view(key, p, pairs, size, notes)
+  out <- .ps_qb_view(key, p, pairs, .ps_qb_plot_size(key, p), notes)
   out$tables[[paste0(key, "_filter")]] <- values$filter
   out
 }
@@ -1373,7 +1468,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 .ps_qb_extra <- function(key, psobj, metadata, group.by, group.1, group.2,
                          paired_by, pathway, language, markers = NULL,
                          sample_test = "none", sample_fdr = FALSE, gsea_module = NULL,
-                         gsea_gene_sets = "fitted") {
+                         gsea_gene_sets = "fitted", report = message) {
   zh <- identical(language, "zh")
   paired <- !is.null(paired_by)
   if (key %in% c("quadrants", "observed")) {
@@ -1384,21 +1479,27 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     return(.ps_qb_unknown_gsea(psobj, language, gsea_module, gsea_gene_sets))
   }
   if (key == "share") {
-    effects <- ps_pathway_plot(
+    tr <- .ps_qb_text(language)
+    effects <- .ps_qb_attempt("known_share_difference", tr, report, ps_pathway_plot(
       psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
       paired_by = paired_by, measure = "known_share",
       diff_stat = "mean", test = "none", top_n = 8L
-    )
-    samples <- ps_pathway_plot(
+    ))
+    samples <- .ps_qb_attempt("known_share_samples", tr, report, ps_pathway_plot(
       psobj, metadata, group.by = group.by, group.1 = group.1, group.2 = group.2,
       paired_by = paired_by, measure = "known_share", pathways = pathway,
       type = "delta", plot_type = "boxplot", test = sample_test, use_fdr = sample_fdr
-    )
+    ))
     return(list(
-      plots = list(known_share_difference = effects, known_share_samples = samples),
-      tables = list(known_share_difference = attr(effects, "ps_data", exact = TRUE),
-                    known_share_samples = attr(samples, "ps_plot_data", exact = TRUE)),
-      sizes = list(known_share_difference = c(7, 4.8), known_share_samples = c(6.6, 3.9))
+      plots = Filter(Negate(is.null), list(
+        known_share_difference = effects, known_share_samples = samples
+      )),
+      tables = Filter(Negate(is.null), list(
+        known_share_difference = attr(effects, "ps_data", exact = TRUE),
+        known_share_samples = attr(samples, "ps_plot_data", exact = TRUE)
+      )),
+      sizes = list(known_share_difference = .ps_qb_plot_size("share_difference", effects),
+                   known_share_samples = .ps_qb_plot_size("share_samples", samples))
     ))
   }
   if (key == "genes") {
@@ -1407,7 +1508,8 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     }
     view <- ps_gene_plot(markers, pathway = pathway, type = "lollipop",
                          output = "both", top_n = 10L, label = "effect")
-    return(.ps_qb_view("gene_difference", view$plot, view$table, c(6.6, 4.8)))
+    size <- .ps_qb_plot_size("gene_lollipop", view$plot)
+    return(.ps_qb_view("gene_difference", view$plot, view$table, size))
   }
 
   groups <- factor(metadata[[group.by]], levels = c(group.2, group.1))
@@ -1418,15 +1520,14 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       group.2 = group.2, display = key, n_top = 8L, denominator = "known",
       label_categories = FALSE
     )
-    # Retain the full Known denominator. The pooled remainder belongs in
-    # the stack but would compress the individual pathways on a common axis.
     p <- if (key == "stack") view$allpath else view$known_only
     tab <- as.data.frame(p$data)
-    if (key != "stack") {
+    if (key == "dumbbell") {
       p <- p + ggplot2::labs(title = "Leading pathways by mean Known Share") +
-        ggplot2::theme(plot.margin = ggplot2::margin(5, 14, 5, 5))
+        ggplot2::theme(plot.title.position = "plot", legend.location = "plot",
+                       plot.margin = ggplot2::margin(5, 14, 5, 5))
     }
-    return(.ps_qb_view(paste0("share_", key), p, tab, c(6.8, 4.6)))
+    return(.ps_qb_view(paste0("share_", key), p, tab, .ps_qb_plot_size(key, p)))
   }
   if (key == "phenotype") {
     # The native phenotype heatmap does not fit paired effects. Supplying
@@ -1437,10 +1538,15 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       psobj, metadata, group.by = "condition", phenotype_type = "categorical",
       top_n = 12L, use_fdr = TRUE, output = "both"
     )
+    notes <- character()
     if (paired) {
       view$plot <- view$plot + ggplot2::labs(subtitle = "Descriptive Pearson correlation across samples")
+    } else {
+      reasons <- view$table$inference_reason
+      ids <- grep("^(missing|repeated)_", reasons, value = TRUE)
+      if (length(ids)) notes <- .ps_qb_identity_note(.ps_qb_text(language), ids[1L])
     }
-    return(.ps_qb_view(key, view$plot, view$table, c(6.2, 4.8)))
+    return(.ps_qb_view(key, view$plot, view$table, .ps_qb_plot_size(key, view$plot), notes))
   }
   if (key %in% c("composition", "unknown")) {
     if (key == "unknown" && !length(ps_pathways(psobj, "unknown"))) {
@@ -1580,7 +1686,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       "Condition cost \u5c06\u914d\u5bf9\u5185 Activity \u5dee\u503c\u7684\u5747\u503c\u8bbe\u4e3a\u96f6\u3002"
     ))
   }
-  list(plots = plots, tables = tables, sizes = lapply(plots, .ps_qb_cc_size),
+  list(plots = plots, tables = tables, sizes = lapply(plots, .ps_qb_plot_size, kind = "cc"),
        objects = objects, notes = notes)
 }
 
@@ -1673,7 +1779,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     ), prefilter))
   }
   list(plots = plots, tables = list(cc_rank = ranks),
-       sizes = if (is.null(plots)) NULL else lapply(plots, .ps_qb_cc_size),
+       sizes = if (is.null(plots)) NULL else lapply(plots, .ps_qb_plot_size, kind = "cc"),
        objects = NULL, notes = note)
 }
 
@@ -1693,9 +1799,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 .ps_qb_cc_plot <- function(id, value, title, axis, subtitle, labels = id,
                            italic = FALSE) {
-  labels <- stats::setNames(vapply(labels, function(label) {
-    paste(strwrap(label, width = 32L), collapse = "\n")
-  }, character(1)), id)
+  labels <- stats::setNames(.ps_ph_wrap_labels(labels, 30L), id)
   data <- data.frame(
     id = factor(id, levels = rev(id)),
     value = value,
@@ -1710,18 +1814,18 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       sub("^-", "\u2212", scales::label_number()(x))
     }) +
     ggplot2::scale_y_discrete(labels = labels) +
-    ggplot2::labs(x = axis, y = NULL, title = title, subtitle = subtitle) +
+    ggplot2::labs(x = axis, y = NULL, title = .ps_ph_wrap_labels(title, 60L),
+                  subtitle = .ps_ph_wrap_labels(subtitle, 65L)) +
     .ps_ph_plot_theme(base_size = 9) +
-    ggplot2::theme(axis.text.y = ggplot2::element_text(face = if (italic) "italic" else "plain"))
+    ggplot2::theme(plot.title.position = "plot",
+                   plot.margin = ggplot2::margin(3, 14, 3, 3),
+                   axis.text.y = ggplot2::element_text(face = if (italic) "italic" else "plain"))
   if (any(value == 0)) {
     plot <- plot + ggplot2::geom_point(data = data[value == 0, , drop = FALSE],
                                       shape = 15, size = 1, colour = "#4D4D4D")
   }
+  attr(plot, "ps_row_labels") <- labels
   plot
-}
-
-.ps_qb_cc_size <- function(plot) {
-  c(6.5, max(2.6, 1.3 + 0.25 * nrow(plot$data)))
 }
 
 ############################################################
@@ -1749,6 +1853,36 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 .ps_qb_quartz_pdf <- function(filename, ...) {
   grDevices::quartz(type = "pdf", file = filename, ...)
+}
+
+.ps_qb_pdf_device <- function(plot) {
+  if (.ps_qb_quartz()) return(.ps_qb_quartz_pdf)
+  if (!capabilities("cairo")) {
+    warning("Cairo is unavailable. Some symbols may display incorrectly in PDF output.",
+            call. = FALSE)
+    return(grDevices::pdf)
+  }
+  if (.Platform$OS.type != "windows") return(grDevices::cairo_pdf)
+
+  # Windows Cairo can embed empty glyphs for Chinese labels in the default font.
+  fields <- Filter(function(x) is.character(x) || is.factor(x), c(plot$labels, plot$data))
+  labels <- unlist(lapply(fields, as.character), use.names = FALSE)
+  if (!any(grepl("\\p{Han}", labels, perl = TRUE))) return(grDevices::cairo_pdf)
+  function(filename, ...) grDevices::cairo_pdf(filename, family = "Microsoft YaHei", ...)
+}
+
+.ps_qb_save_plot <- function(plot, file, size, device, tr) {
+  # Graphics devices interpret % in a path as a page number format.
+  path <- file
+  if (grepl("%", file, fixed = TRUE)) {
+    path <- tempfile(fileext = paste0(".", tools::file_ext(file)))
+    on.exit(unlink(path))
+  }
+  ggplot2::ggsave(path, plot = plot, device = device, width = size[1L],
+                  height = size[2L], dpi = 600, bg = "white")
+  if (path != file && !file.copy(path, file)) {
+    stop(tr("output_save_failed", file), call. = FALSE)
+  }
 }
 
 .ps_qb_write_pptx <- function(plot, file, size) {
@@ -1806,24 +1940,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   plots <- output$plots
   dimensions <- output$sizes
-  pdf_device <- if (.ps_qb_quartz()) {
-    .ps_qb_quartz_pdf
-  } else if (capabilities("cairo")) {
-    grDevices::cairo_pdf
-  } else {
-    warning("Cairo is unavailable. Some symbols may display incorrectly in PDF output.",
-            call. = FALSE)
-    "pdf"
-  }
   for (name in names(plots)) {
     size <- dimensions[[name]]
     for (ext in c("png", "pdf")) {
       file <- file.path(stage, paste0(name, ".", ext))
-      device <- if (ext == "pdf") pdf_device else ext
-      .ps_qb_attempt(basename(file), tr, report, ggplot2::ggsave(
-        file, plot = plots[[name]], device = device, width = size[1L],
-        height = size[2L], dpi = 600, bg = "white"
-      ), file)
+      device <- if (ext == "pdf") .ps_qb_pdf_device(plots[[name]]) else ext
+      .ps_qb_attempt(basename(file), tr, report,
+                     .ps_qb_save_plot(plots[[name]], file, size, device, tr), file)
     }
     if (options$pptx) {
       file <- file.path(stage, paste0(name, ".pptx"))
@@ -1840,7 +1963,15 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     c(record_text("record_title"), record_text("record_output"), record_text("record_seed"),
       record_text("record_sets", psobj$gene_sets_source$source))
   }
-  record <- c(record, "choices <-", utils::capture.output(dput(options)))
+  # Scale subnormal cutoffs before writing them to avoid rounding to zero.
+  cutoff <- options[["cutoff"]]
+  use_hex <- !is.null(cutoff) && cutoff != 0
+  if (use_hex && abs(cutoff) < .Machine$double.xmin) {
+    options$cutoff <- call("*", cutoff / .Machine$double.xmin, quote(.Machine$double.xmin))
+  }
+  control <- c("keepNA", "keepInteger", "niceNames", "showAttributes",
+               if (use_hex) "hexNumeric" else "digits17")
+  record <- c(record, "choices <-", utils::capture.output(dput(options, control = control)))
   if (!is.null(prepared)) {
     sets_path <- file.path(output_dir, "gene_sets_used.rds")
     record <- c(record, paste0("choices$gene_sets <- readRDS(", deparse1(sets_path), ")"))
