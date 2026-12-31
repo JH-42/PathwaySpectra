@@ -17,7 +17,7 @@ When pathways share genes, PathwaySpectra estimates their contributions jointly.
 
 ## What's new
 
-**1.1.2** fixes sample table imports and α calculations from saved coordinates, and makes exported plots easier to read. [Release notes](NEWS.md)
+**1.1.3** keeps group comparisons consistent across R settings, preserves ties when calculating α and checks sample IDs before testing. [Release notes](NEWS.md)
 
 <img src="docs/assets/concepts-en.png" width="560" alt="What Activity, Share, condition cost and α mean">
 

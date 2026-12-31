@@ -80,7 +80,7 @@
   if (bad_genes) {
     stop(label, " has ", bad_genes, " rows without gene names. Name or remove those rows.", call. = FALSE)
   }
-  if (is.null(unit_names) || anyNA(unit_names) || any(!nzchar(trimws(unit_names)))) {
+  if (is.null(unit_names) || anyNA(unit_names) || any(!nzchar(.ps_iu_trim_id(unit_names)))) {
     stop(label, " has unnamed columns. Name every sample or other unit.", call. = FALSE)
   }
   if (anyDuplicated(unit_names)) {
@@ -245,9 +245,10 @@
     stop(label, "='", column, "' not found. Available: ",
          paste(colnames(meta), collapse = ", "), ".", call. = FALSE)
   }
-  value <- as.character(meta[[column]])
-  if (anyNA(value) || any(!nzchar(trimws(value)))) {
+  value <- .ps_iu_as_id(meta[[column]])
+  if (anyNA(value) || any(!nzchar(.ps_iu_trim_id(value)))) {
     stop(label, " contains missing or empty values.", call. = FALSE)
   }
+  .ps_iu_check_spelling(value, label)
   value
 }

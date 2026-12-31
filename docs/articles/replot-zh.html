@@ -93,10 +93,10 @@ ps_quick_bulk(language = "zh")</code></pre>
 <ol>
 <li>选「打开已有拟合，重新分组画图」，打开 <code>ps_result.rds</code>。沿用同目录的 <code>aligned_metadata.csv</code>，或选改过分组的副本。刚完成<a href="quick-bulk-zh.html">新分析</a>可直接从下一步开始。</li>
 <li>选<strong>「逐张预览并保存」</strong>。<a href="quick-bulk-zh.html">8 只小鼠示例</a>按 <code>group</code> 分组，对照选 <code>d0</code>，比较组选 <code>d0.5</code>，不配对。配对数据另选配对 ID 列。</li>
-<li>选图型，按提示选通路、显示条数或样式。有检验选项时先选检验方式，最后选配色。逐样本图可选箱线图或小提琴图。有 2 个完整配对时只提供箱线图。配对时选中四象限图，会提示改用批量出图或选择不配对。</li>
+<li>选图型，按提示选通路、显示条数或样式。有检验选项时先选检验方式，最后选配色。逐样本图可选箱线图或小提琴图。有 2 个完整配对时只提供箱线图。配对时，两种四象限图（δ 和 α）都只能在「批量出图」中选择。两图只用完整配对的样本，按组比较，不做配对校正。</li>
 <li>想比较两组中占比最高的通路，选「Share 分组条形图」。想看这些通路合计占多少，选「Share 堆叠图」。</li>
 <li id="sample-tests">逐样本图默认不检验。独立样本每组至少 2 份，可选 Wilcoxon 秩和检验、Welch t 检验或 limma。至少 3 个完整配对时，可选 Wilcoxon 符号秩检验、配对 t 检验或配对 limma。可显示原始 P 值或 BH q 值，结果保存为 <code>statistics.csv</code>。<details><summary>怎么计算？</summary><p>选 Wilcoxon 时，两组各少于 50 份且无并列值，用精确检验，否则用带连续性校正的正态近似。配对时看差值的绝对值，零差值也算并列。limma 只用可检验的通路拟合。</p></details></li>
-<li>选「保存这张图」用推荐尺寸。选<strong>「调整尺寸后保存」</strong>可拖动 R 图窗或 RStudio 的 Plots 面板，再回控制台按回车。只调 Zoom 窗口无效。窗口宽或高超过 50 cm 时会等比缩小。也可输入 <code>18 12</code>，按宽 18 cm、高 12 cm 保存。</li>
+<li>选「保存这张图」使用推荐尺寸。选<strong>「调整尺寸后保存」</strong>后，在弹窗中输入 <code>18 12</code> 可按宽 18 cm、高 12 cm 保存。要用当前图窗大小，留空并点「确定」。在 RStudio 中请调整 Plots 面板，单独调整 Zoom 窗口无效。图窗宽或高超过 50 cm 时会等比缩小。若没有弹窗，在控制台输入宽和高，或直接按回车使用当前图窗大小。</li>
 </ol>
 <p>两种保存方式都会生成 PNG 和 PDF。安装 <code>export</code> 后，同一文件夹里还会多一份可编辑的 <code>plot.pptx</code>。不需要幻灯片时，用 <code>ps_quick_bulk(pptx = FALSE)</code>。</p>
 <p>如果调用 <code>ps_quick_bulk()</code> 后进入单图模式，传入的组别和配对参数用于首次比较，<code>pathway</code> 预选通路，之后都可在菜单中更改。</p>

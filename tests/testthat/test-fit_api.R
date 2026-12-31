@@ -76,6 +76,42 @@ test_that("bulk Activity and allocation matrices cover the fitted samples", {
   expect_identical(dim(fit$share), c(6L, 7L))
 })
 
+test_that("pathway filters read unique role columns and preserve pathway order", {
+  fit <- share_measure_fixture()
+  ids <- colnames(fit$activity)
+  expect_identical(ps_pathways(fit, "known"), c("A", "B"))
+  roles <- data.frame(component = rev(ids), role = rev(unname(fit$component_roles)))
+  roles$role[roles$component == "A"] <- "background"
+  fit$fit$component_roles <- roles["role"]
+  expect_identical(ps_pathways(fit, "known"), c("A", "B"))
+  fit$fit$component_roles <- roles
+  expect_identical(ps_pathways(fit, "background"), c("A", "Background_noncore"))
+  expect_identical(ps_pathways(fit, "known"), "B")
+
+  for (field in c("component", "role")) {
+    bad <- roles
+    bad$extra <- rev(bad[[field]])
+    names(bad)[3L] <- field
+    fit$fit$component_roles <- bad
+    expect_identical(ps_pathways(fit, "all"), ids)
+    message <- paste0("Duplicate component_roles column name: ", field, ".")
+    expect_identical(tryCatch(ps_pathways(fit, "known"), error = conditionMessage), message)
+
+    names(bad)[names(bad) != field] <- "legacy"
+    fit$fit$component_roles <- bad
+    expect_identical(tryCatch(ps_pathways(fit, "known"), error = conditionMessage), message)
+  }
+})
+
+test_that("bulk projection checks role columns before solving", {
+  x <- matrix(1, dimnames = list("g1", "s1"))
+  dictionary <- matrix(1, dimnames = list("g1", "A"))
+  roles <- data.frame(component = "A", role = "known", role = "unknown", check.names = FALSE)
+  parent <- list(dictionary_matrix = dictionary, solver_genes = "g1", component_roles = roles)
+  fit <- structure(list(fit_type = "bulk", fit = parent), class = "psobj")
+  expect_error(ps_project_bulk(fit, x), "Duplicate component_roles column name: role")
+})
+
 test_that("Known-coefficient Share sums to 100 for each sample", {
   share <- ps_known_coefficient_share(fit_small_bulk())
   expect_equal(unname(rowSums(share)), rep(100, 6))

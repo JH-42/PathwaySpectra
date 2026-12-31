@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What’s new in PathwaySpectra 1.1.2 · PathwaySpectra</title>
+<title>What’s new in PathwaySpectra 1.1.3 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,38 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../../articles/quick-bulk-en.html">Bulk analysis with dialogs</a><a href="../zh/release-notes.html">中文</a></nav><main>
-<h1>What’s new in PathwaySpectra 1.1.2</h1>
+<h1>What’s new in PathwaySpectra 1.1.3</h1>
+<ul>
+<li>limma and edgeR now keep the requested comparison direction even if you change R’s contrast settings. If you used custom contrasts, rerun the affected comparisons from your saved fit.</li>
+<li>Identical observations stay tied after adjustment for total Activity. Previously, changing the sample order could change α.</li>
+<li>If too few samples have positive Activity after you remove a gene, the result shows <code>too_sparse</code> instead of an α value.</li>
+<li>Guided bulk analysis reads the correct sample column even if its name matches the gene ID header.</li>
+<li>In <code>ps_quick_bulk()</code> you can reselect files, group or phenotype columns and units. If matching to a built-in gene set collection fails, you can choose the species or gene ID type again. Long lists appear in full in the R console. You can resize individual plots before saving.</li>
+<li><code>ps_quick_bulk()</code> asks you to check the units if a log2 value exceeds 20 or all CPM or TPM values are integers. You can confirm your choice. In scripts, the function issues a warning.</li>
+<li>Duplicate column names and IDs that differ only in leading or trailing whitespace stop the analysis. If group labels differ only in whitespace at either end, <code>ps_quick_bulk()</code> lists the affected samples so you can correct the labels. It never merges groups.</li>
+<li>GSEA accepts one ranking score per row and reads a gene column named <code>.rownames</code> when you select it. If a Welch test fails, the result now explains why.</li>
+<li>Gene and pathway tests now flag pseudobulk samples that lack a sample ID or contain cells from several donors. If the saved fit links a unit to one sample, the message includes the sample ID, as in <code>PB00001 (L01)</code>. Fill in missing IDs from the original records. You can plot group differences for pooled samples, but aggregate cells separately for each donor before testing.</li>
+<li>If <code>sample_id</code> holds sequencing batches and another column identifies the samples, rename the batch column in both the sample table and <code>fit$metadata</code>. Repeat the comparison without refitting.</li>
+<li>limma now reports results when only one pathway or gene is eligible. For gene sensitivity analysis, use marker results from the same expression data.</li>
+<li>Composition plots and exported tables keep pathways separate from sample columns and pooled categories, even when their names match.</li>
+<li>When you group raw counts by a metadata column, <code>ps_quick_bulk()</code> lists selected samples that lack a group label. Fill in the labels or use <code>fit_samples</code> to select samples by ID. Outside the sample ID column in the CSV, unquoted <code>NA</code> means missing. Write <code>"NA"</code> for a group named NA.</li>
+<li>New counts fits record how samples were grouped for gene filtering. If you change the grouping column, the message shows the original grouping. Start a new analysis to filter by the new groups.</li>
+<li>Categorical phenotype analysis and condition cost treat numeric <code>NaN</code> as missing and keep the text label <code>"NaN"</code>.</li>
+<li>Marker and pathway tests check the original donor IDs even if you supply a new sample table. Paired tests skip incomplete pairs and need at least three complete pairs. If a separate donor ID column is present, a missing ID in any retained pair stops the test.</li>
+<li>Cell and spot projections keep placeholder IDs distinct from real sample IDs. This also applies to cells displayed after a pseudobulk fit.</li>
+<li>SuperCell allocates targets across large samples without integer overflow.</li>
+<li>Condition cost and its pathway reports require unique column names and one role per component in the role table.</li>
+<li>When you filter by role, <code>ps_pathways()</code> checks for duplicate column names in the role table. <code>ps_project_bulk()</code> checks before projection.</li>
+<li>Jobs started together with the same random seed now mark their solver processes separately to avoid stopping each other’s solvers.</li>
+</ul>
+<details><summary>Do I need to rerun an earlier comparison?</summary>
+<p>If you used R’s default contrasts, the direction fix does not affect your results. If you saved the result of <code>ps_find_markers()</code> as <code>markers</code>, check which contrasts the analysis used.</p>
+<pre><code>design &lt;- markers$provenance$test_config$design
+attr(design, "contrasts")$groups</code></pre>
+<p>The default is <code>contr.treatment</code>. Other settings could change the sign or magnitude of <code>logFC</code> in earlier versions. Repeat affected limma or edgeR comparisons using the saved fit, original groups and inputs. Update any gene lists, figures or enrichment results that relied on those values.</p>
+<p>If you used the dialogs and the gene ID header matched a sample name, rerun the analysis from the original expression file.</p>
+</details>
+<h2>PathwaySpectra 1.1.2</h2>
 <ul>
 <li>Guided bulk analysis now stops if the expression matrix or sample table contains invalid UTF-8. Save the file as CSV UTF-8 and try again.</li>
 <li>Recalculating α from a market table now uses only eligible Known pathways, even when the table includes Unknown modules.</li>

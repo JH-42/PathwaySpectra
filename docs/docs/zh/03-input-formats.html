@@ -28,7 +28,7 @@
 <p>用 Excel 处理表格时，可参照 <a href="19-excel-to-input.html">CSV/TXT 导出与基因 ID 保护</a>操作。如果基因名已经被自动转成了日期，页面里也说明了如何从原始数据恢复。</p>
 <p><a id="tutorial-section-01"></a> <a id="what-is-the-minimum-you-must-provide"></a> <a id="最少要准备什么"></a></p>
 <h2 id="最少需要提供哪些内容">最少需要提供哪些内容？</h2>
-<p>表达表的列名对应样本表中的样本编号。</p>
+<p>表达表的列名对应样本表中的样本编号。样本表里每一列的名称都要唯一。</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -223,7 +223,7 @@ gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
 <p><a id="tutorial-section-05"></a></p>
 <p><a id="sample-sheets-contain-real-information"></a> <a id="样本表只写真实信息"></a></p>
 <h2 id="样本表怎么写">样本表怎么写</h2>
-<p><code>sample_id</code> 对应表达表的列名，<code>condition</code> 记录分组。</p>
+<p><code>sample_id</code> 对应表达表的列名，<code>condition</code> 记录分组。同一组的名称要写得一致，去掉首尾空格。按已有分组分析原始 counts 时，请给 <code>ps_quick_bulk()</code> 列出的样本补齐组名。只分析部分样本时，可在弹窗中勾选，或用 <code>fit_samples</code> 指定要保留的样本编号。样本 CSV 中除样本 ID 列外，不带引号的 <code>NA</code> 表示缺失，组名 NA 要写成 <code>"NA"</code>。</p>
 <table>
 <thead>
 <tr>

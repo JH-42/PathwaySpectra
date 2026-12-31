@@ -33,6 +33,45 @@ test_that("an unmatched quote cannot silently swallow the remaining rows", {
   expect_identical(read_input("en")$group, c('A,"B"', "NA"))
 })
 
+test_that("sample tables distinguish unquoted missing groups from literal NA labels", {
+  tr <- .ps_qb_text("en")
+  paths <- c(tempfile(fileext = ".csv"), tempfile(fileext = ".tsv"))
+  on.exit(unlink(paths), add = TRUE)
+  for (path in paths) {
+    sep <- if (endsWith(path, ".csv")) "," else "\t"
+    writeLines(c(
+      paste("id", "group", "note", sep = sep),
+      paste("NA", "NA", "NA", sep = sep),
+      paste("001", '"NA"', '"a,NA,""b""', sep = sep),
+      'c"',
+      paste("1", "Other", '"NA"', sep = sep)
+    ), path)
+    meta <- .ps_qb_read_table(path, "metadata", tr, "en")
+    meta <- .ps_qb_metadata_na(meta, path, "id", tr)
+    expect_identical(meta$id, c("NA", "001", "1"))
+    expect_identical(meta$group, c(NA, "NA", "Other"))
+    expect_identical(meta$note, c(NA, 'a,NA,"b"\nc', "NA"))
+  }
+})
+test_that("counts report only selected samples missing a group, in expression order", {
+  args <- quick_bulk_test_inputs()$args
+  meta <- read.delim(args$metadata, check.names = FALSE)
+  meta$Group[match(c("s6", "s4", "s2", "s3"), meta[[1L]])] <- c(NA, NA, " ", "NA")
+  args$metadata <- tempfile(fileext = ".csv")
+  on.exit(unlink(args$metadata), add = TRUE)
+  write.csv(meta, args$metadata, row.names = FALSE)
+  args$plots <- character()
+  args$fit_samples <- c("s6", "s1", "s3", "s2", "s5")
+
+  failure <- function(language) {
+    args$language <- language
+    tryCatch(do.call(ps_quick_bulk, args), error = conditionMessage)
+  }
+  expect_identical(failure("en"), "Missing group labels for s2, s6 in 'Group'. Fill them in or select the samples to include (fit_samples in R).")
+  expect_identical(failure("zh"), "\u6837\u672c s2, s6 \u5728\u201cGroup\u201d\u5217\u7f3a\u5c11\u7ec4\u540d\u3002\u8bf7\u8865\u4e0a\u7ec4\u540d\uff0c\u6216\u53ea\u9009\u62e9\u8981\u7eb3\u5165\u7684\u6837\u672c\uff08\u4ee3\u7801\u4e2d\u7528 fit_samples \u6307\u5b9a\uff09\u3002")
+  expect_identical(dir.exists(args$output_dir), FALSE)
+})
+
 test_that("missing pair IDs cannot create artificial pairs or change group labels", {
   translate <- .ps_qb_text("en")
   meta <- data.frame(Group = rep(c("NA", "Drug"), each = 12L), donor = rep(paste0("P", 1:12), 2L))
@@ -119,6 +158,26 @@ test_that("missing patient IDs keep basic and Share plots descriptive", {
   )
   expect_named(share$plots, "known_share_difference")
   expect_identical(share$tables$known_share_difference, out$tables$known_share_difference)
+})
+
+test_that("paired tests check declared identities only in complete pairs", {
+  fit <- fit_small_bulk()
+  tr <- .ps_qb_text("en")
+  meta <- data.frame(group = rep(c("pre", "post"), each = 3L),
+                     pair = rep(1:3, 2), donor = rep(letters[1:3], 2),
+                     row.names = rownames(fit$analysis_activity))
+  extra <- data.frame(group = "pre", pair = 4, donor = NA_character_, row.names = "extra")
+  contrast <- suppressMessages(.ps_qb_contrast(
+    rbind(meta, extra), "id", "group", tr, "pre", "post", "pair"
+  ))
+  expect_identical(rownames(contrast$metadata), rownames(meta))
+  test <- function(data) {
+    .ps_qb_sample_test(tr, TRUE, fit, data, "wilcoxon", ask = FALSE, contrast = contrast)
+  }
+  expect_identical(test(contrast$metadata)$test, "wilcoxon")
+  meta$donor[1L] <- NA_character_
+  expect_message(descriptive <- test(meta), "donor")
+  expect_identical(descriptive, list(test = "none", fdr = FALSE))
 })
 
 test_that("conflicting identities keep paired sample plots descriptive in both languages", {
@@ -234,7 +293,7 @@ test_that("quick bulk counts reproduce the edgeR preprocessing and emit the comp
 
 test_that("the two normalized branches apply the log2 transformation only once", {
   cpm <- quick_bulk_test_inputs("cpm_tpm")
-  prelogged <- quick_bulk_test_inputs("log2")
+  prelogged <- quick_bulk_test_inputs("log2", fractional = TRUE)
   linear <- suppressMessages(do.call(ps_quick_bulk, cpm$args))
   logged <- suppressMessages(do.call(ps_quick_bulk, prelogged$args))
   expect_true(linear$psobj$provenance$log_applied)
@@ -311,6 +370,344 @@ test_that("quick bulk reports the input problems before fitting", {
   fractional <- quick_bulk_test_inputs("counts", fractional = TRUE)
   expect_error(do.call(ps_quick_bulk, fractional$args), "Fractional counts found")
   if (!interactive()) expect_error(ps_quick_bulk(language = "en"), "without dialogs: expression, metadata")
+})
+
+guided_bulk <- ps_quick_bulk
+environment(guided_bulk) <- list2env(
+  list(interactive = function() TRUE), parent = environment(guided_bulk)
+)
+
+test_that("long ID mismatches are summarized in the dialog and listed in full in R", {
+  previous <- options(width = 72L)
+  on.exit(options(previous), add = TRUE)
+  args <- quick_bulk_test_inputs("log2")$args
+  samples <- sprintf("X%04d", 1:500)
+  samples[21:23] <- c("Donor  12, A", "\u6837\u672c  12, B", strrep("\u4e2d", 80L))
+  ids <- sprintf("M%04d", 1:503)
+  x <- data.frame(gene = "g", t(stats::setNames(seq_along(samples), samples)), check.names = FALSE)
+  meta <- data.frame("Study ID" = ids, Group = "Pre", check.names = FALSE)
+  utils::write.csv(x, args$expression, row.names = FALSE, fileEncoding = "UTF-8")
+  utils::write.table(meta, args$metadata, sep = "\t", row.names = FALSE)
+
+  dialog <- NULL
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, retry) {
+      dialog <<- text
+      FALSE
+    },
+    .package = "PathwaySpectra"
+  )
+  for (language in c("en", "zh")) {
+    args$language <- language
+    args$input_type <- "log2"
+    direct <- tryCatch(do.call(ps_quick_bulk, args), error = conditionMessage)
+    args$input_type <- NULL
+    console <- testthat::capture_messages(
+      cancelled <- tryCatch(do.call(guided_bulk, args), error = conditionMessage)
+    )
+    expect_identical(cancelled, direct)
+    visible <- regmatches(dialog, gregexpr("[XM][0-9]{4}", dialog))[[1L]]
+    expect_identical(visible, c(samples[1:10], ids[1:10]))
+    expect_match(dialog, "500.*503")
+    expect_match(direct, paste(samples, collapse = ", "), fixed = TRUE)
+    expect_match(direct, paste(ids, collapse = ", "), fixed = TRUE)
+
+    lines <- unlist(strsplit(console, "\n", fixed = TRUE))
+    expect_lte(max(nchar(lines, type = "width")), getOption("width"))
+    expect_identical(paste(lines, collapse = ""), direct)
+  }
+})
+
+test_that("the console lists all mismatched IDs even when no dialog opens", {
+  args <- quick_bulk_test_inputs("log2")$args
+  ids <- sprintf("M%04d", 1:300)
+  writeLines(c(args$sample_column, ids), args$metadata)
+  direct <- tryCatch(do.call(ps_quick_bulk, args), error = conditionMessage)
+
+  testthat::local_mocked_bindings(.ps_qb_prompt = function(...) FALSE, .package = "PathwaySpectra")
+  args$input_type <- NULL
+  console <- testthat::capture_messages(
+    cancelled <- tryCatch(do.call(guided_bulk, args), error = conditionMessage)
+  )
+  expect_identical(cancelled, direct)
+  expect_match(direct, paste(ids, collapse = ", "), fixed = TRUE)
+  lines <- unlist(strsplit(console, "\n", fixed = TRUE))
+  expect_identical(paste(lines, collapse = ""), direct)
+})
+
+test_that("wide sample tables give a short prompt and can be replaced", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args$plots <- character()
+  args$fit_samples <- colnames(run$input)
+  headers <- sprintf("Col%03d-%037d", 1:600, 1:600)
+  wide <- matrix(1, 3, length(headers), dimnames = list(NULL, headers))
+  wrong <- tempfile(fileext = ".csv")
+  utils::write.csv(wide, wrong, row.names = FALSE)
+  testthat::local_mocked_bindings(
+    .ps_qb_choose_file = function(tr, key) {
+      if (key != "metadata_title") stop("Unexpected file selection")
+      if (is.null(dialog)) wrong else run$args$metadata
+    },
+    .ps_qb_prompt = function(tr, text, retry) {
+      if (!is.null(dialog)) return(FALSE)
+      dialog <<- text
+      retry
+    },
+    .ps_qb_sample_column = function(...) "Study ID",
+    .package = "PathwaySpectra"
+  )
+  for (language in c("en", "zh")) {
+    dialog <- NULL
+    args$language <- language
+    args$output_dir <- tempfile("corrected-")
+    args$metadata <- wrong
+    error <- tryCatch(do.call(ps_quick_bulk, args), error = identity)
+    expect_s3_class(error, "ps_choice_error")
+    expect_match(conditionMessage(error), paste(headers, collapse = ", "), fixed = TRUE)
+
+    args$metadata <- NULL
+    console <- testthat::capture_messages(result <- do.call(guided_bulk, args))
+    expect_match(dialog, "sample_column")
+    expect_match(dialog, "600")
+    visible <- regmatches(dialog, gregexpr("Col[0-9]{3}", dialog))[[1L]]
+    expect_identical(visible, sprintf("Col%03d", 1:10))
+    expect_lt(nchar(dialog), 700L)
+    expect_identical(result$metadata[["Study ID"]], colnames(run$input))
+    expect_match(paste(console, collapse = ""), "Col600")
+  }
+})
+
+test_that("correcting a sample table keeps the expression file and aligns the final ID column", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args$plots <- character()
+  args$fit_samples <- colnames(run$input)
+  args$metadata <- "metadata.xlsx"
+  args$input_type <- NULL
+  files <- c(quick_bulk_test_inputs(missing_sample = TRUE)$args$metadata, run$args$metadata)
+  reasons <- character()
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, retry) {
+      reasons <<- c(reasons, text)
+      retry && length(reasons) <= 3L
+    },
+    .ps_qb_choose_file = function(tr, key) {
+      if (key != "metadata_title") stop("Unexpected file selection")
+      files[[length(reasons)]]
+    },
+    .ps_qb_sample_column = function(...) "Group",
+    .ps_qb_select = function(tr, key, ...) {
+      switch(key, missing_sample = tr("metadata_title"), sample_title = "Study ID",
+             units_title = tr("log2"))
+    },
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(do.call(guided_bulk, args))
+  expect_match(reasons[1L], "CSV")
+  expect_match(reasons[2L], "s1.*sample-without-expression")
+  expect_match(reasons[3L], "sample ID column")
+  expect_identical(result$metadata[["Study ID"]], colnames(run$input))
+  expect_equal(as.matrix(result$psobj$analysis_expression), run$input)
+})
+
+test_that("a sample mismatch can be corrected by replacing the expression file alone", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args$plots <- character()
+  args$fit_samples <- colnames(run$input)
+  args$input_type <- NULL
+  args$expression <- file.path(dirname(run$args$expression), "wrong.csv")
+  wrong <- utils::read.csv(run$args$expression)
+  names(wrong)[2L] <- "s99"
+  utils::write.csv(wrong, args$expression, row.names = FALSE)
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, retry) retry && grepl("s99.*s1", text),
+    .ps_qb_select_value = function(tr, key, ...) {
+      switch(key, missing_sample = "expression_title", units_title = "log2")
+    },
+    .ps_qb_choose_file = function(tr, key) {
+      if (key != "expression_title") stop("The sample table was already correct")
+      run$args$expression
+    },
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(do.call(guided_bulk, args))
+  expect_equal(as.matrix(result$psobj$analysis_expression), run$input)
+  expect_identical(result$metadata[["Study ID"]], colnames(run$input))
+})
+
+test_that("a corrected matrix keeps exclusions by ID and includes new samples", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args$plots <- character()
+  args$input_type <- NULL
+  args$expression <- file.path(dirname(args$expression), "bad.csv")
+  args$metadata <- file.path(dirname(args$metadata), "old.tsv")
+  old <- utils::read.csv(run$args$expression, check.names = FALSE)[, c(1, 7:2)]
+  names(old)[2L] <- "s7"
+  old[1L, "s1"] <- "oops"
+  meta <- utils::read.delim(run$args$metadata, check.names = FALSE)
+  meta[["Study ID"]][meta[["Study ID"]] == "s6"] <- "s7"
+  utils::write.csv(old, args$expression, row.names = FALSE)
+  utils::write.table(meta, args$metadata, sep = "\t", row.names = FALSE)
+
+  retries <- 0L
+  testthat::local_mocked_bindings(
+    .ps_qb_mac = function() TRUE,
+    .ps_qb_mac_checks = function(tr, title, labels, defaults, ...) {
+      if (startsWith(labels[1L], "s7")) return(!grepl("^s[24] ", labels))
+      defaults
+    },
+    .ps_qb_prompt = function(tr, text, retry) {
+      retries <<- retries + 1L
+      retry && retries <= 2L
+    },
+    .ps_qb_choose_file = function(tr, key) {
+      switch(key, expression_title = run$args$expression, metadata_title = run$args$metadata)
+    },
+    .ps_qb_sample_column = function(...) "Study ID",
+    .ps_qb_select_value = function(tr, key, ...) {
+      switch(key, missing_sample = "metadata_title", units_title = "log2")
+    },
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(do.call(guided_bulk, args))
+  expected <- c("s1", "s3", "s5", "s6")
+  saved <- utils::read.csv(file.path(result$output_dir, "aligned_metadata.csv"), check.names = FALSE)
+  expect_identical(saved[["Study ID"]], expected)
+  expect_equal(as.matrix(result$psobj$analysis_expression), run$input[, expected])
+})
+
+test_that("replacing a pathway-only matrix requires consent and uses the full expression file", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args$expression <- file.path(dirname(args$expression), "known.csv")
+  utils::write.csv(utils::read.csv(run$args$expression)[1:24, ], args$expression, row.names = FALSE)
+  args$plots <- character()
+  args$fit_samples <- colnames(run$input)
+  args$input_type <- NULL
+  prompts <- character()
+  allow <- FALSE
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, retry) {
+      prompts <<- c(prompts, text)
+      retry && allow && length(prompts) == 2L
+    },
+    .ps_qb_choose_file = function(tr, key) {
+      if (!allow || key != "expression_title") stop("Unexpected file selection")
+      run$args$expression
+    },
+    .ps_qb_select_value = function(...) "log2",
+    .package = "PathwaySpectra"
+  )
+  expect_error(suppressMessages(do.call(guided_bulk, args)), "Background_noncore")
+  expect_match(prompts, "full expression matrix")
+  expect_false(dir.exists(args$output_dir))
+  allow <- TRUE
+  result <- suppressMessages(do.call(guided_bulk, args))
+  expect_equal(as.matrix(result$psobj$analysis_expression), run$input)
+  expect_length(prompts, 2L)
+})
+
+test_that("a corrected split applies to a new analysis and a saved fit without refitting", {
+  skip_if_not_installed("edgeR")
+  run <- quick_bulk_test_inputs("counts")
+  args <- run$args
+  args[c("group.by", "group.1", "group.2")] <- NULL
+  args$fit_samples <- colnames(run$input)
+  prompts <- character()
+  invalid <- list(phenotype = "Subject", split_method = "cutoff", cutoff = 99)
+  valid <- list(phenotype = "Subject")
+  requests <- list(list(gene = "x"), invalid, valid, list(gene = "x"), invalid, valid)
+  testthat::local_mocked_bindings(
+    .ps_qb_group_request = function(...) {
+      choice <- requests[[1L]]
+      requests <<- requests[-1L]
+      choice
+    },
+    .ps_qb_prompt = function(tr, text, retry) {
+      prompts <<- c(prompts, text)
+      retry && length(prompts) <= 4L
+    },
+    .ps_qb_confirm_split = function(...) TRUE,
+    .ps_qb_select_value = function(...) "finish",
+    .package = "PathwaySpectra"
+  )
+  first <- suppressMessages(do.call(guided_bulk, args))
+  expected <- rep(c("Low", NA, "High"), 2L)
+  expect_identical(first$metadata$ps_group, expected)
+  record <- file.path(first$output_dir, "run_record.R")
+  replay <- suppressMessages(source(record, local = new.env(parent = baseenv()))$value)
+  expect_identical(replay$metadata$ps_group, expected)
+  expect_identical(replay$psobj$analysis_expression, first$psobj$analysis_expression)
+  before <- tools::md5sum(first$fit_rds)
+  testthat::local_mocked_bindings(
+    .ps_fap_fit_bulk = function(...) stop("Unexpected refit"),
+    .package = "PathwaySpectra"
+  )
+  next_fit <- suppressMessages(guided_bulk(fit_rds = first$fit_rds, metadata = args$metadata,
+                                          sample_column = "Study ID", language = "en"))
+  expect_identical(next_fit$metadata$ps_group, expected)
+  expect_identical(next_fit$psobj$analysis_activity, first$psobj$analysis_activity)
+  expect_identical(tools::md5sum(first$fit_rds), before)
+  expect_match(prompts[c(1L, 3L)], "missing from the fit: x")
+  expect_match(prompts[c(2L, 4L)], "High = 0")
+})
+
+test_that("canceling an invalid split leaves a usable fit without a broken replay", {
+  run <- quick_bulk_test_inputs("log2")
+  args <- run$args
+  args[c("group.by", "group.1", "group.2")] <- NULL
+  args$fit_samples <- colnames(run$input)
+  testthat::local_mocked_bindings(
+    .ps_qb_group_request = function(...) {
+      list(phenotype = "Subject", split_method = "cutoff", cutoff = 99)
+    },
+    .ps_qb_prompt = function(...) FALSE,
+    .package = "PathwaySpectra"
+  )
+  expect_error(suppressMessages(do.call(guided_bulk, args)), "High = 0")
+  path <- args$output_dir
+  expect_false(file.exists(file.path(path, "run_record.R")))
+  summary <- readLines(file.path(path, "output_summary.txt"))
+  expect_match(paste(summary, collapse = " "), "High = 0.*Subject")
+  fit <- .ps_qb_load_fit(file.path(path, "ps_result.rds"), .ps_qb_text("en"))
+  expect_equal(as.matrix(fit$analysis_expression), run$input)
+})
+
+test_that("batch export recovers a comparison and explains skipped alpha once", {
+  fit <- fit_small_bulk()
+  run <- quick_bulk_test_inputs("log2")
+  rds <- file.path(dirname(run$args$metadata), "fit.rds")
+  saveRDS(fit, rds)
+  prompts <- character()
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, retry = FALSE) {
+      prompts <<- c(prompts, text)
+      retry && length(prompts) == 1L
+    },
+    .ps_qb_select_value = function(tr, key, ...) switch(key, plot_mode = "batch", paired_title = "no"),
+    .ps_qb_select = function(tr, key, ...) {
+      switch(key, group_title = "Group", reference_title = "Pre", comparison_title = "Post")
+    },
+    .ps_qb_plot_options = function(...) list(plots = "quadrants", pick = FALSE, pptx = FALSE),
+    .package = "PathwaySpectra"
+  )
+  result <- suppressMessages(guided_bulk(
+    fit_rds = rds, metadata = run$args$metadata, group.by = "Group", group.2 = "Wrong",
+    output_dir = run$args$output_dir, language = "en"
+  ))
+  expect_length(prompts, 2L)
+  expect_match(prompts[1L], "choose the comparison")
+  expect_match(prompts[2L], "fewer than 10")
+  expect_match(prompts[2L], result$output_dir, fixed = TRUE)
+  expect_length(result$plots, 0L)
+  status <- read.csv(file.path(result$output_dir, "market_alpha.csv"))
+  expect_identical(unique(status$alpha_status[status$role == "known"]), "too_sparse")
+  record <- paste(readLines(file.path(result$output_dir, "run_record.R")), collapse = " ")
+  expect_match(record, 'group.2 = "Pre"')
+  expect_match(record, 'group.1 = "Post"')
 })
 
 test_that("quick bulk resolves the language and returns the selected console label", {

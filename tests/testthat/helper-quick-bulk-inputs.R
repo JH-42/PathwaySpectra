@@ -1,6 +1,6 @@
 quick_bulk_test_inputs <- function(exposure = "counts", independent_per_group = 3L,
                                    missing_sample = FALSE, discordant_metadata = FALSE,
-                                   fractional = FALSE) {
+                                   fractional = exposure == "cpm_tpm") {
   fixture <- small_bulk_input()
   columns <- c(seq_len(independent_per_group), 3L + seq_len(independent_per_group))
   x <- fixture$expression[, columns, drop = FALSE]

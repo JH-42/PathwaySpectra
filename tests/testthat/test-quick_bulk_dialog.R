@@ -54,6 +54,75 @@ test_that("GSEA allows selecting all modules and the annotation source in both l
   }
 })
 
+test_that("a retry needs confirmation in an interactive graphical session", {
+  tr <- .ps_qb_text("en")
+  prompt <- .ps_qb_prompt
+  active <- graphics <- mac <- TRUE
+  answer <- "yes"
+  shown <- character()
+  environment(prompt) <- list2env(list(
+    interactive = function() active,
+    .ps_qb_graphics_enabled = function() graphics,
+    .ps_qb_mac = function() mac,
+    .ps_qb_tk_up = function() FALSE,
+    .ps_qb_native = function(tr, kind, title, text, optional) {
+      shown <<- c(shown, text)
+      if (is.null(answer)) stop("Dialog unavailable")
+      answer
+    }
+  ), parent = environment(prompt))
+  retry <- function() prompt(tr, tr("retry_input"), retry = TRUE)
+  expect_true(retry())
+  answer <- character()
+  expect_false(retry())
+  answer <- NULL
+  expect_false(retry())
+
+  answer <- "yes"
+  active <- FALSE
+  expect_false(retry())
+  active <- TRUE
+  graphics <- FALSE
+  expect_false(retry())
+  graphics <- TRUE
+  mac <- FALSE
+  expect_false(retry())
+  expect_identical(shown, rep(tr("retry_input"), 3L))
+})
+
+test_that("skipped sample tests explain the reason in the report and guided dialog", {
+  ids <- paste0("s", 1:6)
+  recorded <- data.frame(sample_id = ids, patient_id = ids, row.names = ids)
+  fit <- list(fit_type = "bulk", analysis_metadata = recorded)
+  samples <- data.frame(Subject = rep(letters[1:3], 2), row.names = ids)
+  pairs <- samples[c(1, 2, 4, 5), , drop = FALSE]
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text) shown <<- c(shown, text),
+    .ps_qb_select = function(tr, key, choices, preselect, ...) preselect,
+    .package = "PathwaySpectra"
+  )
+  choose <- function(meta, paired = FALSE, ask = TRUE) {
+    .ps_qb_sample_test(tr, paired, fit, meta, "wilcoxon", TRUE, ask = ask,
+                       report = function(text) notes <<- c(notes, text))
+  }
+  none <- list(test = "none", fdr = FALSE)
+  for (lang in c("en", "zh")) {
+    tr <- .ps_qb_text(lang)
+    notes <- shown <- character()
+    reasons <- c(tr("check_identity", "Subject"), tr("two_pairs"))
+    expect_identical(choose(samples), none)
+    expect_identical(choose(pairs, paired = TRUE), none)
+    expect_identical(shown, reasons)
+    expect_identical(notes, reasons)
+    expect_identical(choose(samples, ask = FALSE), none)
+    expect_identical(choose(pairs, paired = TRUE, ask = FALSE), none)
+    expect_identical(choose(transform(samples, Subject = ids)),
+                     list(test = "wilcoxon", fdr = TRUE, chosen = TRUE))
+    expect_identical(notes, rep(reasons, 2L))
+    expect_identical(shown, reasons)
+  }
+})
+
 test_that("Mac grouping retries a blank entry and respects cancellation", {
   tr <- .ps_qb_text("en")
   replies <- list("  ", "0", character())
@@ -140,6 +209,51 @@ test_that("old group labels remain available and numeric phenotypes use their ow
   }
 })
 
+test_that("retrying a derived split offers genes and available numeric traits only", {
+  meta <- data.frame(id = 1:4, group = c("A", "A", "B", "B"), age = 40:43)
+  testthat::local_mocked_bindings(
+    .ps_qb_select = function(tr, key, choices, preselect = NULL, ...) {
+      offered[[key]] <<- choices
+      if (key == "split_source") {
+        expect_identical(preselect, tr("split_gene"))
+        return(tr("split_phenotype"))
+      }
+      choices[1L]
+    },
+    .ps_qb_split_input = function(tr, key) "G1",
+    .package = "PathwaySpectra"
+  )
+  for (lang in c("en", "zh")) {
+    tr <- .ps_qb_text(lang)
+    offered <- list()
+    trait <- .ps_qb_group_request(meta, "id", tr, derived_only = TRUE)
+    expect_identical(offered$split_source, c(tr("split_gene"), tr("split_phenotype")))
+    expect_identical(offered$split_column, "age")
+    expect_identical(trait$phenotype, "age")
+    expect_null(trait$group.by)
+
+    offered <- list()
+    gene <- .ps_qb_group_request(meta[c("id", "group")], "id", tr, derived_only = TRUE)
+    expect_null(offered$split_source)
+    expect_identical(gene$gene, "G1")
+    expect_null(gene$group.by)
+  }
+})
+
+test_that("retrying sample selection in the console keeps or replaces the exclusions", {
+  tr <- .ps_qb_text("en")
+  choose <- function(answer) {
+    utils::capture.output(keep <- suppressMessages(.ps_qb_console_samples(
+      c("A", "B", "C"), tr, read = \(prompt) answer, defaults = c(TRUE, FALSE, TRUE)
+    )))
+    keep
+  }
+  expect_identical(choose(""), c(TRUE, FALSE, TRUE))
+  expect_identical(choose("1"), c(FALSE, TRUE, TRUE))
+  expect_identical(choose("all"), rep(TRUE, 3L))
+  expect_null(choose("0"))
+})
+
 test_that("ID-only metadata supports gene splits and limits detection to one gene", {
   meta <- data.frame(id = c("s1", "s2"), row.names = c("s1", "s2"))
   replies <- c("A,A", "A,", "Foxp3\uff0c ENSG000001.2  G3\tG4, G5", "A", "B", "Inf", "0")
@@ -163,8 +277,9 @@ test_that("ID-only metadata supports gene splits and limits detection to one gen
       methods <<- choices
       if (is.null(method)) preselect else tr(method)
     },
-    .ps_qb_tk_samples = function(labels, tr) {
+    .ps_qb_tk_samples = function(labels, tr, defaults) {
       expect_identical(labels, meta$id)
+      expect_identical(defaults, c(TRUE, TRUE))
       c(TRUE, FALSE)
     },
     .package = "PathwaySpectra"

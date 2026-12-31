@@ -45,12 +45,12 @@ ps_quick_bulk(language = "zh")</code></pre>
 <p>表达矩阵第一列是基因 ID，其余每列一个样本。样本表每行一个样本。两份文件都支持 CSV、TSV 或 TXT。</p>
 <p>根据上游处理记录选择「原始 counts」「线性 CPM 或 TPM」或「已做 log2 变换」。物种选「人」或「小鼠」，基因 ID 类型选「基因符号」或「Ensembl ID」。<a href="../docs/zh/19-excel-to-input.html">从 Excel 准备输入表</a></p>
 
-<p>原始 counts 会经过 edgeR 基因过滤、TMM 标准化和 CPM 换算。如果提示有非整数，请先核对单位。基因集还可选「KEGG 基因集」。</p>
+<p>原始 counts 会经过 edgeR 基因过滤、TMM 标准化和 CPM 换算。若 counts 有小数、log2 值超过 20，或 CPM、TPM 全是整数，请核对单位。单位有误时，点「重选表达值单位」，或在「允许小数计数？」中选「否」。基因集还可选「KEGG 基因集」。若与内置基因集匹配失败，可按提示改选「物种」或「基因 ID 类型」。</p>
 <p><a href="../docs/zh/26-my-data-workflow.html#optional-two-group">两组比较示例</a> · <a href="../docs/zh/20-model-and-estimands.html#minimum-n">样本量要求</a></p>
 </details></li>
 <li><strong>选择出图方式。</strong>拟合完成后选<a href="replot-zh.html#dialogs">「逐张预览并保存」</a>，或选「批量出图」一次导出多张。只需拟合结果时选「结束，不出图」。</li>
 <li><strong>选两组和配对方式。</strong>示例对照组选 <code>d0</code>，比较组选 <code>d0.5</code>，配对选「否」。差值为比较组减对照组。同一患者治疗前后各一份样本时，选「是」并指定配对 ID 列。只有完整配对进入本次比较，整批拟合保持不变。</li>
-<li><strong>选图。</strong>逐张预览时可先选「Activity 均值差棒棒糖」，保留默认条数和配色。想换图或分组，用「沿用比较，另选图或样式」或「更换比较」。取消换组后仍可用原分组画图。画完选「退出」。批量出图时可保留推荐项。</li>
+<li><strong>选图。</strong>逐张预览时可先选「Activity 均值差棒棒糖」，保留默认条数和配色。想换图或分组，用「沿用比较，另选图或样式」或「更换比较」。换组失败时，点「确定」重选，或点「取消」返回「下一步」。画完选「退出」。批量出图时可保留推荐项。</li>
 </ol>
 <details>
 <summary>对照弹窗截图</summary>
@@ -64,9 +64,9 @@ ps_quick_bulk(language = "zh")</code></pre>
 <p>装好 <code>export</code> 后，逐张保存时会在 PNG 和 PDF 旁自动生成可编辑的 <code>plot.pptx</code>。</p>
 <details id="quadrant-options">
 <summary>批量出图的推荐项、作图数据和 PowerPoint</summary>
-<p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。非配对检验要求患者或供者编号完整且不重复。配对编号若只差首尾空格，请先核对样本表。同一供者出现在多个配对中，或未用于配对的 <code>patient_id</code>、<code>sample_id</code> 列有空缺时，仍会画出配对样本和成员基因的图，但不显示 P 值。若 <code>mouse</code> 列记录的是品系，建议改名为 <code>strain</code>。如果编号缺失或重复导致表型图不显示 P 值，控制台和 <code>output_summary.txt</code> 会提示你检查哪一列。</p>
+<p>基础图和 Share 图中的逐样本比较默认不检验。<a href="replot-zh.html#sample-tests">检验方法和单图相同</a>。在脚本中加 <code>sample_test = "wilcoxon", sample_fdr = TRUE</code> 可显示 BH q 值。统计表以 <code>_statistics.csv</code> 结尾。如提供了患者或供者编号，非配对检验要求这些编号完整且不重复。配对编号若只差首尾空格，请先核对样本表。同一供者出现在多个配对中，或保留的配对中有样本缺少其他编号（如 <code>donor</code>、<code>patient_id</code> 或 <code>sample_id</code>）时，仍会画出配对样本和成员基因的图，但不显示 P 值。若 <code>mouse</code> 列记录的是品系，建议改名为 <code>strain</code>。如果编号缺失或重复导致表型图不显示 P 值，控制台和 <code>output_summary.txt</code> 会提示你检查哪一列。</p>
 <p>入模的已知通路超过 50 条时，批量出图默认勾选「Share 分组条形图」。先算各组的平均 Share，再给每组相同的权重，取平均值最高的 8 条。想看其余通路合计占多少，可选「Share 堆叠图」。</p>
-<p>配对时，逐张预览的菜单里仍有四象限图。选中后会提示改用「批量出图」或选择不配对。批量出图仅保留完整配对的样本，四象限图按组比较，不校正配对。</p>
+<p>配对时，两种四象限图（δ 和 α）都只能在「批量出图」中选择。两图只用完整配对的样本，按组比较，不做配对校正。</p>
 <p>第一张图比较各通路在两组间的平均 Activity。另两张图展示一条通路在各样本中的 Activity 和成员基因的表达量。默认选择两组平均 Activity 差值绝对值最大的已知通路。直接关闭选择窗口即可保留这条通路。</p>
 <p>推荐哪张图取决于选组后剩下的样本数。配对分析只计入完整配对的样本。不足 10 份时，推荐「占比与活性四象限（δ）」。在这 8 只小鼠中，δ 反映哪一组的校正后 Activity 通常更高。达到 10 份时，推荐「占比与超额回报四象限（α）」，看每条通路比参照曲线的预期高或低多少。有些通路的非零值太少，可能无法估计 α，详见 <code>market_alpha.csv</code> 的 <code>alpha_status</code> 列。<a href="../docs/zh/24-alpha.html#four-quadrants">α 四象限怎么读</a></p>
 <p>每张图都有 PNG、PDF 和作图用的 CSV。需要可编辑的幻灯片时，先安装 <code>export</code>，再勾选 PowerPoint。若有图未生成，查看 <code>output_summary.txt</code>。</p>
@@ -78,7 +78,7 @@ ps_quick_bulk(language = "zh")</code></pre>
 <li>换图或按原表中的另一列分组，选「沿用上次样本表」。要改分组，可修改 <code>aligned_metadata.csv</code> 的副本，再点「选择新样本表」。</li>
 <li>按样本表分组时，先选分组列，再选「逐张预览并保存」或「批量出图」，指定对照组、比较组和配对方式。新图都保存在原 RDS 旁的新文件夹。</li>
 </ol>
-<p>可以比较同一份拟合结果中的任意两组。要加入未参与拟合的样本，请选「新分析」。</p>
+<p>可以比较同一份拟合结果中的任意两组。换组不会改变原来的基因过滤结果。要按新分组过滤 counts 或加入新样本，请选「新分析」。</p>
 <details>
 <summary>结果文件和重跑方法</summary>
 <table>

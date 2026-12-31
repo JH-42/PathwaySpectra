@@ -173,7 +173,7 @@ Other available functions
 </tr>
 <tr>
 <td>How do I group cells by biological sample before comparing samples?</td>
-<td>In <code>ps_fit_pseudobulk()</code>, set <code>sample_column</code> to the biological sample ID column. Give each visit a distinct sample ID, even for repeated visits by one person. The <code>label_column</code> argument subdivides cells within each sample and keeps samples separate.</td>
+<td>In <code>ps_fit_pseudobulk()</code>, set <code>sample_column</code> to the name of the column containing biological sample IDs. Use <code>sample_column = "orig.ident"</code> only if that column holds these IDs. Give each visit a distinct sample ID, even for the same person. Record sequencing batches in a separate column such as <code>sequencing_run</code>. Use <code>label_column</code> to group cells within each sample.</td>
 <td><code>?ps_fit_pseudobulk</code> · <a href="18-plotting.html#single-cell-spatial-result">Analysis units and plotting</a></td>
 </tr>
 <tr>

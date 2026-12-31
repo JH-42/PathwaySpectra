@@ -66,7 +66,7 @@
 <p><a id="units-for-single-cell-and-spatial-data"></a> <a id="单细胞与空间数据的单位"></a></p>
 <h2 id="单细胞与空间数据的分析单元">单细胞与空间数据的分析单元</h2>
 <p>拟合用的分析单元和展示用的单元可以不同。默认的单细胞流程在每个样本内构建 SuperCells，将各个 SuperCell 内的细胞原始计数相加，再转换为 log2(CPM+1) 用于拟合。随后把单个细胞投影到固定的字典上，这一步不会发现新的 Unknown 模块。单细胞、伪批量和空间拟合可用 <code>ps_known_coefficient_share(psobj, unit = "display")</code> 读取展示单位的 Share。组间比较使用 <code>analysis_*</code> 中记录的拟合分析单元及对应的样本信息。</p>
-<p>供体层面的市场图可用 <code>ps_aggregate_units()</code> 对同一供体各单元的 Activity 求均值，得到作图所用的系数。按生物样本做基因或通路检验时，可用 <code>ps_fit_pseudobulk()</code> 先按样本合并原始计数再拟合。配对研究中应分别保留基线和各次随访的样本编号，再按供体 ID 配对。</p>
+<p>供体层面的市场图可用 <code>ps_aggregate_units()</code> 对同一供体各单元的 Activity 求均值，得到作图所用的系数。按生物样本做基因或通路检验时，可用 <code>ps_fit_pseudobulk()</code> 先按样本合并原始计数再拟合。配对研究中应分别保留基线和各次随访的样本编号，再按供体 ID 配对。若提示某个样本缺少编号，请核对原始记录并补齐。若样本含有多名供体的细胞，请分开汇总后再检验。</p>
 <p><a id="minimum-n"></a></p>
 <p><a id="how-many-analysis-units-do-the-functions-need"></a> <a id="各函数至少需要多少分析单元"></a></p>
 <h2 id="各函数需要多少分析单元">各函数需要多少分析单元？</h2>

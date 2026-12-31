@@ -49,7 +49,11 @@ Omit this argument when using \code{fit_rds}.}
 \item{sample_column}{Column of unique sample IDs matching the expression headers
 or fitted samples. A saved fit can identify the single best matching column.}
 
-\item{group.by}{Column of group labels in the sample table.}
+\item{group.by}{Column of group labels in the sample table. A blank field
+or unquoted \code{NA} denotes a missing group. Quote the literal label \code{"NA"}.
+For counts, give every sample selected for fitting a group. Labels
+that differ only in leading or trailing whitespace must be corrected
+before use. The function never merges them.}
 
 \item{group.2}{Reference group label.}
 
@@ -59,7 +63,9 @@ or fitted samples. A saved fit can identify the single best matching column.}
 groups. Only complete pairs with one sample per group are analyzed.}
 
 \item{input_type}{One of "counts", "cpm_tpm" (linear CPM or TPM) or
-"log2" (non-negative log2(CPM or TPM + 1)).}
+"log2" (non-negative log2(CPM or TPM + 1)). Confirm the units if any
+log2 value exceeds 20 or all linear CPM or TPM values are integers.
+Scripts issue a warning and keep the specified units.}
 
 \item{species}{"human" or "mouse".}
 
@@ -113,9 +119,9 @@ The default \code{NULL} prompts in the dialog and uses \code{"none"} in scripts.
 For unpaired comparisons, missing IDs in a declared patient or donor
 column leave the plots descriptive, without P values.
 Paired comparisons use signed-rank, paired t or paired limma tests.
-Paired plots omit P values if a donor appears in more than one pair or
-if a \code{patient_id} or \code{sample_id} column other than \code{paired_by} contains
-missing values.}
+Paired plots omit P values if an individual appears in more than one
+complete pair or a declared identity column has missing values among
+the samples in those pairs.}
 
 \item{sample_fdr}{Show BH-adjusted q values instead of unadjusted P values
 when testing. In single-plot mode these settings preselect a menu option.}
@@ -211,6 +217,8 @@ are converted to linear TMM-adjusted CPM before fitting. Only the chosen
 groups and, for paired analyses, complete pairs enter the comparison.
 Linear CPM/TPM and the converted counts are logged once
 during fitting. Prelogged input is used on its supplied scale.
+Changing groups after fitting retains the original gene filter.
+To filter counts by another column, start a new analysis.
 
 Choose any combination of the following plot sets, for example
 \code{plots = c("basic", "quadrants", "cc")}:

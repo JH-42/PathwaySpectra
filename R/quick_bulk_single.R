@@ -34,10 +34,8 @@
   plot <- if (.ps_pcom_default_display(length(paths)) == "ledger") labels[kinds == "ledger"]
   path <- pathway
 
-  # A failed preview or split leaves the last comparison available.
   show_error <- function(e) {
-    .ps_qb_progress(conditionMessage(e))
-    NULL
+    .ps_qb_single_notice(tr, conditionMessage(e))
   }
 
   prepare <- function(data, column, ref = NULL, cmp = NULL, pair = NULL, ask = TRUE) {
@@ -50,7 +48,10 @@
     cmp <- contrast$group.1
     .ps_qb_progress(tr("comparison_summary", cmp, ref, ref, sum(groups == ref), cmp, sum(groups == cmp)),
                     if (!is.null(contrast$paired_by)) tr("pair_summary", nrow(selected) / 2))
-    list(meta = data, selected = selected, fit = fit, contrast = contrast)
+    derived <- !is.null(attr(data, "ps_grouping"))
+    note <- .ps_qb_filter_note(psobj, contrast$group.by, derived, tr)
+    if (length(note)) .ps_qb_progress(note)
+    list(meta = data, selected = selected, fit = fit, contrast = contrast, filter_note = note)
   }
 
   change_groups <- function() {
@@ -61,17 +62,38 @@
     prepare(grouped, "ps_group", "Low", "High", ask = FALSE)
   }
 
+  choose_groups <- function(initial = FALSE) {
+    choose <- change_groups
+    if (initial) choose <- function() prepare(meta, group.by, group.2, group.1, paired_by, ask_pair)
+    repeat {
+      candidate <- tryCatch(choose(), error = identity)
+      if (!inherits(candidate, "error")) return(candidate)
+      if (identical(conditionMessage(candidate), tr("cancelled"))) return(NULL)
+      prefix <- if (!initial) tr("change_failed")
+      reason <- .ps_qb_group_error(candidate, tr, echo = TRUE, prefix = prefix)
+      prompt <- paste(reason, tr("retry_compare"), sep = "\n\n")
+      if (!.ps_qb_prompt(tr, prompt, retry = TRUE)) return(NULL)
+      choose <- change_groups
+    }
+  }
+
   next_action <- function() {
     .ps_qb_select_value(tr, "next_title", actions, allow_cancel = TRUE)
   }
 
-  current <- prepare(meta, group.by, group.2, group.1, paired_by, ask_pair)
+  current <- choose_groups(initial = TRUE)
+  if (is.null(current)) return(invisible(NULL))
   action <- "same_groups"
   repeat {
     if (identical(action, "exit")) break
     if (identical(action, "new_groups")) {
-      candidate <- tryCatch(change_groups(), error = show_error)
-      if (!is.null(candidate)) current <- candidate
+      candidate <- choose_groups()
+      if (is.null(candidate)) {
+        action <- next_action()
+        if (!length(action)) break
+        next
+      }
+      current <- candidate
       action <- "same_groups"
     }
 
@@ -79,14 +101,11 @@
     contrast <- current$contrast
     paired <- !is.null(contrast$paired_by)
 
-    plot <- .ps_qb_select(tr, "single_title", labels, plot, allow_cancel = TRUE)
+    choices <- if (paired) labels[!kinds %in% c("observed", "alpha")] else labels
+    if (!is.null(plot) && !plot %in% choices) plot <- NULL
+    plot <- .ps_qb_select(tr, "single_title", choices, plot, allow_cancel = TRUE)
     if (!length(plot)) break
     kind <- kinds[match(plot, labels)]
-    if (paired && kind %in% c("observed", "alpha")) {
-      .ps_qb_progress(tr("no_pair_quadrants"))
-      action <- next_action()
-      next
-    }
 
     if (!endsWith(kind, "_difference") && !kind %in% c("ledger", "stack")) {
       choice <- .ps_qb_select(tr, "single_path", paths, path, allow_cancel = TRUE)
@@ -121,28 +140,46 @@
       color <- choice
       if (color != palettes[1L]) palette <- color
     }
-    view <- tryCatch(
-      .ps_qb_single_plot(current$fit, selected, contrast, kind, path, tops[[kind]], palette, tr,
-                         if (can_style) style else "boxplot", stats$test, stats$fdr),
-      error = show_error
-    )
+    view <- tryCatch({
+      preview <- .ps_qb_single_plot(current$fit, selected, contrast, kind, path,
+                                    tops[[kind]], palette, tr, if (can_style) style else "boxplot",
+                                    stats$test, stats$fdr)
+      print(preview$p)
+      preview
+    }, error = show_error)
     if (is.null(view)) {
       action <- next_action()
       next
     }
 
-    print(view$p)
     action <- .ps_qb_select_value(tr, "preview_title", c(saves, actions), allow_cancel = TRUE)
     if (!length(action) || !action %in% saves) next
     if (action == "resize_plot") {
       view$size <- tryCatch(.ps_qb_resize_plot(tr), error = show_error)
       if (is.null(view$size)) next
     }
-    if (!is.null(attr(current$meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(current$meta)
-    .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr, pptx)
+    repeat {
+      saved <- tryCatch({
+        if (!is.null(attr(current$meta, "ps_grouping"))) view$grouping <- .ps_qb_split_table(current$meta)
+        view$filter_note <- current$filter_note
+        .ps_qb_save_single(view, fit_rds, selected, sample_column, kind, tr, pptx)
+      }, error = identity)
+      if (!inherits(saved, "error")) break
+      reason <- paste(tr("save_failed"), conditionMessage(saved), sep = "\n")
+      if (!.ps_qb_single_notice(tr, reason, "retry_save")) break
+    }
     action <- next_action()
   }
   invisible(NULL)
+}
+
+.ps_qb_single_notice <- function(tr, text, retry = NULL) {
+  .ps_qb_progress(text)
+  if (!is.null(retry)) {
+    return(.ps_qb_prompt(tr, paste(text, tr(retry), sep = "\n\n"), retry = TRUE))
+  }
+  .ps_qb_prompt(tr, text)
+  NULL
 }
 
 ##################################################
@@ -229,15 +266,38 @@
 ############## Resize and save ##############
 #############################################
 
-# Read the device only after the modal menu has closed.
+.ps_qb_resize_cm <- function(value) {
+  cm <- suppressWarnings(as.numeric(strsplit(trimws(value), "[[:space:]]+")[[1L]]))
+  if (length(cm) == 2L && all(is.finite(cm)) && all(cm >= 1 & cm <= 50)) cm
+}
+
 .ps_qb_resize_plot <- function(tr, read = readline) {
   device <- grDevices::dev.cur()
-  answer <- if (.ps_qb_mac()) {
-    trimws(.ps_qb_native(tr, "input", tr("resize_prompt"), ""))
-  } else trimws(read(tr("resize_prompt")))
-  if (nzchar(answer)) {
-    cm <- suppressWarnings(as.numeric(strsplit(answer, "[[:space:]]+")[[1L]]))
-  } else {
+  mac <- missing(read) && .ps_qb_mac()
+  tk <- missing(read) && !mac && .ps_qb_graphics_enabled() && .ps_qb_tk_up()
+  prompt <- tr("resize_dialog")
+  validate <- function(value) {
+    if (is.null(.ps_qb_resize_cm(value))) tr("invalid_size")
+  }
+  repeat {
+    answer <- if (mac) {
+      .ps_qb_native(tr, "input", tr("resize_title"), "", prompt, optional = TRUE)
+    } else if (tk) {
+      tryCatch(.ps_qb_tk_split(tr, prompt, title = tr("resize_title"), allow_blank = TRUE,
+                               validate = validate), error = function(e) NULL)
+    }
+    console <- is.null(answer)
+    if (console) answer <- read(tr("resize_prompt"))
+    answer <- trimws(answer)
+    if (!length(answer)) return(NULL)
+    if (!nzchar(answer)) break
+    cm <- .ps_qb_resize_cm(answer)
+    if (!is.null(cm)) break
+    if (console) stop(tr("invalid_size"), call. = FALSE)
+    prompt <- paste(tr("invalid_size"), tr("resize_dialog"), sep = "\n")
+  }
+  # Read the device only after the modal menu has closed.
+  if (!nzchar(answer)) {
     if (device == 1L || device != grDevices::dev.cur()) {
       stop(tr("preview_closed"), call. = FALSE)
     }
@@ -258,6 +318,9 @@
   folder <- .ps_qb_output_path(fit_rds, NULL, tr, prefix = paste0("PS_plot_", kind, "_"))
   if (!dir.create(folder)) stop(tr("output_save_failed", folder), call. = FALSE)
   csv <- file.path(folder, "metadata.csv")
+  if (length(view$filter_note)) {
+    writeLines(enc2utf8(view$filter_note), file.path(folder, "output_summary.txt"), useBytes = TRUE)
+  }
   utils::write.csv(meta, csv, row.names = FALSE, fileEncoding = "UTF-8", na = "")
   if (!is.null(view$grouping)) {
     utils::write.csv(view$grouping, file.path(folder, "grouping.csv"),
@@ -307,7 +370,10 @@
   }
   if (slides && requireNamespace("export", quietly = TRUE)) {
     file <- file.path(folder, "plot.pptx")
-    .ps_qb_attempt("plot.pptx", tr, .ps_qb_progress, .ps_qb_write_pptx(view$p, file, view$size), file)
+    report <- function(text) .ps_qb_single_notice(tr, text)
+    .ps_qb_attempt("plot.pptx", tr, report, .ps_qb_write_pptx(view$p, file, view$size), file)
+  } else if (isTRUE(pptx)) {
+    .ps_qb_single_notice(tr, tr("no_export"))
   } else if (slides) {
     .ps_qb_progress(tr("no_export"))
   }

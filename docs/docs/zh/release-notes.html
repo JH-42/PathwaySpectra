@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><link rel="help" type="text/markdown" href="../../AGENTS.md" title="PathwaySpectra AI guide (AGENTS.md)"><link rel="help" type="text/plain" href="../../llms.txt" title="PathwaySpectra documentation for AI (llms.txt)"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PathwaySpectra 1.1.2 更新说明 · PathwaySpectra</title>
+<title>PathwaySpectra 1.1.3 更新说明 · PathwaySpectra</title>
 <link rel="stylesheet" href="../../tutorial.css">
 <link rel="stylesheet" href="../../assets/tutorial-views.css">
 <script defer src="../../assets/tutorial-views.js"></script>
@@ -15,7 +15,38 @@ td small code{font-size:.85em;white-space:normal}
 td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/release-notes.html">English</a></nav><main>
-<h1>PathwaySpectra 1.1.2 更新说明</h1>
+<h1>PathwaySpectra 1.1.3 更新说明</h1>
+<ul>
+<li>更改 R 的对比编码后，limma 和 edgeR 仍按指定方向比较两组。若曾改过这项设置，可用保存的拟合对象重做差异分析。</li>
+<li>校正总活性后，相同的观测值保留并列排名，避免仅因样本顺序不同而改变 α。</li>
+<li>删去一个基因后，如果有活性的样本太少，结果会标为 <code>too_sparse</code>，不再给出该次的 α。</li>
+<li>弹窗读取表达表时，即使首列表头和样本同名，也会读到正确的样本列。</li>
+<li><code>ps_quick_bulk()</code> 弹窗中可重选文件、分组列、表型列和表达单位。与内置基因集匹配失败时，还可重选物种或基因 ID 类型。长名单可在 R 控制台查看。保存单图前可调整宽高。</li>
+<li>已取 log2 的表达值超过 20，或 CPM、TPM 全是整数时，<code>ps_quick_bulk()</code> 会弹窗请你核对单位。确认无误即可继续。在脚本中调用时，该函数会给出警告。</li>
+<li>列名重复或编号只差首尾空格时，分析会停止。组名只差首尾空格时，<code>ps_quick_bulk()</code> 会列出相关样本，请先核对组名。程序不会自动合并分组。</li>
+<li>GSEA 每个基因每行用一个排序值，也可以直接指定名为 <code>.rownames</code> 的基因列。Welch 检验无法计算时会显示原因。</li>
+<li>基因和通路检验会指出哪些伪 bulk 样本缺少样本编号或含有多名供者的细胞。如果能从保存的拟合结果中确定该单元对应的唯一样本，报错时会附上样本编号，例如 <code>PB00001 (L01)</code>。请按原始记录补齐编号。混合样本可查看组间差异，计算 P 值前请先按供者分开汇总。</li>
+<li>如果 <code>sample_id</code> 记录的是测序批次，另有一列记录真实样本编号，请在样本表和 <code>fit$metadata</code> 中都给批次列改名。然后直接重做比较，无需重新拟合。</li>
+<li>只有一条通路或一个基因可检验时，limma 也能返回结果。分析单个基因对 α 的影响时，请使用同一份表达数据计算差异。</li>
+<li>通路名与样本列或合并项重名时，组成图和导出表会把它们分开显示。</li>
+<li>按已有分组分析原始 counts 时，<code>ps_quick_bulk()</code> 会列出缺少组名的样本。请补齐组名，或用 <code>fit_samples</code> 指定要拟合的样本编号。样本 CSV 中除样本 ID 列外，不带引号的 <code>NA</code> 表示缺失，组名 NA 请写成 <code>"NA"</code>。</li>
+<li>新拟合的 counts 结果会记录过滤基因时的分组。换分组列时，程序会提示原来的分组方式。想按新分组过滤，请重新分析。</li>
+<li>分类表型分析和条件代价计算将数值型 <code>NaN</code> 视为缺失，仍保留文字标签 <code>"NaN"</code>。</li>
+<li>即使另附样本表，基因和通路检验也会核对原记录中的供者编号。配对检验会跳过不完整的配对，至少需要 3 对完整配对。如果另有供者编号列，保留的配对中只要有样本缺少供者编号，检验就会停止。</li>
+<li>投影到细胞或空间点时，缺失样本编号的占位名不会与真实编号重名。伪 bulk 拟合后展示的细胞也遵循这项规则。</li>
+<li>大样本分配 SuperCell 数量时，整数乘法不再溢出。</li>
+<li>计算条件代价或查看通路结果时，组件角色表的列名必须唯一，每行只能为一个组件指定一种角色。</li>
+<li>按角色筛选通路时，<code>ps_pathways()</code> 会检查角色表中是否有重名列。<code>ps_project_bulk()</code> 也会在投影前检查。</li>
+<li>用同一随机种子同时启动多个任务时，程序会分别标记求解进程，避免一个任务结束时误停其他任务的进程。</li>
+</ul>
+<details><summary>以前做过差异分析，需要重算吗？</summary>
+<p>如果当时使用 R 的默认对比设置，这次方向修复不影响结果。若保存了 <code>ps_find_markers()</code> 的返回对象（这里叫 <code>markers</code>），可以查看当时的设置。</p>
+<pre><code>design &lt;- markers$provenance$test_config$design
+attr(design, "contrasts")$groups</code></pre>
+<p>默认值是 <code>contr.treatment</code>。如果当时改过设置，旧版的 <code>logFC</code> 可能变号或改变大小。用原拟合对象、原分组和相同输入重做受影响的 limma 或 edgeR 比较，再更新依赖这些数值的基因名单、图和富集结果。</p>
+<p>如果弹窗读取的表达表中，基因编号列与某个样本同名，请从原始表达表重新运行。</p>
+</details>
+<h2>PathwaySpectra 1.1.2</h2>
 <ul>
 <li>弹窗分析遇到无效的 UTF-8 字符时会停止读取。请将表达矩阵或样本表另存为 CSV UTF-8 后重试。</li>
 <li>用市场图坐标重新计算 α 时，即使表中有 Unknown 模块，也只用符合条件的已知通路作参照。</li>

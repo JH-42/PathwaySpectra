@@ -6,7 +6,7 @@
 <p>本例选用<a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">一项流感疫苗研究</a>中 28 名参与者的外周血单个核细胞（PBMC）样本（<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>）。每人在接种前（Pre）和接种后第 3 天（Day3）随访时各提供一份样本。</p>
 <p>完成<a href="01-installation.html">安装</a>后，将以下三个文件存入 <code>GSE196793_paired</code> 文件夹。在 RStudio 中选择 <strong>Session → Set Working Directory → Choose Directory</strong>，选中这个文件夹。用 <code>getwd()</code> 核对路径。</p>
 <p><a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a>、<a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a>、<a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a></p>
-<p>用 <code>participant_id</code> 匹配样本。交叉表中，每名参与者在基线和随访时都应恰有一份样本。将基线和随访样本一起拟合，作图时用 <code>paired_by</code> 指定配对列。</p>
+<p>用 <code>participant_id</code> 匹配两次访视。先汇总重复观测，确保下表中每人每次访视只有一份样本。将两次访视的样本一起拟合，用 <code>paired_by</code> 指定配对列。配对检验会跳过缺少配对编号或只有一次访视的样本，至少需要 3 对完整配对。如果另有供者编号列，保留的配对中只要有样本缺少供者编号，检验就会停止。</p>
 <a id="tutorial-section-02"></a>
 <pre class="r"><code>library(PathwaySpectra)
 

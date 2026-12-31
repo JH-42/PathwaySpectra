@@ -25,8 +25,9 @@
 #' @param control_total_load If `TRUE` (default), calculate `dStrength` (Cliff's
 #'   delta of adjusted Activity)
 #'   from residuals of `asinh(rawActivity) ~ log1p(sum(explicit Known
-#'   rawActivity))` within the requested two-group contrast. `dShare`
-#'   remains the unadjusted difference in mean allocation relative to total Known
+#'   rawActivity))` within the requested two-group contrast. Equal Activity
+#'   and Known load give equal residuals. `dShare` remains the unadjusted
+#'   difference in mean allocation relative to total Known
 #'   Activity, in percentage points.
 #'   Constant Known load needs no correction and is recorded as
 #'   `not_needed_constant_load`. If `FALSE`, use Cliff's delta of raw Activity.
@@ -129,6 +130,7 @@ ps_market_plot <- function(psobj, metadata,
     stop("Invalid saved ps_market_plot() result; create it with ps_market_plot(..., output = 'both').",
       call. = FALSE)
   }
+  .ps_cg_check_columns(result$table, "saved market table")
   if (!is.null(alpha) && !identical(alpha, spec$alpha)) {
     stop("Saved-result redraw cannot change the alpha estimand.", call. = FALSE)
   }
@@ -443,7 +445,8 @@ ps_alpha_from_coordinates <- function(
   market_model <- .ps_mf_match_market_model(market_model)
   market_weighting <- .ps_mf_check_market_weights(
     market_model, market_weighting, reference_weights)
-  check <- function(x) {
+  check <- function(x, label) {
+    .ps_cg_check_columns(x, label)
     if (is.data.frame(x) && !"target" %in% names(x) && "Pathway" %in% names(x)) {
       x$target <- x$Pathway
     }
@@ -460,8 +463,8 @@ ps_alpha_from_coordinates <- function(
     x$market_eligible <- x$coordinate_status == "ok"
     x
   }
-  query <- check(query)
-  reference <- check(reference)
+  query <- check(query, "query")
+  reference <- check(reference, "reference")
   from_plot <- any(c("alpha_estimand", "projection_known_eligible") %in% names(reference))
   minimum <- if (from_plot && reference_mode == "common") 3L else 2L
   if (reference_mode == "target_loo" && any(!query$target %in% reference$target))
@@ -671,6 +674,8 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
                              x_tolerance = 0.01, y_tolerance = 0.01) {
   view <- match.arg(view)
   cols <- c(x, y, expected, item, color_by, size, shape)
+  .ps_cg_check_columns(data, "data")
+  .ps_cg_check_columns(curve, "curve")
   if (!is.data.frame(data) || !all(cols %in% names(data))) {
     stop("data must contain the specified coordinate and display columns")
   }
@@ -800,13 +805,21 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
 ############## Group contrasts and market coordinates ##############
 ####################################################################
 
-.ps_pm_cliff_delta <- function(x, group, comparison, reference) {
+.ps_pm_cliff_delta <- function(x, group, comparison, reference, tolerance = 0) {
   a <- x[group == comparison]
   b <- x[group == reference]
   a <- a[is.finite(a)]
   b <- b[is.finite(b)]
   if (length(a) < 2L || length(b) < 2L ||
     length(unique(c(a, b))) < 2L) return(NA_real_)
+  if (tolerance > 0) {
+    # The Wilcoxon count gives half a win per tie. Compare each value to
+    # the reference distribution without chaining nearly equal ranks.
+    b <- sort(b)
+    below <- findInterval(a - tolerance, b, left.open = TRUE)
+    through <- findInterval(a + tolerance, b)
+    return((as.numeric(sum(below)) + sum(through)) / (as.numeric(length(a)) * length(b)) - 1)
+  }
   w <- suppressWarnings(stats::wilcox.test(a, b, exact = FALSE))
   as.numeric(2 * unname(w$statistic) / (as.numeric(length(a)) * length(b)) - 1)
 }
@@ -899,15 +912,29 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
     status <- if (is.finite(value)) "not_needed_constant_load" else "not_evaluable_residual_machine_constant"
     return(list(value = value, status = status, n = n))
   }
-  fit <- tryCatch(stats::lm(transformed[included] ~ load[included]), error = function(e) e)
-  if (inherits(fit, "error") || fit$rank < 2L) {
+  x <- load[included]
+  if (qr(cbind(1, x))$rank < 2L) {
     return(list(value = NA_real_, status = "not_evaluable_load_design", n = n))
   }
-  residual[included] <- unname(stats::residuals(fit))
+  # Shift before centring so a large baseline cannot round away small
+  # differences in either mean and create a spurious OLS slope.
+  x <- x - min(x)
+  x <- x - mean(x)
+  y <- transformed[included]
+  y <- y - min(y)
+  y <- y - mean(y)
+  trend <- x * (sum(x * y) / sum(x^2))
+  # Bound rank uncertainty at the scale of the centred regression terms.
+  tolerance <- 8 * .Machine$double.eps * max(abs(y), abs(trend))
+  if (diff(range(trend)) <= tolerance) {
+    trend <- 0
+    tolerance <- 0
+  }
+  residual[included] <- y - trend
   if (.ps_pm_is_nearly_constant(residual[included], transformed[included])) {
     return(list(value = NA_real_, status = "not_evaluable_residual_machine_constant", n = n))
   }
-  value <- .ps_pm_cliff_delta(residual, group, comparison, reference)
+  value <- .ps_pm_cliff_delta(residual, group, comparison, reference, tolerance)
   status <- if (is.finite(value)) "applied" else "not_evaluable_residual_auc"
   list(value = value, status = status, n = n)
 }
@@ -919,7 +946,7 @@ ps_render_market <- function(data, x, y, expected = NULL, curve = NULL,
   meta <- .ps_ph_metadata_for_units(
     psobj, metadata, rownames(activity_all), group, "ps_market_plot", analysis = TRUE
   )
-  g_all <- as.character(meta[[group]])
+  g_all <- .ps_iu_as_id(meta[[group]])
   present <- c(
     reference = any(!is.na(g_all) & g_all == reference),
     comparison = any(!is.na(g_all) & g_all == comparison)

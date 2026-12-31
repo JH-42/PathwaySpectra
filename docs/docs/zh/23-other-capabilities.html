@@ -174,7 +174,7 @@ write.csv(backup_table, &quot;backup_weighted_coefficient_change.csv&quot;, row.
 </tr>
 <tr>
 <td>在比较样本之前，如何按真实样本汇总细胞？</td>
-<td>使用 <code>ps_fit_pseudobulk()</code> 时，必须在 <code>sample_column</code> 中填入真实的生物学样本 ID。如果同一位受试者有多次随访，每次随访都要使用不同的样本 ID。参数 <code>label_column</code> 只在单个样本内部划分细胞，绝不会跨样本合并或划分。</td>
+<td>使用 <code>ps_fit_pseudobulk()</code> 时，<code>sample_column</code> 填生物学样本编号所在的列名。若编号在 <code>orig.ident</code> 列，填 <code>sample_column = "orig.ident"</code>。同一人每次随访用不同的样本编号。测序批次另存一列，如 <code>sequencing_run</code>。<code>label_column</code> 只在每个样本内划分细胞。</td>
 <td><code>?ps_fit_pseudobulk</code> · <a href="18-plotting.html#single-cell-spatial-result">分析单元与绘图</a></td>
 </tr>
 <tr>

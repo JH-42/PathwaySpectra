@@ -112,6 +112,12 @@ two units in each group. Sparse controls cannot be changed through \code{...}.
 Constant coordinates, too few Known programs eligible for the market fit,
 and failed market fits can also prevent a baseline. Inspect the baseline
 table and diagnostic QC attached to the error.
+
+Each deletion applies the same support rule to the target's refitted
+coefficients. The table records the positive count (\code{n_nonzero_without_gene}),
+total units, threshold, and support status. Rows marked \code{too_sparse} retain
+the observed coordinates but have no market expectation, alpha, quadrant, or
+change in alpha. They are omitted from the plot.
 }
 
 \examples{

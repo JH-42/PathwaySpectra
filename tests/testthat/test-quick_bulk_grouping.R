@@ -101,10 +101,13 @@ test_that("changing groups in a preview keeps the full fitted cohort", {
   quick <- ps_quick_bulk
   environment(quick) <- list2env(list(interactive = function() TRUE), parent = environment(quick))
   previews <- list()
+  resume <- character()
   testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(...) FALSE,
     .ps_qb_select_value = function(tr, key, ...) {
       switch(key, plot_mode = "single", paired_title = "no", split_source = "split_phenotype",
-             split_method = "tertiles", preview_title = if (length(previews) == 1L) "new_groups" else "exit")
+             split_method = "tertiles", next_title = resume,
+             preview_title = if (length(previews) == 1L) "new_groups" else "exit")
     },
     .ps_qb_select = function(tr, key, choices, ...) {
       switch(key, reference_title = "A", comparison_title = "B", split_column = "score",
@@ -123,7 +126,11 @@ test_that("changing groups in a preview keeps the full fitted cohort", {
                               group.by = "arm", language = "en")
   expect_message(result <- preview(), "Missing fitted sample IDs in metadata: s5, s6")
   expect_identical(rownames(result$psobj$analysis_activity), ids)
+  expect_length(previews, 1L)
   expect_identical(rownames(previews[[1L]]), ids[1:4])
+  resume <- "same_groups"
+  previews <- list()
+  suppressMessages(preview())
   expect_identical(previews[[2L]], previews[[1L]])
 
   previews <- list()

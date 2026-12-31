@@ -86,7 +86,13 @@ test_that("numeric NaN cannot identify a donor or a pair", {
   x <- fit$analysis_expression["gene", ]
   expect_identical(colnames(paired$expression), names(x)[-c(4, 8)])
   expect_equal(paired$table$p_value, stats::t.test(x[5:7], x[1:3], paired = TRUE)$p.value)
-  expect_error(pathway("donor"), "missing_pair_identity")
+  plot <- pathway("donor")
+  tab <- attr(plot, "ps_data")
+  expect_equal(tab$p_value, paired$table$p_value)
+  expect_equal(c(tab$n_reference, tab$n_comparison), c(3L, 3L))
+  expect_identical(attr(plot, "ps_incomplete_pairs"), paired$incomplete_pairs)
+  expect_identical(paired$incomplete_pairs$unit_id, names(x)[c(4, 8)])
+  expect_identical(paired$incomplete_pairs$status, rep("missing_pair_identity", 2))
 
   meta$donor <- c(1:7, NaN)
   expect_error(markers(), "Missing supplied donor")

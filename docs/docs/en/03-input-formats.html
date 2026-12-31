@@ -27,7 +27,7 @@ On this page
 <p>Start with the expression table and the sample information you want to use for plotting. If your files end in <code>.fastq.gz</code>, you still have sequencing reads. The guide to <a href="11-from-sequencing-to-ps.html">files from your sequencing provider</a> explains which table to request. If you already have the table in Excel, follow <a href="19-excel-to-input.html">the instructions for exporting CSV or TXT files without changing gene IDs</a> before saving it. That guide also covers how to recover gene names from the original data if Excel has turned them into dates.</p>
 <p><a id="tutorial-section-01"></a> <a id="what-is-the-minimum-you-must-provide"></a></p>
 <h2 id="what-is-the-minimum-required-input">What is the minimum required input?</h2>
-<p>Match each expression column to its sample ID in the sample table.</p>
+<p>Match each expression column to its sample ID in the sample table. Give each column in the sample table a unique name.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -225,7 +225,7 @@ gene_sets &lt;- lapply(gene_sets, sort, method = "radix")</code></pre>
 <p><a id="tutorial-section-05"></a></p>
 <p><a id="sample-sheets-contain-real-information"></a></p>
 <h2 id="what-to-record-in-the-sample-sheet">What to record in the sample table</h2>
-<p><code>sample_id</code> matches an expression column. <code>condition</code> records the group.</p>
+<p><code>sample_id</code> matches a column name in the expression matrix. <code>condition</code> records the group. Use the same label for every sample in a group and remove any leading or trailing spaces. When you group raw counts by a metadata column, fill in missing group labels for the samples listed by <code>ps_quick_bulk()</code>. To fit a subset, select samples in the dialog or pass their IDs to <code>fit_samples</code>. Outside the sample ID column in the CSV, unquoted <code>NA</code> means missing. Write <code>"NA"</code> for a group named NA.</p>
 <table>
 <thead>
 <tr>

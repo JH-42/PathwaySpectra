@@ -243,7 +243,33 @@ test_that("oversize windows shrink proportionally and explicit dimensions stay v
   expect_error(.ps_qb_resize_plot(tr, function(...) "60 30"), "1 to 50")
 })
 
-test_that("cancelling a new comparison or choosing a constant column keeps the previous contrast", {
+test_that("resize dialogs distinguish cancellation, the current device and centimetres", {
+  tr <- .ps_qb_text("zh")
+  grDevices::pdf(NULL, width = 6, height = 4)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  answer <- ""
+  testthat::local_mocked_bindings(
+    .ps_qb_mac = function() FALSE,
+    .ps_qb_graphics_enabled = function() TRUE,
+    .ps_qb_tk_up = function() TRUE,
+    .ps_qb_tk_split = function(tr, prompt, title, allow_blank, validate, ...) {
+      expect_identical(allow_blank, TRUE)
+      expect_identical(validate("18 51"), tr("invalid_size"))
+      expect_identical(validate("12"), tr("invalid_size"))
+      expect_null(validate("1 50"))
+      answer
+    },
+    .package = "PathwaySpectra"
+  )
+  expect_equal(.ps_qb_resize_plot(tr), c(6, 4))
+  answer <- character()
+  expect_null(.ps_qb_resize_plot(tr))
+  answer <- " 18  12 "
+  expect_equal(.ps_qb_resize_plot(tr) * 2.54, c(18, 12))
+  expect_equal(.ps_qb_resize_plot(tr, function(...) "10 15") * 2.54, c(10, 15))
+})
+
+test_that("a failed or cancelled change requires an explicit choice to reuse the comparison", {
   meta <- data.frame(id = letters[1:4], group = rep(c("Pre", "Post"), each = 2), batch = "one")
   rownames(meta) <- meta$id
   previews <- list()
@@ -263,16 +289,112 @@ test_that("cancelling a new comparison or choosing a constant column keeps the p
     },
     .package = "PathwaySpectra"
   )
-  # Change groups, cancel at the reference menu, then try the constant column.
-  answers <- c(1, 1, 1, 4, 1, 1, 0, 1, 1, 1, 4, 1, 2, 1, 1, 1, 5)
+  # Cancel at reference, choose Same comparison, try the constant column, then exit.
+  answers <- c(1, 1, 1, 4, 1, 1, 0, 1, 1, 1, 1, 4, 1, 2, 3)
   i <- 0L
   invisible(capture.output(suppressMessages(
     .ps_qb_single(list(), meta, "id", "group", NULL, .ps_qb_text("en"), "en",
                   group.2 = "Pre", group.1 = "Post", ask_pair = FALSE)
   )))
   expected <- list(group.by = "group", group.2 = "Pre", group.1 = "Post", paired_by = NULL)
-  expect_identical(previews, rep(list(list(expected, meta$id)), 3L))
+  expect_identical(previews, rep(list(list(expected, meta$id)), 2L))
   expect_equal(i, length(answers))
+})
+
+test_that("a missing gene can be corrected before the next single plot", {
+  fit <- fit_small_bulk()
+  ids <- rownames(fit$analysis_activity)
+  meta <- data.frame(id = ids, group = rep(c("Pre", "Post"), each = 3L),
+                     donor = rep(1:3, 2), row.names = ids)
+  tr <- .ps_qb_text("en")
+  labels <- .ps_qb_choices("en")
+  menus <- previews <- list()
+  prompts <- character()
+  testthat::local_mocked_bindings(
+    .ps_qb_select = function(tr, key, choices, ...) {
+      switch(key,
+        single_title = {
+          menus[[length(menus) + 1L]] <<- choices
+          choices[7L]
+        },
+        preview_title = if (length(previews) == 1L) tr("new_groups") else tr("exit"),
+        split_source = tr("split_gene"),
+        split_method = tr("median"),
+        next_title = tr("exit"),
+        choices[1L]
+      )
+    },
+    .ps_qb_split_input = function(...) if (length(prompts)) "g1" else "x",
+    .ps_qb_confirm_split = function(...) TRUE,
+    .ps_qb_prompt = function(tr, text, retry = FALSE) {
+      prompts <<- c(prompts, text)
+      retry && length(prompts) == 1L
+    },
+    .ps_qb_single_plot = function(psobj, meta, contrast, kind, ...) {
+      previews[[length(previews) + 1L]] <<- list(kind, contrast, meta[[contrast$group.by]])
+      list(p = NULL)
+    },
+    .package = "PathwaySpectra"
+  )
+  invisible(capture.output(suppressMessages(
+    .ps_qb_single(fit, meta, "id", "group", NULL, tr, "en",
+                  group.2 = "Pre", group.1 = "Post", paired_by = "donor")
+  )))
+  expect_length(prompts, 1L)
+  expect_match(prompts, tr("missing_genes", "x"), fixed = TRUE)
+  expect_match(prompts, tr("change_failed"), fixed = TRUE)
+  expect_identical(menus[[1L]][7:8], unname(labels[c("ledger", "stack")]))
+  expect_identical(setdiff(menus[[2L]], menus[[1L]]), unname(labels[c("observed", "quadrants")]))
+  expect_identical(previews[[1L]][[1L]], "ledger")
+  expect_identical(previews[[2L]], list("observed",
+    list(group.by = "ps_group", group.2 = "Low", group.1 = "High", paired_by = NULL),
+    rep(c("Low", "High"), each = 3L)))
+})
+
+test_that("the first comparison can be corrected and preview and save errors are visible", {
+  meta <- data.frame(id = letters[1:4], arm = rep(c("Pre", "Post"), each = 2),
+                     constant = "one", row.names = letters[1:4])
+  folder <- tempfile()
+  dir.create(folder)
+  fit <- file.path(folder, "fit.rds")
+  saveRDS(NULL, fit)
+  tr <- .ps_qb_text("en")
+  notices <- files <- character()
+  testthat::local_mocked_bindings(
+    ps_pathways = function(...) "A",
+    .ps_qb_subset_fit = function(...) list(),
+    .ps_qb_select = function(tr, key, choices, ...) {
+      switch(key,
+        next_title = if (!length(files)) tr("same_groups") else tr("exit"),
+        choices[1L]
+      )
+    },
+    .ps_qb_prompt = function(tr, text, retry = FALSE) {
+      notices <<- c(notices, text)
+      retry && length(notices) <= 3L
+    },
+    .ps_qb_single_plot = function(...) {
+      if (length(notices) == 1L) stop("preview failed")
+      list(p = NULL, size = c(6, 4))
+    },
+    .ps_qb_save_plot = function(plot, file, ...) {
+      files <<- c(files, file)
+      writeLines(as.character(length(files)), file)
+      if (length(files) == 1L) stop("write failed")
+    },
+    .package = "PathwaySpectra"
+  )
+  invisible(capture.output(suppressMessages(
+    .ps_qb_single(list(), meta, "id", "constant", fit, tr, "en", pptx = FALSE)
+  )))
+  expect_length(notices, 3L)
+  expect_match(notices[1L], tr("groups_small"), fixed = TRUE)
+  expect_match(notices[2L], "preview failed")
+  expect_match(notices[3L], tr("save_failed"), fixed = TRUE)
+  expect_match(notices[3L], "write failed")
+  expect_identical(basename(files), c("plot.png", "plot.png", "plot.pdf"))
+  expect_identical(readLines(files[1L]), "1")
+  expect_identical(readLines(files[2L]), "2")
 })
 
 test_that("preview slides use the selected size and preserve the active device", {
@@ -293,6 +415,11 @@ test_that("preview slides use the selected size and preserve the active device",
 test_that("a missing or failed slide export keeps the other preview files", {
   save <- .ps_qb_save_single
   available <- FALSE
+  notices <- character()
+  testthat::local_mocked_bindings(
+    .ps_qb_prompt = function(tr, text, ...) notices <<- c(notices, text),
+    .package = "PathwaySpectra"
+  )
   environment(save) <- list2env(list(
     requireNamespace = function(...) available,
     .ps_qb_write_pptx = function(plot, file, size) {
@@ -307,9 +434,10 @@ test_that("a missing or failed slide export keeps the other preview files", {
   view <- list(p = ggplot2::ggplot(), size = c(4, 3))
   tr <- .ps_qb_text("en")
   meta <- data.frame(id = "s1")
-  expect_message(save(view, fit, meta, "id", "missing", tr), "PowerPoint requires export")
+  expect_message(save(view, fit, meta, "id", "missing", tr, TRUE), "PowerPoint requires export")
   available <- TRUE
   expect_message(save(view, fit, meta, "id", "failed", tr, TRUE), "test export failure")
+  expect_identical(notices, c(tr("no_export"), tr("skipped", "plot.pptx", "test export failure")))
   for (folder in list.dirs(dir, recursive = FALSE)) {
     expect_setequal(list.files(folder), c("plot.png", "plot.pdf", "metadata.csv", "replot.R"))
     replay <- readLines(file.path(folder, "replot.R"), encoding = "UTF-8")

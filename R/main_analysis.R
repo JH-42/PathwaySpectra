@@ -477,6 +477,11 @@
 ############## Dictionary fitting ##############
 ################################################
 
+.ps_fd_match_error <- function(...) {
+  reason <- paste0(..., " Check species and gene_id_type.")
+  stop(errorCondition(reason, class = c("ps_gene_match_error", "simpleError")))
+}
+
 # Require at least 10 solver genes and 5 discovery genes. Keep a nonempty background
 # and check full column rank before direct NNLS.
 .ps_fd_fit_dictionary <- function(
@@ -547,18 +552,21 @@
     exact <- sum(wanted %in% solver_genes)
     loose <- sum(toupper(wanted) %in% toupper(solver_genes))
     if (loose >= 10L && exact < loose / 2) {
-      stop("Only ", exact, " of ", length(wanted),
-           " gene-set genes match the expression row names after detection QC, but ",
-           loose, " match when letter case is ignored. Check species and gene_id_type.",
-           call. = FALSE)
+      .ps_fd_match_error(
+        "Only ", exact, " of ", length(wanted),
+        " gene-set genes match the expression row names after detection QC, but ",
+        loose, " match when letter case is ignored."
+      )
     }
   }
   inactive_known <- names(known_active)[!lengths(known_active)]
   known_active <- known_active[lengths(known_active) > 0L]
-  if (!length(known_active))
-    stop("No Known pathway has genes passing detection QC. Checked ",
-         length(known_identity), " pathways.",
-         if (msigdb) " Check species and gene_id_type.", call. = FALSE)
+  if (!length(known_active)) {
+    reason <- paste0("No Known pathway has genes passing detection QC. Checked ",
+                     length(known_identity), " pathways.")
+    if (msigdb) .ps_fd_match_error(reason)
+    stop(reason, call. = FALSE)
+  }
 
   normalized_all <- if (identical(input_scale, "raw_counts")) {
     .ps_fd_log_cpm(counts, scale_factor = 1e6)

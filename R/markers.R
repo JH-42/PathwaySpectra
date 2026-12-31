@@ -33,6 +33,10 @@
 #'   example, `donor`, `DonorID`, and `mouse_id` are recognized. Use `paired_by`
 #'   for repeated units, including identifiers with other column names.
 #'   For unpaired tests, these IDs must be complete and unique.
+#'   Paired tests omit units with missing pair IDs or no matching observation
+#'   in the other group. See `incomplete_pairs` for excluded units. In the
+#'   retained pairs, each recorded or supplied identity column must be
+#'   complete and no ID may occur in more than one pair.
 #'   `method="none"` reports defined descriptive effects for
 #'   one or two complete pairs and rejects zero complete pairs. Repeated
 #'   pair-by-group observations require aggregation of raw
@@ -129,47 +133,51 @@ ps_find_markers <- function(psobj, metadata,
   if (method != "none" && !map_ids) columns <- union(columns, .ps_iu_identity_columns(metadata))
   meta <- .ps_ph_metadata_for_units(psobj, metadata, colnames(expression),
                                    columns, "ps_find_markers", analysis = TRUE)
-  groups <- as.character(meta[[group]])
+  groups <- .ps_iu_as_id(meta[[group]])
   if (!all(c(reference, comparison) %in% groups))
     stop("One or both contrast groups are missing. Use values from the selected metadata column.", call. = FALSE)
   selected_units <- !is.na(groups) & groups %in% c(reference, comparison)
   units <- colnames(expression)[selected_units]
   meta <- meta[units, , drop = FALSE]
+  pair <- NULL
   if (!is.null(paired_by)) {
-    pairs <- as.character(meta[[paired_by]])
-    valid <- .ps_iu_check_pair_ids(pairs)
-    key <- data.frame(pair = pairs[valid],
-                      group = as.character(meta[[group]])[valid],
-                      stringsAsFactors = FALSE)
-    if (anyDuplicated(key))
-      stop("Aggregate raw counts to one observation per pair and group.", call. = FALSE)
-  }
-  if (!is.null(paired_by) && method != "none") {
-    pair_groups <- split(as.character(meta[[group]])[valid], pairs[valid])
-    n_complete <- sum(vapply(pair_groups, function(x) {
-      setequal(unique(x), c(reference, comparison))
-    }, logical(1)))
-    if (n_complete < 3L) {
+    matched <- .ps_iu_complete_pairs(meta, group, reference, comparison, paired_by)
+    units <- matched$units
+    if (method != "none" && length(units) < 6L) {
       stop("Paired gene comparisons require at least three complete pairs.",
            call. = FALSE)
     }
+    if (!length(units)) {
+      stop("No complete pairs are available for descriptive paired contrasts.", call. = FALSE)
+    }
+    meta <- meta[units, , drop = FALSE]
+    pair <- .ps_iu_as_id(meta[[paired_by]])
   }
   if (method != "none") {
-    pair <- if (!is.null(paired_by)) pairs
     recorded <- psobj$analysis_metadata
-    if (is.data.frame(recorded) && all(units %in% rownames(recorded))) {
+    if (length(.ps_iu_identity_columns(recorded))) {
+      if (!.ps_iu_covers_units(recorded, units)) {
+        stop("Recorded identities do not cover every tested unit (unverified_analysis_identity). ",
+             "Supply a complete fit or use method='none' for descriptive effects.", call. = FALSE)
+      }
       recorded <- recorded[units, , drop = FALSE]
-      if (psobj$fit_type == "bulk" && identical(as.character(recorded$patient_id), units)) {
+      if (psobj$fit_type == "bulk" && "patient_id" %in% names(recorded) &&
+          identical(.ps_iu_as_id(recorded[["patient_id"]]), units)) {
         recorded$patient_id <- NULL
       }
-      .ps_fm_check_ids(recorded, "recorded", pair)
+      .ps_fm_check_ids(psobj, recorded, "recorded", pair)
     }
     if (map_ids) {
-      saved_ids <- .ps_ph_recorded_ids(psobj, meta, metadata)
-      .ps_fm_check_ids(saved_ids, "recorded", pair)
-      meta <- .ps_ph_unit_ids(meta, metadata, psobj$membership)
+      supplied <- .ps_ph_unit_ids(psobj, meta, metadata, pair)
+      if (!is.null(supplied$issue)) .ps_fm_stop_ids(supplied, "supplied")
+      meta <- supplied$data
     }
-    .ps_fm_check_ids(meta, "supplied", pair)
+    .ps_fm_check_ids(psobj, meta, "supplied", pair)
+    if (map_ids) {
+      saved_ids <- .ps_ph_recorded_ids(psobj, meta, metadata, pair)
+      if (!is.null(saved_ids$issue)) .ps_fm_stop_ids(saved_ids, "recorded")
+      .ps_fm_check_ids(psobj, saved_ids$data, "recorded", pair, recorded_cells = TRUE)
+    }
   }
   raw <- NULL
   if (method == "edger") {
@@ -192,13 +200,9 @@ ps_find_markers <- function(psobj, metadata,
                                  test = if (method == "welch_t") method else "none",
                                  interval_features = ci_features)
   tab <- base$table
-  # Use the complete pairs selected for the descriptive contrast in every test.
-  kept_units <- if (is.null(paired_by)) units else {
-    rownames(meta)[valid & !pairs %in% base$incomplete_pairs$pair]
-  }
-  model_meta <- meta[kept_units, , drop = FALSE]
+  if (!is.null(pair) && nrow(matched$excluded)) base$incomplete_pairs <- matched$excluded
   if (method != "none" && is.null(paired_by) &&
-      any(table(factor(as.character(model_meta[[group]]), levels = c(reference, comparison))) < 2L)) {
+      any(table(factor(as.character(meta[[group]]), levels = c(reference, comparison))) < 2L)) {
     stop("Unpaired gene inference requires at least two independent units per group.", call. = FALSE)
   }
   provenance <- list(input_expression_sha256 = digest::digest(expression, algo = "sha256"),
@@ -209,23 +213,23 @@ ps_find_markers <- function(psobj, metadata,
                      ci_definition = "descriptive_population_standardized_effect_on_plot_scale")
   tab$test_detail <- NA_character_
   tab$exact_effective <- NA
-  tab$error_message <- NA_character_
+  if (method %in% c("limma", "edger")) {
+    design <- .ps_fm_marker_design(meta[[group]], reference, comparison, pair)
+  }
   if (method == "limma") {
     .ps_si_require_package("limma", "BiocManager::install('limma')")
-    design <- .ps_fm_marker_design(model_meta, group, reference, comparison, paired_by)
-    fit <- limma::lmFit(as.matrix(expression[, kept_units, drop = FALSE]), design)
+    fit <- limma::lmFit(as.matrix(expression[, units, drop = FALSE]), design)
     fit <- .ps_fm_statmod_hint(limma::eBayes(fit, trend = TRUE, robust = TRUE))
-    tt <- limma::topTable(fit, coef = ncol(design), number = Inf, sort.by = "none")
-    idx <- match(tab$gene, rownames(tt))
-    tab$statistic <- tt$t[idx]
-    tab$p_value <- tt$P.Value[idx]
-    tab$logFC <- tt$logFC[idx]
+    # The design changes columns only. topTable can lose a singleton row name.
+    coef_id <- ncol(design)
+    tab$statistic <- fit$t[, coef_id]
+    tab$p_value <- fit$p.value[, coef_id]
+    tab$logFC <- fit$coefficients[, coef_id]
     provenance$packages$limma <- as.character(utils::packageVersion("limma"))
     provenance$test_config <- list(trend = TRUE, robust = TRUE, design = design)
   } else if (method == "edger") {
-    raw <- as.matrix(raw[, kept_units, drop = FALSE])
+    raw <- as.matrix(raw[, units, drop = FALSE])
     if (any(colSums(raw) <= 0)) stop("Raw counts contain an empty analysis unit.", call. = FALSE)
-    design <- .ps_fm_marker_design(model_meta, group, reference, comparison, paired_by)
     dge <- edgeR::DGEList(counts = raw)
     keep <- edgeR::filterByExpr(dge, design = design)
     if (!any(keep))
@@ -248,19 +252,13 @@ ps_find_markers <- function(psobj, metadata,
                                    library_sizes = dge$samples$lib.size,
                                    normalization_factors = dge$samples$norm.factors)
   } else if (method == "wilcoxon") {
-    model_groups <- as.character(model_meta[[group]])
-    if (is.null(paired_by)) {
-      reference_units <- rownames(model_meta)[model_groups == reference]
-      comparison_units <- rownames(model_meta)[model_groups == comparison]
-    } else {
-      model_pairs <- as.character(model_meta[[paired_by]])
-      pair_order <- unique(model_pairs)
-      reference_units <- vapply(pair_order, function(id) {
-        rownames(model_meta)[which(model_pairs == id & model_groups == reference)[1L]]
-      }, character(1), USE.NAMES = FALSE)
-      comparison_units <- vapply(pair_order, function(id) {
-        rownames(model_meta)[which(model_pairs == id & model_groups == comparison)[1L]]
-      }, character(1), USE.NAMES = FALSE)
+    model_groups <- as.character(meta[[group]])
+    reference_units <- units[model_groups == reference]
+    comparison_units <- units[model_groups == comparison]
+    if (!is.null(pair)) {
+      pair_order <- unique(pair)
+      reference_units <- reference_units[match(pair_order, pair[model_groups == reference])]
+      comparison_units <- comparison_units[match(pair_order, pair[model_groups == comparison])]
     }
     ref_values <- as.matrix(expression[, reference_units, drop = FALSE])
     cmp_values <- as.matrix(expression[, comparison_units, drop = FALSE])
@@ -317,7 +315,7 @@ ps_find_markers <- function(psobj, metadata,
     if (method == "limma") "mean_difference_on_recorded_log_expression" else NA_character_
   tab <- .ps_es_choose_display_effect(tab)
   out <- list(schema = "PathwaySpectra_ps_markers_v1", table = tab,
-              expression = as.matrix(expression[, kept_units, drop = FALSE]), metadata = model_meta,
+              expression = as.matrix(expression[, units, drop = FALSE]), metadata = meta,
               long = base$long, incomplete_pairs = base$incomplete_pairs,
               pathway_registry = registry,
               settings = list(group = group, reference = reference, comparison = comparison,
@@ -379,35 +377,50 @@ ps_find_markers <- function(psobj, metadata,
   genes
 }
 
-.ps_fm_check_ids <- function(metadata, source, pair) {
+.ps_fm_stop_ids <- function(result, source) {
+  if (is.null(result$detail)) {
+    stop("Conflicting ", source, " IDs: ", result$issue, call. = FALSE)
+  }
+  stop(result$detail, " Use method='none' for descriptive effects. Omit counts and wilcoxon_exact if set.", call. = FALSE)
+}
+
+.ps_fm_check_ids <- function(psobj, metadata, source, pair, recorded_cells = FALSE) {
   for (identity in .ps_iu_identity_columns(metadata)) {
     ids <- .ps_iu_trim_id(metadata[[identity]])
-    known <- .ps_iu_has_id(ids, identity)
-    if (!is.null(pair)) {
-      keep <- known & .ps_u_has_pair_id(pair)
-      map <- unique(data.frame(identity = ids[keep], pair = pair[keep]))
-      if (anyDuplicated(map$identity)) {
-        stop("Each ", source, " ", identity, " must map to one paired_by value.", call. = FALSE)
-      }
-      next
+    issue <- .ps_iu_id_issue(ids, identity, pair)
+    if (is.null(issue)) next
+    if (issue == "missing" && .ps_iu_sample_column(identity)) {
+      unit <- rownames(metadata)[match(FALSE, .ps_iu_has_id(ids, identity))]
+      stop(.ps_iu_missing_sample(psobj, identity, unit, source),
+           " Use method='none' for descriptive effects. Omit counts and wilcoxon_exact if set.", call. = FALSE)
     }
-    if (!all(known)) {
+    if (issue == "missing") {
       stop("Missing ", source, " ", identity,
            " values. Supply complete IDs or use method='none' for descriptive effects.", call. = FALSE)
     }
-    if (anyDuplicated(ids)) {
-      stop("Repeated ", source, " ", identity,
-           " units require paired_by; they are not independent samples. ",
-           "Use method='none' for descriptive effects.", call. = FALSE)
+    if (identical(psobj$fit_type, "pseudobulk") && .ps_iu_sample_column(identity)) {
+      from <- if (recorded_cells) "cells" else source
+      .ps_fm_stop_ids(list(detail = .ps_iu_sample_conflict(identity, from, !is.null(pair))), source)
     }
+    if (issue == "multiple_pairs") {
+      stop("Each ", source, " ", identity, " must map to one paired_by value.", call. = FALSE)
+    }
+    stop("Repeated ", source, " ", identity,
+         " units require paired_by; they are not independent samples. ",
+         "Use method='none' for descriptive effects.", call. = FALSE)
   }
 }
 
-.ps_fm_marker_design <- function(meta, group, reference, comparison, paired_by) {
-  groups <- factor(as.character(meta[[group]]), levels = c(reference, comparison))
-  design <- if (is.null(paired_by)) stats::model.matrix(~groups) else {
-    pairs <- as.character(meta[[paired_by]])
-    stats::model.matrix(~ factor(pairs) + groups)
+.ps_fm_marker_design <- function(group, reference, comparison, pairs = NULL) {
+  groups <- factor(as.character(group), levels = c(reference, comparison))
+  # Keep the last coefficient equal to comparison minus reference.
+  design <- if (is.null(pairs)) {
+    stats::model.matrix(~ groups, contrasts.arg = list(groups = "contr.treatment"))
+  } else {
+    pairs <- factor(as.character(pairs))
+    stats::model.matrix(~ pairs + groups, contrasts.arg = list(
+      pairs = "contr.treatment", groups = "contr.treatment"
+    ))
   }
   if (qr(design)$rank != ncol(design) || nrow(design) <= ncol(design)) {
     stop("The marker contrast has no estimable residual degrees of freedom.", call. = FALSE)

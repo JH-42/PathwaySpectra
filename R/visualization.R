@@ -103,19 +103,12 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
     missing_known <- top_known[vapply(top_known, function(id) {
       all(is.na(display[, id]))
     }, logical(1))]
-    if (length(other_known)) {
-      display <- cbind(
-        display,
-        Other_known_pathways = rowSums(
-          matrix[, other_known, drop = FALSE], na.rm = TRUE
-        )
-      )
-    }
-    if (length(unknown)) {
-      display <- cbind(
-        display,
-        Unknown_total = rowSums(matrix[, unknown, drop = FALSE], na.rm = TRUE)
-      )
+    pools <- .ps_pcom_pool_labels(c("Other_known_pathways", "Unknown_total"), known)
+    members <- setNames(list(other_known, unknown), pools)
+    members <- members[lengths(members) > 0L]
+    if (length(members)) {
+      totals <- lapply(members, \(ids) rowSums(matrix[, ids, drop = FALSE], na.rm = TRUE))
+      display <- cbind(display, do.call(cbind, totals))
     }
     plot_components <- setdiff(colnames(display), missing_known)
     denom <- rowSums(display[, plot_components, drop = FALSE])
@@ -127,10 +120,7 @@ ps_overview_plot <- function(psobj, metadata = NULL, group.by = NULL,
     tab$component <- factor(tab$feature, levels = colnames(display))
     plot_data <- tab[tab$feature %in% plot_components, , drop = FALSE]
     plot_data$component <- factor(plot_data$feature, levels = plot_components)
-    reserved <- c(
-      Other_known_pathways = "#C7CBD1",
-      Unknown_total = "#7C7D82"
-    )
+    reserved <- setNames(c("#C7CBD1", "#7C7D82"), pools)
     displayed_known <- intersect(top_known, plot_components)
     default <- rep_len(.ps_known_colors, length(displayed_known))
     known_pal <- .ps_ph_palette_for(displayed_known, palette,
@@ -389,12 +379,17 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
   valid <- if (phenotype_type == "continuous") {
     is.finite(phenotype)
   } else {
-    labels <- as.character(phenotype)
+    labels <- .ps_iu_as_id(phenotype)
     !is.na(labels) & nzchar(trimws(labels))
   }
   phenotype <- phenotype[valid]
   matrix <- matrix[valid, , drop = FALSE]
   independent <- .ps_ph_check_units(psobj, meta[valid, , drop = FALSE], metadata)
+  if (!is.null(independent$detail) &&
+      (startsWith(independent$reason, "repeated_") ||
+       endsWith(independent$reason, "_maps_to_multiple_pairs"))) {
+    message(independent$detail, " Associations are descriptive only.")
+  }
 
   cohen_d <- function(x1, x0) {
     .ps_es_standardized_effect(x0, x1, FALSE, compute_interval = FALSE)$cohens_d
@@ -611,7 +606,10 @@ ps_phenotype_plot <- function(psobj, metadata = NULL, group.by = NULL,
 #'   (percentage of total Known and retained Unknown Activity). Background and
 #'   Unallocated are outside both Share measures.
 #' @param paired_by Optional pairing column. For delta plots, each pair is
-#'   centered on its own reference value.
+#'   centered on its own reference value. Paired tests and their plots omit
+#'   units with missing pair IDs or no match in the other group. The
+#'   `ps_incomplete_pairs` attribute lists exclusions. In retained pairs,
+#'   sample and donor IDs must be complete and cannot span multiple pairs.
 #' @param palette Optional named or positional colors, or one catalog selector
 #'   (`"color1"` through `"color10"`). Selectors are expanded to the fixed
 #'   50-color catalog and then mapped to the displayed factor order.
@@ -743,24 +741,36 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
   if (!is.logical(use_fdr) || length(use_fdr) != 1L || is.na(use_fdr)) {
     stop("use_fdr must be TRUE or FALSE.", call. = FALSE)
   }
-  selected <- meta[[group]] %in% c(reference, comparison)
-  if (!is.null(paired_by)) {
-    .ps_iu_check_pair_ids(meta[[paired_by]][selected])
-  }
+  selected <- .ps_iu_as_id(meta[[group]]) %in% c(reference, comparison)
+  meta <- meta[selected, , drop = FALSE]
+  excluded <- NULL
   if (test != "none") {
     if (length(comparison) != 1L) {
       stop("Choose one comparison group for testing or set test='none'.", call. = FALSE)
     }
+    if (!is.null(paired_by)) {
+      matched <- .ps_iu_complete_pairs(meta, group, reference, comparison, paired_by)
+      if (length(matched$units) < 6L) {
+        stop("Pathway inference requires at least three complete pairs (fewer_than_three_complete_pairs).",
+             call. = FALSE)
+      }
+      meta <- meta[matched$units, , drop = FALSE]
+      if (nrow(matched$excluded)) excluded <- matched$excluded
+    }
     qualification <- .ps_ph_check_units(
-      psobj, meta[selected, , drop = FALSE], metadata, group,
+      psobj, meta, metadata, group,
       reference, comparison, paired_by
     )
     if (!qualification$eligible) {
-      stop("Pathway inference requires independent analysis units: ",
-           qualification$reason, ". Use test='none' for descriptive display.",
-           call. = FALSE)
+      detail <- qualification$detail %||% paste0(
+        "Pathway inference requires independent analysis units: ", qualification$reason, "."
+      )
+      stop(detail, " Use test='none' for descriptive display.", call. = FALSE)
     }
+  } else if (!is.null(paired_by)) {
+    .ps_iu_check_pair_ids(meta[[paired_by]])
   }
+  analysis_matrix <- analysis_matrix[rownames(meta), , drop = FALSE]
   test_label <- switch(test,
     wilcoxon = if (is.null(paired_by)) "Wilcoxon rank-sum test" else "Wilcoxon signed-rank test",
     welch_t = if (is.null(paired_by)) "Welch's t test" else "paired t test",
@@ -935,13 +945,11 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     attr(p, "ps_row_labels") <- pathway_labels
     attr(p, "ps_data") <- tab
     attr(p, "ps_plot_data") <- plot_tab
-    attr(p, "ps_incomplete_pairs") <- contrast$incomplete_pairs
+    attr(p, "ps_incomplete_pairs") <- excluded %||% contrast$incomplete_pairs
     attr(p, "ps_contrast") <- paste0(comparison, " - ", reference)
     return(p)
   }
 
-  selected <- !is.na(meta[[group]]) & as.character(meta[[group]]) %in% c(reference, comparison)
-  meta <- meta[selected, , drop = FALSE]
   delta <- .ps_pcon_delta_vs_reference(
     analysis_matrix[rownames(meta), pathways, drop = FALSE], meta, group, reference,
     paired_by = paired_by
@@ -1059,7 +1067,7 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
 
   attr(p, "ps_data") <- tab
   attr(p, "ps_plot_data") <- plot_long
-  attr(p, "ps_incomplete_pairs") <- delta$incomplete_pairs
+  attr(p, "ps_incomplete_pairs") <- excluded %||% delta$incomplete_pairs
   attr(p, "ps_contrast") <- paste0(paste(comparison, collapse = ", "), " - ", reference)
   p
 }
@@ -1110,11 +1118,11 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
                                     test = c("wilcoxon", "welch_t", "limma", "none"),
                                     interval_features = NULL) {
   test <- match.arg(test)
-  g <- as.character(meta[[group]])
+  g <- .ps_iu_as_id(meta[[group]])
   keep <- !is.na(g) & g %in% c(reference, comparison)
   matrix <- matrix[keep, , drop = FALSE]
   meta <- meta[keep, , drop = FALSE]
-  g <- as.character(meta[[group]])
+  g <- g[keep]
   incomplete <- data.frame()
 
   if (is.null(paired_by)) {
@@ -1226,16 +1234,12 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
     if (!requireNamespace("limma", quietly = TRUE)) {
       stop("test='limma' requires the limma package.", call. = FALSE)
     }
-    grp <- factor(groups, levels = c(reference, comparison))
-    design <- if (paired) {
-      stats::model.matrix(~ factor(pair_ids) + grp)
-    } else stats::model.matrix(~ grp)
+    design <- .ps_fm_marker_design(groups, reference, comparison, pair_ids)
     fit <- limma::eBayes(limma::lmFit(t(values[, estimable, drop = FALSE]), design))
     coef_id <- ncol(design)
-    tt <- limma::topTable(fit, coef = coef_id, number = Inf, sort.by = "none")
-    idx <- match(tab$gene, rownames(tt))
-    tab$statistic <- tt$t[idx]
-    tab$p_value <- tt$P.Value[idx]
+    # Keep fit order even when only one pathway can be tested.
+    tab$statistic[estimable] <- fit$t[, coef_id]
+    tab$p_value[estimable] <- fit$p.value[, coef_id]
     tab$status[!is.finite(tab$p_value)] <- "not_evaluable"
     tab$p_value[tab$status != "estimable"] <- NA_real_
     tab$statistic[tab$status != "estimable"] <- NA_real_
@@ -1326,7 +1330,7 @@ ps_pathway_plot <- function(psobj, metadata, pathways = NULL,
 .ps_pcon_delta_vs_reference <- function(matrix, meta, group, reference,
                                    paired_by = NULL) {
   group_raw <- meta[[group]]
-  group_value <- as.character(group_raw)
+  group_value <- .ps_iu_as_id(group_raw)
   group_levels <- if (is.factor(group_raw)) {
     base::levels(group_raw)[base::levels(group_raw) %in%
       group_value[!is.na(group_value) & nzchar(group_value)]]
@@ -1845,6 +1849,11 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
       anyDuplicated(rownames(metadata))) {
     stop(caller, "() needs metadata with unique row names.", call. = FALSE)
   }
+  .ps_cg_check_columns(metadata)
+  if (analysis) {
+    .ps_cg_check_columns(psobj$analysis_metadata)
+    if (identical(psobj$fit_type, "pseudobulk")) .ps_cg_check_columns(psobj$metadata)
+  }
   missing_columns <- setdiff(columns, colnames(metadata))
   if (length(missing_columns)) {
     stop(caller, "(): metadata is missing column(s): ",
@@ -1860,17 +1869,19 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
          call. = FALSE)
   }
   cells_by_unit <- split(names(membership), membership)
+  identities <- .ps_iu_identity_columns(metadata)
   rows <- lapply(unit_ids, function(unit) {
     cells <- cells_by_unit[[unit]]
     if (!length(cells)) return(NULL)
     vals <- lapply(columns, function(column) {
       x <- metadata[cells, column, drop = TRUE]
       if (!is.numeric(x)) x <- as.character(x)
+      if (column %in% identities) x <- x[.ps_iu_has_id(.ps_iu_trim_id(x), column)]
       x <- unique(x[!is.na(x)])
       if (length(x) > 1L) {
         stop(
           caller, "(): metadata column '", column,
-          "' is not unique within analysis unit '", unit,
+          "' is not unique within analysis unit '", .ps_iu_unit_label(psobj, unit),
           "'. For label-varying single-cell comparisons, use ",
           "ps_fit_pseudobulk(label_column=...).", call. = FALSE
         )
@@ -1889,53 +1900,112 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
   out
 }
 
-.ps_ph_check_units <- function(psobj, meta, metadata, ...) {
-  membership <- psobj$membership
-  if (!identical(psobj$fit_type, "pseudobulk") || is.null(names(membership))) {
-    return(.ps_iu_check_inference_units(psobj, meta, ...))
+.ps_ph_check_units <- function(psobj, meta, metadata, group = NULL,
+                               reference = NULL, comparison = NULL, paired_by = NULL) {
+  check_units <- function(input, recorded_cell_columns = character()) {
+    .ps_iu_check_inference_units(psobj, input, group, reference, comparison, paired_by,
+                                 recorded_cell_columns)
+  }
+  if (!identical(psobj$fit_type, "pseudobulk") || is.null(names(psobj$membership))) {
+    return(check_units(meta))
   }
 
   # A table containing only group labels must not hide a recorded donor.
-  supplied <- .ps_ph_unit_ids(meta, metadata, membership)
-  check <- .ps_iu_check_inference_units(psobj, supplied, ...)
+  pair <- if (!is.null(paired_by)) as.character(meta[[paired_by]])
+  supplied <- .ps_ph_unit_ids(psobj, meta, metadata, pair)
+  if (!is.null(supplied$issue)) {
+    return(list(eligible = FALSE, reason = supplied$issue, detail = supplied$detail))
+  }
+  check <- check_units(supplied$data)
   if (!check$eligible) return(check)
-  recorded <- .ps_ph_recorded_ids(psobj, meta, metadata)
-  if (!ncol(recorded)) return(check)
+  recorded <- .ps_ph_recorded_ids(psobj, meta, metadata, pair)
+  if (!is.null(recorded$issue)) {
+    return(list(eligible = FALSE, reason = recorded$issue, detail = recorded$detail))
+  }
+  if (!ncol(recorded$data)) return(check)
 
   # Check the saved identities against the original grouping and pairing.
   psobj$analysis_metadata <- psobj$analysis_metadata[rownames(meta), , drop = FALSE]
-  psobj$analysis_metadata[names(recorded)] <- recorded
-  .ps_iu_check_inference_units(psobj, meta, ...)
+  psobj$analysis_metadata[names(recorded$data)] <- recorded$data
+  check_units(meta, names(recorded$data))
 }
 
-.ps_ph_recorded_ids <- function(psobj, meta, metadata) {
+.ps_ph_recorded_ids <- function(psobj, meta, metadata, pair) {
   supplied <- .ps_iu_identity_columns(metadata)
   ids <- intersect(supplied, c("sample_id", "patient_id"))
   units <- rownames(meta)
 
   # Keep checking recorded IDs while either column still contains sample labels.
-  if (length(ids) && all(units %in% rownames(metadata))) {
+  if (length(ids) && "sample_id" %in% names(psobj$analysis_metadata) &&
+      all(units %in% rownames(metadata))) {
     samples <- .ps_iu_trim_id(psobj$analysis_metadata[units, "sample_id"])
     copied <- vapply(metadata[units, ids, drop = FALSE],
                      \(x) any(.ps_iu_trim_id(x) == samples, na.rm = TRUE), logical(1))
     supplied <- setdiff(supplied, ids[copied])
   }
-  .ps_ph_unit_ids(meta[0], psobj$metadata, psobj$membership, supplied)
+  # Fill missing IDs, but never split a recorded donor across independent units.
+  mapped <- .ps_ph_unit_ids(psobj, meta[0], psobj$metadata, pair, supplied,
+                            recorded = TRUE)
+  if (!is.null(mapped$issue)) return(mapped)
+  recorded <- mapped$data
+  replaced <- intersect(names(recorded), supplied)
+  repeated <- vapply(recorded[replaced], \(ids) anyDuplicated(ids[!is.na(ids)]) > 0L, logical(1))
+  list(data = recorded[setdiff(names(recorded), replaced[!repeated])])
 }
 
-.ps_ph_unit_ids <- function(meta, cells, membership, exclude = names(meta)) {
-  if (!all(names(membership) %in% rownames(cells))) return(meta)
-  for (name in setdiff(.ps_iu_identity_columns(cells), exclude)) {
-    ids <- .ps_iu_trim_id(cells[names(membership), name])
-    by_unit <- lapply(split(ids, membership)[rownames(meta)],
-                      \(x) unique(x[.ps_iu_has_id(x, name)]))
-    # Several libraries can describe one sample. A donor must be unambiguous.
-    sample_id <- grepl("^sample[._ -]?id$", name, ignore.case = TRUE)
-    if (sample_id && any(lengths(by_unit) > 1L)) next
-    meta[[name]] <- vapply(by_unit, \(x) if (length(x) == 1L) x else NA_character_,
-                           character(1))
+.ps_ph_unit_ids <- function(psobj, meta, cells, pair, replacements = character(),
+                            recorded = FALSE) {
+  membership <- psobj$membership
+  units <- rownames(meta)
+  if (!is.null(pair)) units <- units[.ps_u_has_pair_id(pair)]
+  membership <- membership[membership %in% units]
+  index <- match(names(membership), rownames(cells))
+  if (anyNA(index)) {
+    if (!recorded || !length(.ps_iu_identity_columns(cells))) return(list(data = meta))
+    # Some older objects store one metadata row per unit instead of per cell.
+    if (any(!is.na(index)) || !.ps_iu_covers_units(cells, units)) {
+      return(list(issue = "unverified_analysis_identity"))
+    }
+    membership <- units
+    index <- match(units, rownames(cells))
   }
-  meta
+  unit <- match(membership, rownames(meta))
+  for (name in setdiff(.ps_iu_identity_columns(cells), names(meta))) {
+    ids <- .ps_iu_trim_id(cells[[name]])[index]
+    known <- .ps_iu_has_id(ids, name)
+    map <- unique(data.frame(unit = unit[known], id = ids[known]))
+    # Check coverage before allowing multiple libraries within a pooled unit.
+    sample_id <- .ps_iu_sample_column(name)
+    if (sample_id && !name %in% replacements && !all(units %in% rownames(meta)[map$unit])) {
+      missing <- setdiff(units, rownames(meta)[map$unit])
+      source <- if (recorded) "cells" else "supplied"
+      return(list(issue = paste0("missing_", name),
+                  detail = .ps_iu_missing_sample(psobj, name, missing[1L], source)))
+    }
+    duplicate <- anyDuplicated(map$unit)
+    if (!duplicate) {
+      meta[[name]] <- map$id[match(seq_len(nrow(meta)), map$unit)]
+      next
+    }
+
+    # A donor conflict cannot be repaired by assigning a new label to the pool.
+    if (!sample_id) {
+      pooled <- rownames(meta)[map$unit[duplicate]]
+      id <- if (name == "donor") "donor" else paste0("ID in the ", name, " column")
+      detail <- paste0("Unit ", .ps_iu_unit_label(psobj, pooled), " contains more than one ", id,
+                       " and cannot be tested as an independent sample.")
+      return(list(issue = paste0("mixed_", name, "_within_unit"), detail = detail))
+    }
+    # A unit may pool libraries, but each library belongs to a single unit or pair.
+    paired <- !is.null(pair)
+    if ((!paired && anyDuplicated(map$id)) ||
+        (paired && .ps_iu_multiple_pairs(map$id, pair[map$unit]))) {
+      issue <- if (paired) paste0(name, "_maps_to_multiple_pairs") else paste0("repeated_", name)
+      source <- if (recorded) "cells" else "supplied"
+      return(list(issue = issue, detail = .ps_iu_sample_conflict(name, source, paired)))
+    }
+  }
+  list(data = meta)
 }
 
 .ps_ph_roles_for_matrix <- function(psobj, columns) {
@@ -1948,7 +2018,7 @@ ps_gene_plot <- function(markers, pathway = NULL, genes = NULL,
 
 .ps_ph_group_summary <- function(matrix, meta, group) {
   group_value <- meta[[group]]
-  groups <- as.character(group_value)
+  groups <- .ps_iu_as_id(group_value)
   group_levels <- if (is.factor(group_value)) {
     base::levels(group_value)[base::levels(group_value) %in% groups[!is.na(groups)]]
   } else {

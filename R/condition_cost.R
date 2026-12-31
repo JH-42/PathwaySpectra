@@ -447,9 +447,10 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
   h0 <- result$baseline$H
   hc <- result$constrained$H
   weights <- result$contrast_weights
-  role_table <- result$provenance$component_roles
-  component_roles <- rep(NA_character_, length(components))
-  if (!is.null(role_table)) component_roles <- role_table$role[match(components, role_table$component)]
+  role_table <- .ps_cc_component_roles(result$provenance$component_roles, components)
+  component_roles <- if (is.null(role_table)) {
+    rep(NA_character_, length(components))
+  } else as.vector(role_table$role)
   tab <- data.frame(
     component = components, role = component_roles,
     baseline_contrast = rep(NA_real_, length(components)),
@@ -759,26 +760,35 @@ ps_condition_pathway <- function(result, view = c("positive", "negative", "absol
   if (!is.numeric(D) || !is.numeric(X)) stop("D and X must be numeric.", call. = FALSE)
   if (!identical(rownames(D), rownames(X)))
     stop("D and X must have identical ordered solver genes; no cropping/padding is performed here.", call. = FALSE)
-  if (!is.null(roles)) {
-    roles <- as.data.frame(roles)
-    if (!all(c("component", "role") %in% names(roles)))
-      stop("component_roles must contain component and role.", call. = FALSE)
-    if (!is.character(roles$component) || anyNA(roles$component) ||
-      !is.character(roles$role) || anyNA(roles$role) ||
-      ("fitted" %in% names(roles) && !is.logical(roles$fitted)))
-      stop("component_roles require character IDs/roles and logical fitted flags.", call. = FALSE)
-    if (anyDuplicated(roles$component)) stop("Duplicated component role IDs.", call. = FALSE)
-    fitted <- if ("fitted" %in% names(roles)) !is.na(roles$fitted) & roles$fitted else rep(TRUE, nrow(roles))
-    domain <- as.character(roles$component[fitted])
-    if (!setequal(domain, colnames(D)))
-      stop("D must preserve the complete fitted component domain.", call. = FALSE)
-    roles <- roles[match(colnames(D), roles$component), , drop = FALSE]
-    if (any(!roles$role %in% c("known", "unknown", "background")))
-      stop("The fitted domain may contain Known, Unknown and Background only.", call. = FALSE)
-  }
+  roles <- .ps_cc_component_roles(roles, colnames(D))
   list(D = D, X = X, component_roles = roles, unit_metadata = units, input_scale = scale,
     input_kind = kind, parent_provenance = parent, estimated_dense_working_bytes = estimate,
     max_dense_bytes = max_dense_bytes)
+}
+
+.ps_cc_component_roles <- function(roles, components) {
+  if (is.null(roles)) return(NULL)
+  # Keep duplicate headers visible even when users supply a list of columns.
+  roles <- as.data.frame(roles, optional = TRUE)
+  .ps_cg_check_columns(roles, "component_roles")
+  .ps_iu_check_spelling(names(roles), "component_roles column")
+  if (!all(c("component", "role") %in% names(roles)))
+    stop("component_roles must contain component and role.", call. = FALSE)
+  fields <- intersect(c("component", "role", "fitted"), names(roles))
+  if (any(lengths(roles[fields]) != nrow(roles)))
+    stop("Each component_roles field must have one value per row.", call. = FALSE)
+  if (!is.character(roles$component) || anyNA(roles$component) ||
+      !is.character(roles$role) || anyNA(roles$role) ||
+      ("fitted" %in% names(roles) && !is.logical(roles$fitted)))
+    stop("component_roles require character IDs/roles and logical fitted flags.", call. = FALSE)
+  if (anyDuplicated(roles$component)) stop("Duplicated component role IDs.", call. = FALSE)
+  fitted <- if ("fitted" %in% names(roles)) !is.na(roles$fitted) & roles$fitted else rep(TRUE, nrow(roles))
+  if (!setequal(roles$component[fitted], components))
+    stop("D must preserve the complete fitted component domain.", call. = FALSE)
+  roles <- roles[match(components, roles$component), , drop = FALSE]
+  if (any(!roles$role %in% c("known", "unknown", "background")))
+    stop("The fitted domain may contain Known, Unknown and Background only.", call. = FALSE)
+  roles
 }
 
 .ps_cc_has_cost_coefficients <- function(result) {

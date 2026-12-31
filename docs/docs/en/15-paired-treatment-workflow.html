@@ -6,7 +6,7 @@
 <p>This example uses paired peripheral blood mononuclear cell (PBMC) samples from 28 participants in <a href="https://pubmed.ncbi.nlm.nih.gov/33347425/">an influenza vaccination study</a> (<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196793">GSE196793</a>). Each participant provided one sample before vaccination (Pre) and one at the day 3 visit (Day3).</p>
 <p>After <a href="01-installation.html">installation</a>, save these three files in a folder named <code>GSE196793_paired</code>. In RStudio choose <strong>Session → Set Working Directory → Choose Directory</strong> and select that folder. Use <code>getwd()</code> to confirm the path.</p>
 <p><a href="../../data/matrix_demo_symbol/expression.csv" download>expression.csv</a> · <a href="../../data/matrix_demo_symbol/metadata.csv" download>metadata.csv</a> · <a href="../../scripts/pinned_hallmark_symbol.rds" download>pinned_hallmark_symbol.rds</a></p>
-<p>Match samples by <code>participant_id</code>. The table below should show a single sample for each participant at each visit. Fit both visits together and use <code>paired_by</code> to compare them within each participant.</p>
+<p>Match visits by <code>participant_id</code>. Combine repeat observations so the table below shows one sample per participant at each visit. Fit both visits together and use <code>paired_by</code> to compare them. Paired tests skip samples missing a pair ID or a matching visit and need at least three complete pairs. If you supply a separate donor ID column, a missing ID in any retained pair stops the test.</p>
 <a id="tutorial-section-02"></a>
 <pre class="r"><code>library(PathwaySpectra)
 

@@ -49,7 +49,7 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
     stop("Supply exactly one of gene and phenotype.", call. = FALSE)
   }
   if (!is.null(phenotype) && identical(phenotype, sample_column)) {
-    stop("Choose a phenotype other than the sample ID.", call. = FALSE)
+    .ps_gb_stop("split_id_column")
   }
   gene <- .ps_gb_genes(gene)
   score_method <- .ps_gb_score_method(gene, score_method)
@@ -77,20 +77,19 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
 
   observed <- value[!is.na(value)]
   if (length(observed) < 4L) {
-    stop("At least four observed fitted samples are required.", call. = FALSE)
+    .ps_gb_stop("split_too_few")
   }
   if (method == "tertiles") {
     breaks <- stats::quantile(observed, c(0, 1 / 3, 2 / 3, 1), type = 7, names = FALSE)
     if (anyDuplicated(breaks)) {
-      stop("Tertile breaks coincide with each other or the minimum or maximum. ",
-           "Choose another split method.", call. = FALSE)
+      .ps_gb_stop("split_tertile_ties")
     }
     lower <- breaks[2L]
     upper <- breaks[3L]
   } else if (method == "quartiles") {
     breaks <- stats::quantile(observed, c(0.25, 0.75), type = 7, names = FALSE)
     if (breaks[1L] == breaks[2L]) {
-      stop("Quartile breaks coincide. Choose another split method.", call. = FALSE)
+      .ps_gb_stop("split_quartile_ties")
     }
     lower <- breaks[1L]
     upper <- breaks[2L]
@@ -109,9 +108,7 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
   n_low <- sum(group == "Low", na.rm = TRUE)
   n_high <- sum(group == "High", na.rm = TRUE)
   if (min(n_low, n_high) < 2L) {
-    stop("Need at least two fitted samples per group (Low = ", n_low,
-         ", High = ", n_high, "). Choose another split method or threshold.",
-         call. = FALSE)
+    .ps_gb_stop("split_small_group", n_low, n_high)
   }
 
   meta$ps_group <- group
@@ -192,12 +189,31 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
   .ps_gb_check_ids(samples, "Metadata sample IDs")
   missing_ids <- setdiff(ids, samples)
   if (length(missing_ids)) {
-    stop("Missing fitted sample IDs in metadata: ",
-         paste(missing_ids, collapse = ", "), ".", call. = FALSE)
+    stop(.ps_gb_missing_error(missing_ids, "missing_fitted_samples"))
   }
   meta <- meta[match(ids, samples), , drop = FALSE]
   rownames(meta) <- ids
   meta
+}
+
+.ps_gb_stop <- function(key, ...) {
+  tr <- .ps_qb_text("en")
+  error <- simpleError(tr(key, ...))
+  error$split_key <- key
+  error$values <- list(...)
+  stop(error)
+}
+
+.ps_gb_missing_error <- function(ids, key) {
+  prefix <- switch(key,
+    missing_genes = "Gene IDs absent from fitted expression: ",
+    missing_fitted_samples = "Missing fitted sample IDs in metadata: ",
+    split_variance = "Cannot compute mean_z for genes with zero or non-finite variance: "
+  )
+  error <- simpleError(paste0(prefix, paste(ids, collapse = ", "), "."))
+  error$missing_ids <- ids
+  error$missing_key <- key
+  error
 }
 
 .ps_gb_expression <- function(fit, gene, ids, score_method) {
@@ -209,8 +225,7 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
   }
   absent <- setdiff(gene, rownames(expr))
   if (length(absent)) {
-    stop("Gene IDs absent from fitted expression: ", paste(absent, collapse = ", "),
-         ".", call. = FALSE)
+    stop(.ps_gb_missing_error(absent, "missing_genes"))
   }
   selected <- as.matrix(expr[gene, ids, drop = FALSE])
   .ps_fap_validate_expression(selected, "Selected fitted expression")
@@ -229,15 +244,14 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
   sds <- attr(z, "scaled:scale")
   invalid <- !is.finite(sds) | sds == 0
   if (any(invalid)) {
-    stop("Cannot compute mean_z for genes with zero or non-finite variance: ",
-         paste(gene[invalid], collapse = ", "), ".", call. = FALSE)
+    stop(.ps_gb_missing_error(gene[invalid], "split_variance"))
   }
   unname(rowMeans(z))
 }
 
 .ps_gb_phenotype <- function(meta, phenotype) {
   if (!.ps_cg_is_label(phenotype) || !phenotype %in% names(meta)) {
-    stop("phenotype must name one metadata column.", call. = FALSE)
+    .ps_gb_stop("split_bad_column")
   }
   x <- meta[[phenotype]]
   if (is.factor(x)) x <- as.character(x)
@@ -246,12 +260,12 @@ ps_group_bulk <- function(fit, metadata, gene = NULL, phenotype = NULL,
     x[x %in% c("", "NA")] <- NA_character_
     value <- suppressWarnings(as.numeric(x))
     if (any(is.na(value) & !is.na(x))) {
-      stop("Phenotype values must be finite numbers or missing.", call. = FALSE)
+      .ps_gb_stop("split_nonnumeric")
     }
     x <- value
   }
   if (!is.numeric(x) || !is.null(dim(x)) || any(is.nan(x) | is.infinite(x))) {
-    stop("Phenotype values must be finite numbers or missing.", call. = FALSE)
+    .ps_gb_stop("split_nonnumeric")
   }
   as.numeric(x)
 }

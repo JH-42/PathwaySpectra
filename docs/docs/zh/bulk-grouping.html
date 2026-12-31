@@ -16,21 +16,21 @@ td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../articles/home-zh.html">教程首页</a><a class="tutorial-link" href="index.html"><span>教程目录</span></a><a href="../../articles/quick-bulk-zh.html">弹窗指南</a><a href="../en/bulk-grouping.html">English</a></nav><main>
 <h1>按基因表达量或临床指标自动分组</h1>
-<h2>CD8A 高表达的样本中，哪些通路更活跃？</h2>
-<p>已有弹窗分析结果时，在 R 里运行以下命令。</p>
+<h2>Stat1 高表达的样本中，哪些通路更活跃？</h2>
+<p>沿用<a href="../../articles/quick-bulk-zh.html">弹窗入门</a>中 8 只小鼠的拟合结果。在 R 里运行以下命令。</p>
 <pre class="r"><code>PathwaySpectra::ps_quick_bulk(language = "zh")</code></pre>
 <ol>
 <li>选「打开已有拟合，重新分组画图」，打开 <code>ps_result.rds</code>，选「沿用上次样本表」。</li>
-<li>选「按基因表达量」，输入 <code>CD8A</code>，保留默认的「三等分」，确认分组。</li>
+<li>选「按基因表达量」，输入 <code>Stat1</code>，保留默认的「三等分」，确认分组。高、低组各 3 只，中间 2 只参与拟合，不参加比较。</li>
 <li>选「逐张预览并保存」→「Activity 均值差棒棒糖」，选条数和配色，再点「保存这张图」。</li>
 </ol>
-<p>正值表示这条通路在 CD8A 高表达组更活跃，负值则在低表达组更活跃。打开原拟合旁的 <code>PS_plot_activity_difference_*</code> 文件夹，图和 <code>grouping.csv</code> 在一起。表中有每个样本的数值、分组和阈值。</p>
+<p>正值表示这条通路在 Stat1 高表达组更活跃，负值则在低表达组更活跃。打开原拟合旁的 <code>PS_plot_activity_difference_*</code> 文件夹，图和 <code>grouping.csv</code> 在一起。表中有每个样本的数值、分组和阈值。</p>
 <p>第一次分析？选「<a href="../../articles/quick-bulk-zh.html">新分析</a>」，依次打开表达矩阵和样本表，再选分组方式。</p>
 <h2>还可以怎么分组？</h2>
 <ul>
 <li><strong>按样本表中已有的分组</strong>　选分组列，再选对照组和比较组。配对样本也选这一项。</li>
 <li><strong>按连续表型</strong>　选年龄或评分等数值列。年龄填 <code>65</code>，不加「岁」。</li>
-<li><strong>按基因表达量</strong>　输入一个或多个基因，名称要和表达表一致。多个基因用逗号或空格分开，如 <code>CD8A, CD8B</code>。</li>
+<li><strong>按基因表达量</strong>　输入一个或多个基因，名称要和表达表一致。多个基因用逗号或空格分开，如人类基因 <code>CD8A, CD8B</code>。</li>
 </ul>
 <p>多个基因默认用 <strong>Mean Z-score</strong>，先在样本间把每个基因的表达量标准化，再按样本取平均，比较各基因表达的相对高低。<strong>Mean expression</strong> 直接平均 log₂ 表达量，保留基因间表达水平的差别。</p>
 <h2>怎样划分高低组？</h2>
@@ -42,7 +42,7 @@ td,th{overflow-wrap:anywhere}
 <tr><td>自定义阈值<br><small><code>cutoff</code></small></td><td>如 ≤ 65 岁</td><td>&gt; 65 岁</td></tr>
 <tr><td>是否检出（单基因）<br><small><code>detected</code></small></td><td>表达量为 0</td><td>表达量 &gt; 0</td></tr>
 </tbody></table>
-<p>相同数值分在一起，每组至少 2 个样本。自定义阈值按所选指标、单基因的 log₂ 表达量或多基因分数填写。</p>
+<p>相同数值分在一起，每组至少 2 个样本。若相同数值太多，无法三等分，可改用自定义阈值。阈值按所选指标、单基因的 log₂ 表达量或多基因分数填写。</p>
 <p>样本表缺少原拟合中的样本编号时，请补齐对应的行。某个样本缺少指标值时，它保留在拟合中，不参加比较。</p>
 <details><summary>用 R 分组和画图</summary>
 <p>在 RStudio 运行<a href="13-real-data-workflow.html">第 13 章的 Riaz 脚本</a>后，用同一个 <code>fit</code> 按评分、单基因或双基因分组。这里用双基因分组画图。</p>

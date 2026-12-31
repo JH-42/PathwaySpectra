@@ -90,6 +90,30 @@
     isTRUE(tcltk::.TkUp)
 }
 
+.ps_qb_prompt <- function(tr, text, retry = FALSE) {
+  if (!interactive() || !.ps_qb_graphics_enabled()) return(FALSE)
+  tryCatch({
+    if (.ps_qb_mac()) {
+      answer <- .ps_qb_native(tr, "confirm", "PathwaySpectra", text, optional = TRUE)
+      return(identical(answer, "yes"))
+    }
+    if (!.ps_qb_tk_up()) return(FALSE)
+    owner <- "."
+    if (.Platform$OS.type == "windows") {
+      # Keep the message above the preview without changing the shared Tk root.
+      owner <- tcltk::tktoplevel()
+      on.exit(try(tcltk::tkdestroy(owner), silent = TRUE))
+      tcltk::tkwm.withdraw(owner)
+      tcltk::tcl("wm", "attributes", owner, "-topmost", 1L)
+    }
+    answer <- tcltk::tkmessageBox(
+      parent = owner, title = "PathwaySpectra", message = text,
+      icon = if (retry) "warning" else "info", type = if (retry) "okcancel" else "ok"
+    )
+    identical(tcltk::tclvalue(answer), "ok")
+  }, error = function(e) FALSE)
+}
+
 .ps_qb_select <- function(tr, key, choices, preselect = NULL, allow_cancel = FALSE) {
   title <- tr(key)
   if (!length(choices)) stop(tr("no_choices", title), call. = FALSE)
@@ -171,8 +195,8 @@
 
 .ps_qb_check_choice <- function(x, choices, name, tr) {
   if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
-    msg <- tr("choice_invalid", name, paste(choices, collapse = ", "))
-    stop(errorCondition(msg, class = "ps_choice_error"))
+    text <- .ps_qb_id_text(tr, "choice_invalid", choices, name)
+    .ps_qb_stop_ids(text, errorCondition(text[[1L]], class = "ps_choice_error"))
   }
 }
 
@@ -187,20 +211,26 @@
 ############## Groups and samples ##############
 ################################################
 
-.ps_qb_group_request <- function(meta, sample_column, tr) {
-  request <- list(group.by = NULL, gene = NULL, phenotype = NULL,
-                  split_method = "tertiles", cutoff = NULL)
-  columns <- setdiff(names(meta), sample_column)
+.ps_qb_numeric_columns <- function(meta, columns) {
   numeric_column <- function(x) {
-    x <- trimws(as.character(x))
+    x <- trimws(.ps_iu_as_id(x))
     x <- x[!is.na(x) & !x %in% c("", "NA")]
     length(x) > 0L && all(is.finite(suppressWarnings(as.numeric(x))))
   }
-  numeric_columns <- columns[vapply(meta[columns], numeric_column, logical(1L))]
-  source <- "split_gene"
-  if (length(columns)) {
-    sources <- c("split_group", "split_gene", if (length(numeric_columns)) "split_phenotype")
-    source <- .ps_qb_select_value(tr, "split_source", sources, "split_group")
+  columns[vapply(meta[columns], numeric_column, logical(1L))]
+}
+
+.ps_qb_group_request <- function(meta, sample_column, tr, derived_only = FALSE) {
+  request <- list(group.by = NULL, gene = NULL, phenotype = NULL,
+                  split_method = "tertiles", cutoff = NULL)
+  columns <- setdiff(names(meta), sample_column)
+  numeric_columns <- .ps_qb_numeric_columns(meta, columns)
+  # Retrying a derived split must preserve the fit's original filtering design.
+  sources <- c(if (!derived_only && length(columns)) "split_group", "split_gene",
+               if (length(numeric_columns)) "split_phenotype")
+  source <- sources[[1L]]
+  if (length(sources) > 1L) {
+    source <- .ps_qb_select_value(tr, "split_source", sources, source)
   }
   if (source == "split_group") {
     request$group.by <- .ps_qb_select(tr, "group_title", columns)
@@ -281,7 +311,8 @@
   invisible(TRUE)
 }
 
-.ps_qb_tk_split <- function(tr, prompt, confirm = FALSE, title = tr("enter_gene")) {
+.ps_qb_tk_split <- function(tr, prompt, confirm = FALSE, title = tr("enter_gene"),
+                            allow_blank = FALSE, validate = NULL) {
   window <- tcltk::tktoplevel()
   on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
   tcltk::tkwm.title(window, if (confirm) tr("split_confirm") else title)
@@ -289,12 +320,19 @@
   answer <- if (confirm) FALSE else character()
   cancel <- function() tcltk::tkdestroy(window)
   accept <- function() {
-    if (!confirm && !nzchar(trimws(tcltk::tclvalue(value)))) {
-      tcltk::tkconfigure(label, text = paste(prompt, tr("split_required"), sep = "\n"))
-      tcltk::tkfocus(entry)
-      return(invisible(NULL))
+    if (!confirm) {
+      input <- tcltk::tclvalue(value)
+      problem <- if (!nzchar(trimws(input))) {
+        input <- ""
+        if (!allow_blank) tr("split_required")
+      } else if (!is.null(validate)) validate(input)
+      if (!is.null(problem)) {
+        tcltk::tkconfigure(label, text = paste(prompt, problem, sep = "\n"))
+        tcltk::tkfocus(entry)
+        return(invisible(NULL))
+      }
     }
-    answer <<- if (confirm) TRUE else tcltk::tclvalue(value)
+    answer <<- if (confirm) TRUE else input
     tcltk::tkdestroy(window)
   }
   label <- tcltk::ttklabel(window, text = prompt, wraplength = 520, justify = "left")
@@ -313,26 +351,38 @@
   answer
 }
 
-.ps_qb_fit_samples <- function(meta, group.by, tr) {
+.ps_qb_fit_samples <- function(meta, group.by, tr, excluded = character()) {
   ids <- rownames(meta)
+  defaults <- !ids %in% excluded
   labels <- if (is.null(group.by)) ids else paste(ids, meta[[group.by]], sep = "    ")
   selected <- if (.ps_qb_mac()) {
-    .ps_qb_mac_checks(tr, tr("sample_selection"), labels, rep(TRUE, length(ids)), length(ids))
+    .ps_qb_mac_checks(tr, tr("sample_selection"), labels, defaults, length(ids))
   } else if (.ps_qb_graphics_enabled() && .ps_qb_tk_up()) {
-    tryCatch(.ps_qb_tk_samples(labels, tr),
-             error = function(e) .ps_qb_console_samples(labels, tr))
-  } else .ps_qb_console_samples(labels, tr)
+    tryCatch(.ps_qb_tk_samples(labels, tr, defaults),
+             error = function(e) .ps_qb_console_samples(labels, tr, defaults = defaults))
+  } else .ps_qb_console_samples(labels, tr, defaults = defaults)
   if (is.null(selected)) stop(tr("cancelled"), call. = FALSE)
   ids[selected]
 }
 
-.ps_qb_console_samples <- function(labels, tr, read = readline) {
+.ps_qb_console_samples <- function(labels, tr, read = readline,
+                                   defaults = rep(TRUE, length(labels))) {
   message(tr("sample_selection"))
   cat(paste0(seq_along(labels), ". ", labels), sep = "\n")
+  prompt <- tr("exclude_prompt")
+  if (!all(defaults)) {
+    message(tr("excluded", paste(which(!defaults), collapse = ", ")))
+    prompt <- tr("exclude_again")
+  }
   repeat {
-    answer <- trimws(read(tr("exclude_prompt")))
+    answer <- trimws(read(prompt))
     if (answer == "0") return(NULL)
-    if (!nzchar(answer)) return(rep(TRUE, length(labels)))
+    if (tolower(answer) == "all") return(rep(TRUE, length(labels)))
+    if (!nzchar(answer)) {
+      if (any(defaults)) return(defaults)
+      message(tr("need_sample"))
+      next
+    }
     exclude <- strsplit(answer, "[,[:space:]\u3001\uff0c]+")[[1L]]
     if (!length(exclude) || !all(exclude %in% seq_along(labels))) {
       message(tr("invalid_number"))
@@ -344,12 +394,12 @@
   }
 }
 
-.ps_qb_tk_samples <- function(labels, tr) {
+.ps_qb_tk_samples <- function(labels, tr, defaults) {
   window <- tcltk::tktoplevel()
   on.exit(try(tcltk::tkdestroy(window), silent = TRUE))
   tcltk::tkwm.withdraw(window)
   tcltk::tkwm.title(window, tr("sample_selection"))
-  values <- lapply(labels, function(label) tcltk::tclVar("1"))
+  values <- lapply(ifelse(defaults, "1", "0"), tcltk::tclVar)
   answer <- NULL
   cancel <- function() tcltk::tkdestroy(window)
   accept <- function() {
@@ -749,7 +799,8 @@
   if (endsWith(reason, "_maps_to_multiple_pairs")) {
     return(tr("pair_conflict", sub("_maps_to_multiple_pairs$", "", reason)))
   }
-  if (reason %in% c("missing_patient_id", "missing_sample_id")) {
+  if (startsWith(reason, "missing_") &&
+      !reason %in% c("missing_pair_identity", "missing_group", "missing_recorded_identity")) {
     return(tr("pair_missing_id", sub("^missing_", "", reason)))
   }
   stop(tr("pair_check_failed", reason), call. = FALSE)
@@ -761,17 +812,16 @@
                                contrast = NULL) {
   none <- list(test = "none", fdr = FALSE)
   if (!ask && test == "none") return(none)
-  if (paired && nrow(metadata) < 6L) {
-    report(tr("two_pairs"))
-    return(none)
+  descriptive <- function(reason) {
+    report(reason)
+    if (ask) .ps_qb_prompt(tr, reason)
+    none
   }
+  if (paired && nrow(metadata) < 6L) return(descriptive(tr("two_pairs")))
   units <- .ps_iu_check_inference_units(
     fit, metadata, contrast$group.by, contrast$group.2, contrast$group.1, contrast$paired_by
   )
-  if (!units$eligible) {
-    report(.ps_qb_identity_note(tr, units$reason, paired))
-    return(none)
-  }
+  if (!units$eligible) return(descriptive(.ps_qb_identity_note(tr, units$reason, paired)))
   if (!ask) return(list(test = test, fdr = fdr))
   methods <- if (paired) {
     c(tr("signed_rank"), tr("paired_t"), tr("paired_limma"))
@@ -793,6 +843,10 @@
 ##########################################################
 
 .ps_qb_copy <- list(
+  ambiguous_na = c(
+    'Cannot distinguish missing values from "NA" labels. Check the quotes in the sample table.',
+    '\u65e0\u6cd5\u533a\u5206\u7f3a\u5931\u503c\u548c "NA" \u6807\u7b7e\u3002\u8bf7\u68c0\u67e5\u6837\u672c\u8868\u4e2d\u7684\u5f15\u53f7\u3002'
+  ),
   gsea_install = c("Install fgsea to annotate Unknown modules.",
                    "\u8bf7\u5b89\u88c5 fgsea \u540e\u518d\u4e3a Unknown \u6a21\u5757\u505a GSEA \u6ce8\u91ca\u3002"),
   gsea_sets = c("GSEA skipped because the fitted gene sets are unavailable.",
@@ -875,11 +929,39 @@
   finish = c("Finish without plotting", "\u7ed3\u675f\uff0c\u4e0d\u51fa\u56fe"),
   fit_samples_invalid = c("fit_samples must contain unique, nonempty sample IDs.", "fit_samples \u987b\u4e3a\u975e\u7a7a\u3001\u65e0\u91cd\u590d\u7684\u6837\u672c ID \u5411\u91cf\u3002"),
   fit_samples_unknown = c("Unknown IDs in fit_samples: %s.", "fit_samples \u4e2d\u627e\u4e0d\u5230\u7684\u6837\u672c ID\uff1a%s\u3002"),
-  fit_groups_missing = c("For counts, each selected sample needs a group.", "\u5904\u7406 counts \u65f6\uff0c\u6bcf\u4e2a\u9009\u4e2d\u6837\u672c\u90fd\u9700\u8981\u5206\u7ec4\u3002"),
+  group_spaces = c(
+    "Group labels in '%s' differ only in leading or trailing spaces. Check samples: %s.",
+    "\u201c%s\u201d\u5217\u6709\u4e9b\u7ec4\u540d\u53ea\u5dee\u9996\u5c3e\u7a7a\u683c\u3002\u8bf7\u6838\u5bf9\u8fd9\u4e9b\u6837\u672c\uff1a%s\u3002"
+  ),
+  missing_group_dialog = c("Missing group labels in '%s' for samples: %s.",
+                           "\u201c%s\u201d\u5217\u4e2d\u4ee5\u4e0b\u6837\u672c\u7f3a\u5c11\u7ec4\u540d\uff1a%s\u3002"),
+  retry_group_column = c("Click OK to choose another group column.",
+                         "\u70b9\u201c\u786e\u5b9a\u201d\u6539\u9009\u5176\u4ed6\u5206\u7ec4\u5217\u3002"),
+  filter_changed = c(
+    "Low-count filtering used '%s'. To filter by '%s', start a new analysis from counts.",
+    "\u4f4e\u8868\u8fbe\u57fa\u56e0\u6309\u201c%s\u201d\u5217\u8fc7\u6ee4\u3002\u82e5\u8981\u6309\u201c%s\u201d\u5217\u8fc7\u6ee4\uff0c\u8bf7\u4ece\u539f\u59cb\u8ba1\u6570\u91cd\u65b0\u5206\u6790\u3002"
+  ),
+  filter_all = c(
+    "Low-count filtering used all samples as one group. To filter by '%s', start a new analysis from counts.",
+    "\u8fc7\u6ee4\u4f4e\u8868\u8fbe\u57fa\u56e0\u65f6\uff0c\u6240\u6709\u6837\u672c\u6309\u4e00\u7ec4\u5904\u7406\u3002\u82e5\u8981\u6309\u201c%s\u201d\u5217\u8fc7\u6ee4\uff0c\u8bf7\u4ece\u539f\u59cb\u8ba1\u6570\u91cd\u65b0\u5206\u6790\u3002"
+  ),
+  filter_split = c(
+    "Low-count filtering used '%s'. To filter all samples as one group, start a new High vs Low analysis from counts.",
+    "\u4f4e\u8868\u8fbe\u57fa\u56e0\u6309\u201c%s\u201d\u5217\u8fc7\u6ee4\u3002\u82e5\u8981\u628a\u6240\u6709\u6837\u672c\u6309\u4e00\u7ec4\u8fc7\u6ee4\uff0c\u8bf7\u4ece\u539f\u59cb\u8ba1\u6570\u91cd\u65b0\u505a\u9ad8\u4f4e\u5206\u7ec4\u3002"
+  ),
+  fit_groups_missing = c(
+    "Missing group labels for %s in '%s'. Fill them in or select the samples to include (fit_samples in R).",
+    "\u6837\u672c %s \u5728\u201c%s\u201d\u5217\u7f3a\u5c11\u7ec4\u540d\u3002\u8bf7\u8865\u4e0a\u7ec4\u540d\uff0c\u6216\u53ea\u9009\u62e9\u8981\u7eb3\u5165\u7684\u6837\u672c\uff08\u4ee3\u7801\u4e2d\u7528 fit_samples \u6307\u5b9a\uff09\u3002"
+  ),
   unfitted = c("Omitting samples outside the saved fit: %s.", "\u4ee5\u4e0b\u6837\u672c\u672a\u53c2\u4e0e\u5df2\u4fdd\u5b58\u7684\u62df\u5408\uff0c\u672c\u6b21\u4e0d\u4f7f\u7528\uff1a%s\u3002"),
   sample_selection = c("Select samples to fit together", "\u52fe\u9009\u8981\u4e00\u8d77\u62df\u5408\u7684\u6837\u672c"),
   need_sample = c("Select at least one sample.", "\u8bf7\u81f3\u5c11\u52fe\u9009\u4e00\u4e2a\u6837\u672c\u3002"),
   clear_all = c("Clear all", "\u6e05\u7a7a"),
+  excluded = c("Currently excluded: %s", "\u5f53\u524d\u6392\u9664\u7684\u6837\u672c\u5e8f\u53f7\uff1a%s"),
+  exclude_again = c(
+    "Enter to keep this selection, new numbers to exclude, all to select all or 0 to cancel: ",
+    "\u56de\u8f66\u4fdd\u7559\u5f53\u524d\u9009\u62e9\uff0c\u8f93\u5165\u65b0\u7684\u6392\u9664\u5e8f\u53f7\u3001all \u5168\u9009\u6216 0 \u53d6\u6d88\uff1a"
+  ),
   exclude_prompt = c(
     "Enter to keep all, numbers to exclude (e.g. 2,5) or 0 to cancel: ",
     "\u56de\u8f66\u4fdd\u7559\u5168\u90e8\uff0c\u8f93\u5165\u8981\u6392\u9664\u7684\u6837\u672c\u5e8f\u53f7\uff08\u5982 2,5\uff09\uff0c\u6216\u8f93\u5165 0 \u53d6\u6d88\uff1a"
@@ -896,10 +978,6 @@
   ps_default = c("PS default", "PS \u9ed8\u8ba4"),
   boxplot = c("Boxplot", "\u7bb1\u7ebf\u56fe"),
   violin = c("Violin", "\u5c0f\u63d0\u7434\u56fe"),
-  no_pair_quadrants = c(
-    "Quadrants do not support paired adjustment. Choose batch export or an unpaired comparison.",
-    "\u56db\u8c61\u9650\u56fe\u4e0d\u652f\u6301\u914d\u5bf9\u8c03\u6574\u3002\u8bf7\u6539\u7528\u6279\u91cf\u51fa\u56fe\uff0c\u6216\u9009\u62e9\u4e0d\u914d\u5bf9\u3002"
-  ),
   no_coordinates = c("No Known pathway has estimable coordinates.", "\u6ca1\u6709\u53ef\u4f30\u8ba1\u5750\u6807\u7684\u5df2\u77e5\u901a\u8def\u3002"),
   sparse_alpha = c(
     "Each Known pathway has fewer than %d samples with nonzero Activity.",
@@ -918,6 +996,11 @@
   same_groups = c("Same comparison, choose plot or style", "\u6cbf\u7528\u6bd4\u8f83\uff0c\u53e6\u9009\u56fe\u6216\u6837\u5f0f"),
   new_groups = c("Change comparison", "\u66f4\u6362\u6bd4\u8f83"),
   exit = c("Exit", "\u9000\u51fa"),
+  resize_title = c("Plot size", "\u56fe\u5f62\u5c3a\u5bf8"),
+  resize_dialog = c(
+    "Enter width and height in cm, separated by a space (e.g. 18 12). Leave blank to use the plot window size.",
+    "\u7528\u7a7a\u683c\u5206\u9694\u5bbd\u548c\u9ad8\uff08\u5398\u7c73\uff09\uff0c\u4f8b\u5982 18 12\u3002\u7559\u7a7a\u5219\u4f7f\u7528\u5f53\u524d\u56fe\u7a97\u5927\u5c0f\u3002"
+  ),
   resize_prompt = c(
     "Resize the plot window or RStudio Plots pane and press Enter, or type width and height in cm (e.g. 18 12) ",
     "\u62d6\u52a8\u56fe\u7a97\u6216 RStudio \u7684 Plots \u9762\u677f\u540e\u6309\u56de\u8f66\uff0c\u6216\u8f93\u5165\u5bbd\u548c\u9ad8\uff08\u5398\u7c73\uff0c\u5982 18 12\uff09 "
@@ -928,7 +1011,27 @@
     "\u9884\u89c8\u7a97\u53e3\u8d85\u8fc7 50 \u5398\u7c73\uff0c\u5df2\u6309\u6bd4\u4f8b\u7f29\u5c0f\u81f3 %.2f \u00d7 %.2f \u5398\u7c73\u3002"
   ),
   invalid_size = c("Width and height must each be 1 to 50 cm.", "\u5bbd\u548c\u9ad8\u90fd\u987b\u5728 1 \u81f3 50 \u5398\u7c73\u4e4b\u95f4\u3002"),
+  save_failed = c("Could not save all plot files.", "\u672a\u80fd\u4fdd\u5b58\u5168\u90e8\u56fe\u4ef6\u3002"),
+  retry_save = c("Click OK to try saving again.", "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u8bd5\u4fdd\u5b58\u3002"),
+  change_failed = c("Could not change groups. The previous comparison is still active.",
+                    "\u66f4\u6362\u5206\u7ec4\u5931\u8d25\u3002\u4ecd\u6cbf\u7528\u539f\u6bd4\u8f83\u3002"),
   plot_saved = c("Saved %.2f \u00d7 %.2f cm  %s", "\u5df2\u4fdd\u5b58 %.2f \u00d7 %.2f cm  %s"),
+  retry_input = c("Click OK to choose the file again.", "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u65b0\u9009\u62e9\u6587\u4ef6\u3002"),
+  retry_column = c("Click OK to choose the sample ID column again.",
+                   "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u65b0\u9009\u62e9\u6837\u672c ID \u5217\u3002"),
+  retry_group = c("Click OK to choose the groups again.", "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u65b0\u9009\u62e9\u5206\u7ec4\u3002"),
+  retry_compare = c("Click OK to choose the comparison again.", "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u65b0\u9009\u62e9\u6bd4\u8f83\u3002"),
+  background_needed = c(
+    "Use the full expression matrix. Keep genes outside the pathways for the background.",
+    "\u8bf7\u4f7f\u7528\u5b8c\u6574\u8868\u8fbe\u77e9\u9635\uff0c\u4fdd\u7559\u901a\u8def\u4ee5\u5916\u7684\u57fa\u56e0\u4f5c\u4e3a\u80cc\u666f\u3002"
+  ),
+  missing_fitted_samples = c(
+    "Missing fitted sample IDs in metadata: %s.",
+    "\u6837\u672c\u4fe1\u606f\u8868\u7f3a\u5c11\u4ee5\u4e0b\u5df2\u62df\u5408\u7684\u6837\u672c ID\uff1a%s\u3002"
+  ),
+  missing_genes = c("Genes missing from the fit: %s.", "\u62df\u5408\u4e2d\u672a\u627e\u5230\u4ee5\u4e0b\u57fa\u56e0\uff1a%s\u3002"),
+  retry_fit = c("Click OK to choose inputs and fit again, or Cancel to stop.",
+                "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u9009\u8f93\u5165\u5e76\u91cd\u65b0\u62df\u5408\uff0c\u6216\u70b9\u201c\u53d6\u6d88\u201d\u505c\u6b62\u3002"),
   mode_title = c("How would you like to start?", "\u9009\u62e9\u5206\u6790\u65b9\u5f0f"),
   new_fit = c("New analysis", "\u65b0\u5206\u6790"),
   open_fit = c("Open a saved fit to regroup and plot", "\u6253\u5f00\u5df2\u6709\u62df\u5408\uff0c\u91cd\u65b0\u5206\u7ec4\u753b\u56fe"),
@@ -1016,6 +1119,28 @@
   split_source = c("How should samples be grouped?", "\u5982\u4f55\u5206\u7ec4\uff1f"),
   split_group = c("Existing group labels", "\u6309\u6837\u672c\u8868\u4e2d\u5df2\u6709\u7684\u5206\u7ec4"),
   split_gene = c("Gene expression", "\u6309\u57fa\u56e0\u8868\u8fbe\u91cf"),
+  split_bad_column = c("phenotype must name one metadata column.", "\u627e\u4e0d\u5230\u6307\u5b9a\u7684\u8868\u578b\u5217\u3002"),
+  split_id_column = c("Choose a phenotype other than the sample ID.", "\u4e0d\u80fd\u7528\u6837\u672c\u7f16\u53f7\u4f5c\u4e3a\u8868\u578b\u3002"),
+  split_nonnumeric = c("Phenotype values must be finite numbers or missing.",
+                       "\u8868\u578b\u5217\u53ea\u80fd\u5305\u542b\u6709\u9650\u6570\u503c\u6216\u7f3a\u5931\u503c\u3002"),
+  split_retry_column = c("Click OK to choose a numeric phenotype column.",
+                         "\u70b9\u201c\u786e\u5b9a\u201d\u91cd\u65b0\u9009\u62e9\u6570\u503c\u578b\u8868\u578b\u5217\u3002"),
+  split_too_few = c("At least four observed fitted samples are required.",
+                    "\u81f3\u5c11\u9700\u8981 4 \u4e2a\u6709\u5206\u7ec4\u6570\u503c\u7684\u62df\u5408\u6837\u672c\u3002"),
+  split_tertile_ties = c(
+    "Tertile breaks coincide with each other or the minimum or maximum. Choose another split method.",
+    "\u4e09\u5206\u4f4d\u5207\u70b9\u91cd\u5408\u6216\u843d\u5728\u6700\u5c0f\u503c\u6216\u6700\u5927\u503c\u4e0a\u3002\u8bf7\u6362\u4e00\u79cd\u5206\u7ec4\u65b9\u6cd5\u3002"
+  ),
+  split_quartile_ties = c("Quartile breaks coincide. Choose another split method.",
+                          "\u4e24\u4e2a\u56db\u5206\u4f4d\u5207\u70b9\u76f8\u540c\u3002\u8bf7\u6362\u4e00\u79cd\u5206\u7ec4\u65b9\u6cd5\u3002"),
+  split_small_group = c(
+    "Need at least two fitted samples per group (Low = %d, High = %d). Choose another split method or threshold.",
+    "\u6bcf\u7ec4\u81f3\u5c11\u9700\u8981 2 \u4e2a\u6837\u672c\u3002\u5f53\u524d\u4f4e\u7ec4 %d \u4e2a\uff0c\u9ad8\u7ec4 %d \u4e2a\u3002\u8bf7\u66f4\u6362\u5206\u7ec4\u65b9\u6cd5\u6216\u9608\u503c\u3002"
+  ),
+  split_variance = c(
+    "Cannot compute mean_z for genes with zero or non-finite variance: %s.",
+    "\u4ee5\u4e0b\u57fa\u56e0\u7684\u65b9\u5dee\u4e3a\u96f6\u6216\u975e\u6709\u9650\u503c\uff0c\u65e0\u6cd5\u8ba1\u7b97\u5e73\u5747 Z \u5206\u6570\uff1a%s\u3002"
+  ),
   split_phenotype = c("Continuous phenotype", "\u6309\u8fde\u7eed\u8868\u578b"),
   split_column = c("Numeric phenotype column", "\u9009\u62e9\u6570\u503c\u578b\u8868\u578b\u5217"),
   split_ids = c(
@@ -1061,6 +1186,20 @@
   ),
   pair_title = c("Pair ID column", "\u914d\u5bf9\u6807\u8bc6\u5217"),
   units_title = c("Expression units", "\u8868\u8fbe\u503c\u5355\u4f4d"),
+  large_log2 = c(
+    "Values exceed 20. Check the log2 scale.",
+    "\u6709\u503c\u8d85\u8fc7 20\uff0c\u8bf7\u786e\u8ba4\u662f\u5426\u5df2\u53d6 log2\u3002"
+  ),
+  integer_cpm = c(
+    "All values are integers. Check that these are CPM or TPM.",
+    "\u6240\u6709\u503c\u90fd\u662f\u6574\u6570\uff0c\u8bf7\u786e\u8ba4\u662f\u5426\u4e3a CPM \u6216 TPM\u3002"
+  ),
+  keep_units = c("Keep the selected units", "\u4fdd\u7559\u5f53\u524d\u5355\u4f4d"),
+  change_units = c("Choose units again", "\u91cd\u9009\u8868\u8fbe\u503c\u5355\u4f4d"),
+  retry_dictionary = c(
+    "Gene IDs did not match well. What would you like to change?",
+    "\u57fa\u56e0 ID \u5339\u914d\u4e0d\u4f73\uff0c\u8bf7\u9009\u62e9\u8981\u4fee\u6539\u7684\u9879\u76ee\u3002"
+  ),
   fractional_title = c("Allow fractional counts?", "\u5141\u8bb8\u5c0f\u6570\u8ba1\u6570\uff1f"),
   species_title = c("Species", "\u7269\u79cd"),
   id_title = c("Gene ID type", "\u57fa\u56e0 ID \u7c7b\u578b"),
@@ -1130,6 +1269,8 @@
     "\u6837\u672c\u4fe1\u606f\u8868\u4e2d\u7684\u6837\u672c ID"
   ),
   id_blank = c("%s cannot be blank.", "%s\u4e0d\u5f97\u4e3a\u7a7a\u3002"),
+  id_examples = c("%d in total, including %s", "\u5171 %d \u4e2a\uff0c\u5982 %s"),
+  ids_console = c("See the R console for the full list.", "\u5b8c\u6574\u540d\u5355\u89c1 R \u63a7\u5236\u53f0\u3002"),
   id_duplicate = c(
     "%s must be unique. Repeated values: %s.",
     "%s\u5fc5\u987b\u552f\u4e00\u3002\u91cd\u590d\u503c\uff1a%s\u3002"

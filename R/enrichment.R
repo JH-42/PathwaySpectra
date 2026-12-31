@@ -19,8 +19,9 @@
 #' @param species Either `"human"` or `"mouse"`. When omitted for a fitted
 #'   object, inherits its recorded species when available.
 #' @param pathway Required when `gene_stats` is a `psobj`; it must name one
-#'   retained HVG-derived Unknown core. The rank is the corresponding NMF
-#'   loading across all discovery HVGs, not a binary core-gene indicator.
+#'   retained Unknown module. Genes are ranked by their NMF loadings across
+#'   all discovery genes (Known pathway members and highly variable genes
+#'   remaining after exclusions).
 #' @param gene_column Gene-identifier column. When `NULL`, checks columns
 #'   for the selected ID type before falling back to informative row names.
 #' @param rank_column Numeric signed rank-statistic column. When `NULL`,
@@ -153,21 +154,21 @@ ps_gsea <- function(
   if (max_size < min_size) {
     stop("max_size must be greater than or equal to min_size.", call. = FALSE)
   }
-  if (!requireNamespace("fgsea", quietly = TRUE)) {
-    stop("ps_gsea() requires the suggested package 'fgsea'.", call. = FALSE)
-  }
-
   gene_column <- .ps_g_find_gene_column(gene_stats, gene_column, effective_id)
   rank_column <- .ps_g_find_rank_column(gene_stats, rank_column)
+  if (!is.null(gene_column) && gene_column == rank_column) {
+    stop("Use different columns for gene_column and rank_column.", call. = FALSE)
+  }
   rank_values <- gene_stats[[rank_column]]
   if (!is.numeric(rank_values)) {
     stop("rank_column must identify a numeric column: ", rank_column, ".",
          call. = FALSE)
   }
-  gene_values <- if (identical(gene_column, ".rownames")) {
-    rownames(gene_stats)
-  } else {
-    gene_stats[[gene_column]]
+  # An explicit column may itself be named .rownames.
+  from_rows <- is.null(gene_column)
+  gene_values <- if (from_rows) rownames(gene_stats) else gene_stats[[gene_column]]
+  if (!requireNamespace("fgsea", quietly = TRUE)) {
+    stop("ps_gsea() requires the suggested package 'fgsea'.", call. = FALSE)
   }
 
   rank_frame <- data.frame(
@@ -204,7 +205,8 @@ ps_gsea <- function(
     gene_id_type_requested = requested_id %||% NA_character_,
     gene_id_type = effective_id,
     id_type_basis = id_basis,
-    gene_column = gene_column,
+    gene_column = gene_column %||% ".rownames",
+    gene_from_rownames = from_rows,
     rank_column = rank_column,
     top_n = top_n,
     direction = direction,
@@ -473,7 +475,7 @@ ps_gsea <- function(
   rn <- rownames(x)
   default_rn <- !is.null(rn) && identical(rn, as.character(seq_len(nrow(x))))
   if (!is.null(rn) && !default_rn && !anyNA(rn) && all(nzchar(rn))) {
-    return(".rownames")
+    return(NULL)
   }
   stop(
     "Could not identify a gene column. Supply gene_column explicitly.",
@@ -482,7 +484,7 @@ ps_gsea <- function(
 }
 
 .ps_g_gsea_check_column <- function(x, column, argument) {
-  if (!is.character(column) || length(column) != 1L || is.na(column) ||
+  if (!is.character(column) || !is.null(dim(column)) || length(column) != 1L || is.na(column) ||
       !nzchar(column)) {
     stop(argument, " must be one non-empty column name.", call. = FALSE)
   }
@@ -491,6 +493,10 @@ ps_gsea <- function(
   }
   if (sum(names(x) %in% column) != 1L)
     stop(argument, " is ambiguous because gene_stats has duplicate columns named ", column, ".", call. = FALSE)
+  values <- x[[column]]
+  if (!is.atomic(values) || length(values) != nrow(x)) {
+    stop(argument, " must contain one value per row.", call. = FALSE)
+  }
   column
 }
 

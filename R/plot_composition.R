@@ -186,18 +186,15 @@ ps_share_stack_plot <- function(result,
     cn <- names(result$gene_sets_combined)
     if (length(cn) >= ncol(pm)) colnames(pm) <- cn[seq_len(ncol(pm))]
   }
-  df <- as.data.frame(pm, check.names = FALSE)
-  df$Sample <- rownames(df)
-
   if (display == "dumbbell") {
     meta <- .ps_cg_align_contrast_data(meta, rownames(pm),
       if (is.data.frame(meta) && "Sample" %in% names(meta)) "Sample" else NULL)
     .ps_cg_validate_contrast(group, contrast$group.1, contrast$group.2, meta[[group]])
+  } else if (!is.null(group)) {
+    .ps_cg_check_columns(meta)
   }
 
-  df_long <- df |>
-    tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion")
-
+  df_long <- .ps_pcom_long(pm)
   if (drop_noise) {
     is_noise <- grepl(.NOISE_RE, df_long$Pathway, ignore.case = TRUE)
     # Keep components marked Known even when their names match the pattern.
@@ -207,27 +204,27 @@ ps_share_stack_plot <- function(result,
     df_long <- df_long[!is_noise, , drop = FALSE]
   }
 
-  valid_meta <- !is.null(meta) && !is.null(group) && group %in% colnames(meta)
+  valid_meta <- !is.null(group)
   if (valid_meta) {
-    meta2 <- meta
-    if (!"Sample" %in% colnames(meta2)) {
-      meta2 <- tibble::rownames_to_column(meta2, var = "Sample")
+    ids <- if ("Sample" %in% names(meta)) meta[["Sample"]] else rownames(meta)
+    labels <- meta[[group]]
+    if (!is.atomic(labels) || length(labels) != nrow(meta)) {
+      stop("The group column must contain one label per sample.", call. = FALSE)
     }
-    if (anyDuplicated(meta2$Sample)) {
+    if (!is.null(dim(labels))) dim(labels) <- NULL
+    if (anyDuplicated(ids)) {
       stop("metadata Sample IDs must be unique for grouping.", call. = FALSE)
     }
-    missing_samples <- setdiff(df$Sample, meta2$Sample)
+    missing_samples <- setdiff(unique(df_long$Sample), ids)
     if (length(missing_samples)) {
       stop("metadata must contain every plotted sample. Missing: ",
            paste(utils::head(missing_samples, 8L), collapse = ", "), ".", call. = FALSE)
     }
-    df_long <- df_long |>
-      dplyr::left_join(meta2[, c("Sample", group), drop = FALSE], by = "Sample") |>
-      dplyr::rename(Group = !!rlang::sym(group))
+    groups <- tibble::tibble(Sample = ids, Group = labels)
+    df_long <- dplyr::left_join(df_long, groups, by = "Sample")
   } else {
     df_long$Group <- "All"
   }
-
 
   df_long <- df_long[!is.na(df_long$Group), , drop = FALSE]
   if (!nrow(df_long)) stop("No samples have a group label.", call. = FALSE)
@@ -255,16 +252,13 @@ ps_share_stack_plot <- function(result,
     unknowns <- names(share_roles)[share_roles == "unknown"]
     known_paths <- share_bundle$known_columns
     if (auto_display) display <- .ps_pcom_default_display(length(known_paths))
-    other_known <- "Other Known"
   } else if (saved_is_percent) {
     closed_roles <- .ps_pcom_component_roles(result, colnames(pm))
     unknowns <- names(closed_roles)[closed_roles == "unknown"]
     known_paths <- names(closed_roles)[closed_roles == "known"]
-    other_known <- "Other"
   } else {
     unknowns <- grep(.UNKNOWN_RE, unique(df_long$Pathway), value = TRUE)
     known_paths <- setdiff(unique(df_long$Pathway), unknowns)
-    other_known <- "Other"
   }
 
   composition_long <- if (denominator == "known") df_long else allocation_long
@@ -298,12 +292,14 @@ ps_share_stack_plot <- function(result,
     dplyr::slice_head(n = n_top) |>
     dplyr::pull(Pathway)
 
+  pools <- .ps_pcom_pool_labels(c("Other Known", "Other", "Unknown"), known_paths)
+  other_known <- if (denominator == "known") pools[["Other Known"]] else pools[["Other"]]
   bucket <- function(pathway) {
     dplyr::case_when(
       pathway %in% top_known ~ pathway,
-      pathway %in% unknowns ~ "Unknown",
+      pathway %in% unknowns ~ pools[["Unknown"]],
       pathway %in% known_paths ~ other_known,
-      TRUE ~ "Other"
+      TRUE ~ pools[["Other"]]
     )
   }
   df_cat <- df_long |> dplyr::mutate(Category = bucket(Pathway))
@@ -334,13 +330,16 @@ ps_share_stack_plot <- function(result,
       dplyr::ungroup()
   }
 
-  legend_levels <- unique(c(top_known, other_known, "Other", "Unknown"))
+  legend_levels <- unique(c(top_known, other_known, pools[["Other"]], pools[["Unknown"]]))
   comb$Category <- factor(comb$Category, levels = legend_levels)
   if (denominator == "known") comb <- dplyr::arrange(comb, Group, Category)
 
   stack_ids <- if (display == "stack") top_known
-  cols_all <- .ps_pr_program_colors(c(top_known, "Unknown", "Other"), stack_ids)
-  if (denominator == "known") cols_all["Other Known"] <- cols_all["Other"]
+  cols_all <- .ps_pr_program_colors(top_known, stack_ids)
+  cols_all[pools] <- .ps_pr_program_colors(names(pools))
+  categories <- .ps_pr_program_category(top_known)
+  categories[top_known %in% names(pools)] <- "Pathway"
+  categories[pools] <- .ps_pr_program_category(names(pools))
   if (!is.null(pathway_colors)) {
     use <- intersect(names(pathway_colors), names(cols_all))
     cols_all[use] <- pathway_colors[use]
@@ -390,7 +389,7 @@ ps_share_stack_plot <- function(result,
     "Unknown module proportion (input units)"
 
   unk <- allocation_cat |>
-    dplyr::filter(Category == "Unknown") |>
+    dplyr::filter(Pathway %in% unknowns) |>
     dplyr::group_by(Group, Pathway) |>
     dplyr::summarise(Percentage = if (saved_is_percent && all(is.na(Proportion))) NA_real_ else
       mean(Proportion, na.rm = saved_is_percent) * scale_factor, .groups = "drop")
@@ -432,11 +431,7 @@ ps_share_stack_plot <- function(result,
 
   # Keep the same pathway buckets when computing group Activity summaries.
   if (!is.null(activity)) {
-    df_raw <- as.data.frame(activity, check.names = FALSE)
-    df_raw$Sample <- rownames(df_raw)
-
-    df_cat_raw <- df_raw |>
-      tidyr::pivot_longer(-Sample, names_to = "Pathway", values_to = "Proportion") |>
+    df_cat_raw <- .ps_pcom_long(activity) |>
       dplyr::mutate(Category = bucket(Pathway))
 
     if (valid_meta) {
@@ -606,7 +601,7 @@ ps_share_stack_plot <- function(result,
       if (all_unavailable) {
         p <- .ps_pcom_unestimable_plot(p, plot_theme, paste(quantity, "could not be estimated."))
       } else if (display == "stack" && label_categories) {
-        p <- .ps_pcom_composition_labels(p, cols_all, na.rm = skip_missing)
+        p <- .ps_pcom_composition_labels(p, cols_all, categories, na.rm = skip_missing)
       }
       if (!is.null(composition_caption)) {
         p <- p + ggplot2::labs(caption = composition_caption)
@@ -631,6 +626,21 @@ ps_share_stack_plot <- function(result,
 ###########################################################
 ############## Saved allocations and support ##############
 ###########################################################
+
+# Add unit IDs only after reshaping so every component name remains available.
+.ps_pcom_long <- function(x, value = "Proportion") {
+  values <- as.data.frame(x, check.names = FALSE)
+  tidyr::pivot_longer(values, dplyr::everything(), names_to = "Pathway", values_to = value) |>
+    tibble::add_column(Sample = rep(rownames(values), each = ncol(values)), .before = 1L)
+}
+
+# Give pooled rows unique labels even when a pathway already uses the suffix.
+.ps_pcom_pool_labels <- function(keys, known) {
+  labels <- keys
+  clash <- keys %in% known
+  labels[clash] <- paste0(keys[clash], " (pooled)")
+  setNames(make.unique(c(known, labels))[length(known) + seq_along(keys)], keys)
+}
 
 .ps_pcom_saved_proportions <- function(result) {
   result[["closed_allocation_proportion_matrix"]] %||% result[["proportion_matrix"]]
@@ -703,9 +713,9 @@ ps_share_stack_plot <- function(result,
   notice
 }
 
-.ps_pcom_composition_labels <- function(p, colors, na.rm = FALSE) {
+.ps_pcom_composition_labels <- function(p, colors, categories, na.rm = FALSE) {
   d <- p$data
-  d$.ps_category_label <- unname(.ps_pr_program_category(as.character(d$Category)))
+  d$.ps_category_label <- unname(categories[as.character(d$Category)])
   d$.ps_category_label[!is.finite(d$Percentage) | d$Percentage <= 0] <- ""
   d$.ps_category_ink <- .ps_pr_label_text_color(unname(colors[as.character(d$Category)]))
   p + ggplot2::geom_text(data = d,
@@ -1243,9 +1253,19 @@ ps_diff_plot <- function(
     stop("result has no ", use, " matrix", call. = FALSE)
   }
 
-  if (is.null(rownames(mat))) {
-    rn <- rownames(meta)
-    if (!is.null(rn) && nrow(mat) == length(rn)) rownames(mat) <- rn
+  ids <- rownames(mat)
+  .ps_gb_check_ids(ids, "Matrix sample IDs")
+  if (.row_names_info(meta) < 0L) {
+    stop("Supply sample IDs as row names in meta.", call. = FALSE)
+  }
+  .ps_gb_check_ids(rownames(meta), "Metadata sample IDs")
+  rows <- match(ids, rownames(meta))
+  if (anyNA(rows)) {
+    stop("Missing sample IDs in meta: ", paste(ids[is.na(rows)], collapse = ", "), ".",
+         call. = FALSE)
+  }
+  if (anyDuplicated(names(meta))) {
+    stop("Use unique column names in meta.", call. = FALSE)
   }
   if (is.null(colnames(mat))) {
     cn <- names(result$gene_sets_combined)
@@ -1257,12 +1277,15 @@ ps_diff_plot <- function(
     roles <- .ps_cr_saved_component_roles(result, colnames(mat))
     mat <- .ps_ks_compute_known_share(as.matrix(mat), names(roles)[roles == "known"])$share_percent
   }
-  meta2 <- meta[rownames(mat), , drop = FALSE]
+  meta2 <- meta[rows, , drop = FALSE]
   if (!group %in% colnames(meta2)) {
     stop("group column not found in meta: '", group,
          "'. Available: ", paste(colnames(meta2), collapse = ", "), call. = FALSE)
   }
   grp <- meta2[[group]]
+  if (!is.atomic(grp) || !is.null(dim(grp))) {
+    stop("The group column must contain one label per sample.", call. = FALSE)
+  }
   selection <- .ps_cg_validate_contrast(group, contrast$group.1, control_label,
                                       labels = grp, multiple = TRUE)
   contrast$group.1 <- selection$group.1
@@ -1320,11 +1343,8 @@ ps_diff_plot <- function(
     Delta <- Delta[, keep, drop = FALSE]
   }
 
-  dlong <- data.frame(Sample = rownames(Delta),
-                      Group = grp,
-                      Delta[, , drop = FALSE],
-                      check.names = FALSE) |>
-           tidyr::pivot_longer(-c(Sample, Group), names_to = "Pathway", values_to = "Delta")
+  dlong <- .ps_pcom_long(Delta, "Delta") |>
+    tibble::add_column(Group = rep(grp, each = ncol(Delta)), .after = "Sample")
   stat <- dlong |>
     dplyr::group_by(Group, Pathway) |>
     dplyr::summarise(mu = mean(Delta, na.rm = TRUE),

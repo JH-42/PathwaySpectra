@@ -40,8 +40,9 @@ directional quadrant colors.}
 
 \item{control_total_load}{If \code{TRUE} (default), calculate \code{dStrength} (Cliff's
 delta of adjusted Activity)
-from residuals of \verb{asinh(rawActivity) ~ log1p(sum(explicit Known rawActivity))} within the requested two-group contrast. \code{dShare}
-remains the unadjusted difference in mean allocation relative to total Known
+from residuals of \verb{asinh(rawActivity) ~ log1p(sum(explicit Known rawActivity))} within the requested two-group contrast. Equal Activity
+and Known load give equal residuals. \code{dShare} remains the unadjusted
+difference in mean allocation relative to total Known
 Activity, in percentage points.
 Constant Known load needs no correction and is recorded as
 \code{not_needed_constant_load}. If \code{FALSE}, use Cliff's delta of raw Activity.}

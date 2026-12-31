@@ -159,6 +159,7 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
 
 .ps_fap_read_sample_ids <- function(seuobj, pars) {
   meta <- seuobj@meta.data
+  .ps_cg_check_columns(meta)
   sample_column <- pars$sample_column %||% "orig.ident"
   if (is.null(pars$sample_column) && !"orig.ident" %in% names(meta)) {
     stop("No sample column was found. Set sample_column or add orig.ident to the metadata.", call. = FALSE)
@@ -180,8 +181,8 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   cells <- colnames(counts)
   meta <- seuobj@meta.data[cells, , drop = FALSE]
   sample_column <- pars$sample_column %||% "orig.ident"
-  sample_id <- as.character(meta[[sample_column]])
-  patient_id <- as.character(meta[[pars$patient_column %||% sample_column]])
+  sample_id <- .ps_iu_as_id(meta[[sample_column]])
+  patient_id <- .ps_iu_as_id(meta[[pars$patient_column %||% sample_column]])
   names(sample_id) <- names(patient_id) <- cells
 
   .ps_csa_check_sc_flag(pars$use_mcrigor, "use_mcrigor")
@@ -712,7 +713,7 @@ ps_fit_sc <- function(seuobj, gene_sets = "hallmark", species = "human",
   exact_request_feasible <- target >= minimum_total && target <= maximum_total
   effective_target <- min(max(target, minimum_total), maximum_total)
 
-  quota <- effective_target * n_by_stratum / sum(n_by_stratum)
+  quota <- as.double(effective_target) * n_by_stratum / maximum_total
   allocation <- pmin(n_by_stratum, pmax(1L, as.integer(floor(quota))))
 
   # Hamilton/largest-remainder apportionment with lower bound one and upper
@@ -1024,6 +1025,7 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
   rng <- .ps_sw_save_rng()
   on.exit(.ps_sw_restore_rng(rng), add = TRUE)
   pb_meta <- seuobj@meta.data
+  .ps_cg_check_columns(pb_meta)
   if (!is.character(sample_column) || length(sample_column) != 1L ||
       is.na(sample_column) || !sample_column %in% colnames(pb_meta)) {
     stop("sample_column must name one Seurat metadata column.", call. = FALSE)
@@ -1079,9 +1081,7 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
     metacell_membership = valid_membership,
     metacell_metadata = unit_meta[, c("sample_id", "patient_id"), drop = FALSE]
   ), pars[names(.ps_core_defaults)]))
-  projection_sample <- pb$sample
-  missing_sample <- is.na(projection_sample) | !nzchar(trimws(projection_sample))
-  projection_sample[missing_sample] <- paste0("not_in_fit__", names(projection_sample)[missing_sample])
+  projection_sample <- .ps_fap_projection_samples(pb$sample, cells, "not_in_fit__")
   cell_projection <- .ps_fd_project_dictionary(
     counts, fit, sample_id = projection_sample, patient_id = projection_sample,
     unit_id = cells, chunk_size = pars$projection_chunk_size,
@@ -1143,13 +1143,15 @@ ps_fit_pseudobulk <- function(seuobj, sample_column, gene_sets = "hallmark",
 
 
 .ps_fap_pseudobulk_membership <- function(meta, cells, sample_column, label_column) {
-  sample <- as.character(meta[[sample_column]])
-  valid <- !is.na(sample) & nzchar(trimws(sample))
+  sample <- .ps_iu_as_id(meta[[sample_column]])
+  valid <- !is.na(sample) & nzchar(.ps_iu_trim_id(sample))
   label <- NULL
   if (!is.null(label_column)) {
-    label <- as.character(meta[[label_column]])
-    valid <- valid & !is.na(label) & nzchar(trimws(label))
+    label <- .ps_iu_as_id(meta[[label_column]])
+    valid <- valid & !is.na(label) & nzchar(.ps_iu_trim_id(label))
+    .ps_iu_check_spelling(label[valid], "label_column")
   }
+  .ps_iu_check_spelling(sample[valid], "sample_column")
   # Length-prefixed tuple encoding is injective even when either value contains
   # delimiters such as "::". Unit IDs follow first-observed ordering.
   key <- if (is.null(label_column)) sample else
@@ -1442,6 +1444,20 @@ ps_project_spatial <- function(fit, spatial_seuobj, ...) {
 }
 
 
+.ps_fap_projection_samples <- function(sample, cells, prefix = "") {
+  ids <- .ps_iu_trim_id(sample)
+  missing <- is.na(ids) | !nzchar(ids)
+  if (!any(missing)) return(sample)
+
+  # Reserve real IDs and all proposed labels before assigning suffixes.
+  proposed <- paste0(prefix, cells[missing])
+  keys <- .ps_iu_trim_id(proposed)
+  reserved <- unique(ids[!missing])
+  free <- utils::tail(make.unique(c(reserved, keys)), length(keys))
+  sample[missing] <- ifelse(free == keys, proposed, free)
+  sample
+}
+
 .ps_fap_project_seurat <- function(fit, new_seuobj, dots, spatial = FALSE) {
   allowed_fit_origins <- if (spatial) {
     c("ps_fit_sc", "ps_fit_spatial")
@@ -1467,15 +1483,16 @@ ps_project_spatial <- function(fit, spatial_seuobj, ...) {
   pars <- .ps_d_with_defaults(.ps_projection_defaults, dots)
   .ps_fap_check_project_options(pars)
   .ps_fap_check_output_assay(new_seuobj, pars$out_assay)
+  .ps_cg_check_columns(new_seuobj@meta.data)
   counts <- .ps_fap_get_seurat_counts(new_seuobj, pars$assay, pars$counts_layer)
   cells <- colnames(counts)
   meta <- new_seuobj@meta.data[cells, , drop = FALSE]
   if (is.null(pars$sample_column)) {
-    sample <- if ("orig.ident" %in% colnames(meta)) as.character(meta$orig.ident)
+    sample <- if ("orig.ident" %in% colnames(meta)) .ps_iu_as_id(meta$orig.ident)
       else cells
+    sample <- .ps_fap_projection_samples(sample, cells)
+    .ps_iu_check_spelling(sample, "orig.ident")
   } else sample <- .ps_fap_check_metadata_column(meta, pars$sample_column, "sample_column")
-  missing_sample <- is.na(sample) | !nzchar(trimws(sample))
-  sample[missing_sample] <- cells[missing_sample]
   patient <- if (is.null(pars$patient_column)) sample else
     .ps_fap_check_metadata_column(meta, pars$patient_column, "patient_column")
   names(sample) <- names(patient) <- cells

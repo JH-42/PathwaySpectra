@@ -16,21 +16,21 @@ td,th{overflow-wrap:anywhere}
 </style></head><body>
 <nav><a href="../../index.html">Tutorial home</a><a class="tutorial-link" href="index.html"><span>Tutorials</span></a><a href="../../articles/quick-bulk-en.html">Bulk analysis with dialogs</a><a href="../zh/bulk-grouping.html">中文</a></nav><main>
 <h1>Group samples by gene expression or a clinical measure</h1>
-<h2>Which pathways are more active in samples with high CD8A expression?</h2>
-<p>If you have a fit saved by the guided analysis, run this command in R.</p>
+<h2>Which pathways are more active in samples with high Stat1 expression?</h2>
+<p>Use the saved fit for the eight mice in the <a href="../../articles/quick-bulk-en.html">guided bulk analysis</a>. Run this command in R.</p>
 <pre class="r"><code>PathwaySpectra::ps_quick_bulk(language = "en")</code></pre>
 <ol>
 <li>Choose <strong>Open a saved fit to regroup and plot</strong>, open <code>ps_result.rds</code> and select <strong>Use the previous sample table</strong>.</li>
-<li>Choose <strong>Gene expression</strong>, enter <code>CD8A</code>, keep the default <strong>Lower and upper thirds</strong> and confirm the groups.</li>
+<li>Choose <strong>Gene expression</strong>, enter <code>Stat1</code>, keep the default <strong>Lower and upper thirds</strong> and confirm the groups. The high and low groups each contain three mice. The middle two contribute to the fit but are excluded from the comparison.</li>
 <li>Choose <strong>Preview and save one plot at a time</strong> → <strong>Activity mean difference</strong>. Pick the number of pathways and a palette, then choose <strong>Save this plot</strong>.</li>
 </ol>
-<p>Positive values indicate higher mean pathway Activity in the high-CD8A group. Negative values indicate higher Activity in the low-CD8A group. Look for the <code>PS_plot_activity_difference_*</code> folder next to the saved fit. It contains the plot and <code>grouping.csv</code> with each sample’s value, group and cutoffs.</p>
+<p>Positive values indicate higher mean pathway Activity in mice with high Stat1 expression. Negative values indicate higher Activity in the low-expression group. Look for the <code>PS_plot_activity_difference_*</code> folder next to the saved fit. It contains the plot and <code>grouping.csv</code> with each sample’s value, group and cutoffs.</p>
 <p>Starting with new data? Choose <a href="../../articles/quick-bulk-en.html">New analysis</a>, open your expression matrix and sample table, then choose how to group samples.</p>
 <h2>Other ways to group samples</h2>
 <ul>
 <li><strong>Existing group labels</strong> — Select a column, then the reference and comparison groups. Use this option for paired samples too.</li>
 <li><strong>Continuous phenotype</strong> — Select a numeric column such as age or a clinical score. Enter age as <code>65</code> without units.</li>
-<li><strong>Gene expression</strong> — Enter one or more gene IDs exactly as they appear in the matrix. Separate multiple IDs with commas or spaces, as in <code>CD8A, CD8B</code>.</li>
+<li><strong>Gene expression</strong> — Enter one or more gene IDs exactly as they appear in the matrix. Separate IDs with commas or spaces. For human data, try <code>CD8A, CD8B</code>.</li>
 </ul>
 <p>For multiple genes, <strong>Mean Z-score</strong> (default) standardizes each gene’s expression across samples, then averages the Z-scores within each sample. <strong>Mean expression</strong> averages the log₂ values directly, preserving differences in expression levels between genes.</p>
 <h2>How are the high and low groups defined?</h2>
@@ -42,7 +42,7 @@ td,th{overflow-wrap:anywhere}
 <tr><td>Custom cutoff<br><small><code>cutoff</code></small></td><td>e.g. ≤ 65 years</td><td>&gt; 65 years</td></tr>
 <tr><td>Detection (one gene)<br><small><code>detected</code></small></td><td>Zero expression</td><td>Expression &gt; 0</td></tr>
 </tbody></table>
-<p>Ties stay together. Each group needs at least two samples. Set a custom cutoff on the scale of the clinical measure, the single gene’s log₂ expression or the multi-gene score.</p>
+<p>Ties stay together. Each group needs at least two samples. If ties prevent a split into thirds, try a custom cutoff. Set the cutoff on the scale of the clinical measure, the single gene’s log₂ expression or the multi-gene score.</p>
 <p>If the sample table is missing any fitted sample IDs, add those rows. Samples with missing phenotype values stay in the fit and are excluded from the comparison.</p>
 <details><summary>Group samples and plot in R</summary>
 <p>Run the <a href="13-real-data-workflow.html">Riaz script in Chapter 13</a> in RStudio. Use the same <code>fit</code> to group patients by score, one gene or two genes. The plot uses the two-gene groups.</p>

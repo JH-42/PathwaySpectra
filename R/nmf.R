@@ -251,9 +251,22 @@
   readRDS(connection)
 }
 
+# processx 3.8.2 samples tree markers from R's RNG at one-second resolution.
+.ps_sw_launch_process <- function(work, ...) {
+  seed <- .ps_sw_save_seed()
+  on.exit(.ps_sw_restore_seed(seed))
+
+  # 10407 encodes L'Ecuyer-CMRG, Inversion and Rejection. Assigning the state
+  # directly avoids clearing the caller's Box-Muller cache with set.seed().
+  bytes <- digest::digest(list(Sys.getpid(), work), algo = "sha256", raw = TRUE)
+  words <- readBin(bytes, integer(), n = 6L, size = 2L, signed = FALSE)
+  .ps_sw_restore_seed(c(10407L, words + 1L))
+  processx::process$new(...)
+}
+
 .ps_sw_open_solver_worker <- function(operation, cores, algorithm, fixed_args) {
-  startup_seed <- .ps_sw_save_seed()
-  on.exit(.ps_sw_restore_seed(startup_seed), add = TRUE)
+  startup_rng <- .ps_sw_save_rng()
+  on.exit(.ps_sw_restore_rng(startup_rng), add = TRUE)
   policy <- .ps_sw_solver_threads(operation, cores, algorithm)
   if (operation == "nmf" && identical(.ps_nmf_algorithm_key(algorithm), "hals")) {
     policy$backend <- "portable_hals"
@@ -311,8 +324,8 @@
   replaced <- c(names(env), "LC_ALL", "BLIS_JC_NT", "BLIS_PC_NT",
                 "BLIS_IC_NT", "BLIS_JR_NT", "BLIS_IR_NT")
   env <- c(parent_env[!toupper(names(parent_env)) %in% replaced], env)
-  process <- setup(processx::process$new(
-    rscript, c("--vanilla", script, work), stdin = "|",
+  process <- setup(.ps_sw_launch_process(
+    work, rscript, c("--vanilla", script, work), stdin = "|",
     stdout = file.path(work, "stdout.txt"), stderr = stderr,
     env = env, cleanup_tree = TRUE,
     windows_hide_window = TRUE

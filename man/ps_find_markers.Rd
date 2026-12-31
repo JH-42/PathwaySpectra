@@ -53,6 +53,10 @@ animals, subjects, participants, individuals, or biological units. For
 example, \code{donor}, \code{DonorID}, and \code{mouse_id} are recognized. Use \code{paired_by}
 for repeated units, including identifiers with other column names.
 For unpaired tests, these IDs must be complete and unique.
+Paired tests omit units with missing pair IDs or no matching observation
+in the other group. See \code{incomplete_pairs} for excluded units. In the
+retained pairs, each recorded or supplied identity column must be
+complete and no ID may occur in more than one pair.
 \code{method="none"} reports defined descriptive effects for
 one or two complete pairs and rejects zero complete pairs. Repeated
 pair-by-group observations require aggregation of raw

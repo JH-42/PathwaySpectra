@@ -15,13 +15,19 @@
 #'   `fit_rds`, supply new groups here or use `aligned_metadata.csv` beside the fit.
 #' @param sample_column Column of unique sample IDs matching the expression headers
 #'   or fitted samples. A saved fit can identify the single best matching column.
-#' @param group.by Column of group labels in the sample table.
+#' @param group.by Column of group labels in the sample table. A blank field
+#'   or unquoted `NA` denotes a missing group. Quote the literal label `"NA"`.
+#'   For counts, give every sample selected for fitting a group. Labels
+#'   that differ only in leading or trailing whitespace must be corrected
+#'   before use. The function never merges them.
 #' @param group.2 Reference group label.
 #' @param group.1 Comparison group label. Effects are `group.1 - group.2`.
 #' @param paired_by Sample-table column identifying pairs. Use NULL for independent
 #'   groups. Only complete pairs with one sample per group are analyzed.
 #' @param input_type One of "counts", "cpm_tpm" (linear CPM or TPM) or
-#'   "log2" (non-negative log2(CPM or TPM + 1)).
+#'   "log2" (non-negative log2(CPM or TPM + 1)). Confirm the units if any
+#'   log2 value exceeds 20 or all linear CPM or TPM values are integers.
+#'   Scripts issue a warning and keep the specified units.
 #' @param species "human" or "mouse".
 #' @param gene_id_type "symbol" or "ensembl".
 #' @param gene_sets "hallmark" or "kegg". Scripts can also supply a named
@@ -63,9 +69,9 @@
 #'   For unpaired comparisons, missing IDs in a declared patient or donor
 #'   column leave the plots descriptive, without P values.
 #'   Paired comparisons use signed-rank, paired t or paired limma tests.
-#'   Paired plots omit P values if a donor appears in more than one pair or
-#'   if a `patient_id` or `sample_id` column other than `paired_by` contains
-#'   missing values.
+#'   Paired plots omit P values if an individual appears in more than one
+#'   complete pair or a declared identity column has missing values among
+#'   the samples in those pairs.
 #' @param sample_fdr Show BH-adjusted q values instead of unadjusted P values
 #'   when testing. In single-plot mode these settings preselect a menu option.
 #' @param cc_rank_top_n Maximum number of certified programs to show in the
@@ -141,6 +147,8 @@
 #'   groups and, for paired analyses, complete pairs enter the comparison.
 #'   Linear CPM/TPM and the converted counts are logged once
 #'   during fitting. Prelogged input is used on its supplied scale.
+#'   Changing groups after fitting retains the original gene filter.
+#'   To filter counts by another column, start a new analysis.
 #'
 #'   Choose any combination of the following plot sets, for example
 #'   `plots = c("basic", "quadrants", "cc")`:
@@ -278,11 +286,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   if (!is.logical(sample_fdr) || length(sample_fdr) != 1L || is.na(sample_fdr)) {
     stop(tr("choice_invalid", "sample_fdr", "TRUE, FALSE"), call. = FALSE)
   }
+  open_fit <- FALSE
   if (interactive() && is.null(expression) && is.null(fit_rds)) {
     mode <- .ps_qb_select_value(tr, "mode_title", c("new_fit", "open_fit"), "new_fit")
-    if (mode == "open_fit") fit_rds <- .ps_qb_choose_file(tr, "fit_title")
+    open_fit <- mode == "open_fit"
   }
-  reuse <- !is.null(fit_rds)
+  reuse <- open_fit || !is.null(fit_rds)
   fit_only <- !reuse && identical(plots, character())
   .ps_qb_check_pptx(pptx, tr)
   if (!is.null(plots) && !fit_only) {
@@ -299,8 +308,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     if (length(conflicts)) {
       stop(tr("fit_conflict", paste(conflicts, collapse = ", ")), call. = FALSE)
     }
-    psobj <- .ps_qb_load_fit(fit_rds, tr)
-    fit_rds <- normalizePath(fit_rds, winslash = "/", mustWork = TRUE)
+    saved <- .ps_qb_input_file(fit_rds, "fit_title", tr, open_fit, function(path) {
+      .ps_qb_load_fit(path, tr)
+    })
+    psobj <- saved$data
+    fit_rds <- saved$path
     sample_ids <- rownames(psobj$analysis_activity)
     .ps_qb_progress(tr("fit_samples", length(sample_ids)))
     metadata <- .ps_qb_saved_metadata(
@@ -324,73 +336,101 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     stop(tr("missing_args", paste(pending, collapse = ", ")), call. = FALSE)
   }
 
-  if (!reuse) {
-    if (is.null(expression)) expression <- .ps_qb_choose_file(tr, "expression_title")
-    expression_data <- .ps_qb_read_table(expression, "expression", tr, language)
-    if (ncol(expression_data) < 2L) stop(tr("expression_columns"), call. = FALSE)
-    genes <- expression_data[[1L]]
-    sample_ids <- names(expression_data)[-1L]
-    .ps_qb_validate_ids(genes, "gene_ids", tr)
-    .ps_qb_validate_ids(sample_ids, "expression_headers", tr)
-  }
-
-  if (is.null(metadata)) metadata <- .ps_qb_choose_file(tr, "metadata_title")
-  metadata_table <- .ps_qb_read_table(metadata, "metadata", tr, language)
-  .ps_qb_validate_ids(names(metadata_table), "metadata_headers", tr)
-  if (is.null(sample_column)) {
-    sample_column <- .ps_qb_sample_column(metadata_table, sample_ids, reuse, tr)
-  }
-  .ps_qb_check_choice(sample_column, names(metadata_table), "sample_column", tr)
-  metadata_table <- .ps_qb_align_metadata(metadata_table, sample_column, sample_ids, tr, reuse)
-
-  metadata <- normalizePath(metadata, winslash = "/", mustWork = TRUE)
-  # Resolve the grouping source before selecting samples for the fit.
   split_args <- NULL
   if (derived) {
     split_args <- list(gene = gene, phenotype = phenotype, split_method = split_method,
                        cutoff = cutoff)
     if (!is.null(score_method)) split_args$score_method <- score_method
-  } else if (is.null(group.by) && !fit_only) {
-    request <- .ps_qb_group_request(metadata_table, sample_column, tr)
-    group.by <- request$group.by
-    derived <- is.null(group.by)
-    if (derived) split_args <- request[setdiff(names(request), "group.by")]
   }
-  if (!is.null(split_args$phenotype) && identical(split_args$phenotype, sample_column)) {
-    stop("Choose a phenotype other than the sample ID.", call. = FALSE)
-  }
-  if (derived && (!is.null(group.1) || !is.null(group.2) || !is.null(paired_by))) {
-    stop("Use independent samples for automatic High vs Low comparisons.", call. = FALSE)
-  }
-  if (!reuse && !derived) {
-    group_columns <- setdiff(names(metadata_table), sample_column)
-    if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
-    .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
-  }
-
-  scope <- .ps_qb_sample_scope(
-    metadata_table, sample_ids, fit_samples, group.by, reuse, use_dialogs, tr
-  )
-  sample_ids <- scope$ids
-  metadata_table <- scope$metadata
-
-  # Fully specified scripts can validate the comparison before fitting.
-  contrast <- NULL
-  if (!use_dialogs && !fit_only && !derived) {
-    contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
-                                group.2, group.1, paired_by, ask_pair = FALSE)
-  }
+  ask_samples <- use_dialogs && !reuse && is.null(fit_samples)
+  excluded <- character()
+  ask_fractional <- use_dialogs && missing(allow_fractional_counts)
+  ask_units <- is.null(input_type)
   prepared <- NULL
-  if (!reuse) {
-    if (!is.null(split_args$phenotype)) .ps_gb_phenotype(metadata_table, split_args$phenotype)
-    input_types <- c("counts", "cpm_tpm", "log2")
-    if (is.null(input_type)) input_type <- .ps_qb_select_value(tr, "units_title", input_types)
-    .ps_qb_check_choice(input_type, input_types, "input_type", tr)
-    expression_data <- .ps_qb_expression_matrix(expression_data, genes, sample_ids, tr)
-    allow_fractional_counts <- .ps_qb_fractional_counts(
-      expression_data, input_type, allow_fractional_counts, tr,
-      ask = use_dialogs && missing(allow_fractional_counts)
+  contrast <- NULL
+  repeat {
+    if (!reuse) {
+      matrix_file <- .ps_qb_input_file(expression, "expression_title", tr, use_dialogs, function(path) {
+        data <- .ps_qb_read_table(path, "expression", tr, language)
+        if (ncol(data) < 2L) stop(tr("expression_columns"), call. = FALSE)
+        .ps_qb_validate_ids(data[[1L]], "gene_ids", tr)
+        .ps_qb_validate_ids(names(data)[-1L], "expression_headers", tr)
+        data
+      })
+      expression <- matrix_file$path
+      sample_ids <- names(matrix_file$data)[-1L]
+    }
+    samples <- .ps_qb_sample_table(metadata, sample_column, sample_ids, reuse,
+                                   tr, language, use_dialogs)
+    metadata <- samples$path
+    sample_column <- samples$column
+    if (isTRUE(samples$replace_expression)) {
+      expression <- NULL
+      next
+    }
+    metadata_table <- samples$data
+
+    # Resolve the grouping source before selecting samples for the fit.
+    if (!derived && is.null(group.by) && !fit_only) {
+      request <- .ps_qb_group_request(metadata_table, sample_column, tr)
+      group.by <- request$group.by
+      derived <- is.null(group.by)
+      if (derived) split_args <- request[setdiff(names(request), "group.by")]
+    }
+    if (derived && (!is.null(group.1) || !is.null(group.2) || !is.null(paired_by))) {
+      stop("Use independent samples for automatic High vs Low comparisons.", call. = FALSE)
+    }
+    if (!reuse && !derived) {
+      group_columns <- setdiff(names(metadata_table), sample_column)
+      if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
+      group.by <- tryCatch({
+        .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
+        group.by
+      }, ps_choice_error = function(e) {
+        .ps_qb_retry(e, tr, "retry_group", use_dialogs && length(group_columns) > 0L)
+        .ps_qb_select(tr, "group_title", group_columns)
+      })
+    }
+
+    if (ask_samples) {
+      fit_samples <- .ps_qb_fit_samples(metadata_table, group.by, tr, excluded)
+      excluded <- setdiff(union(excluded, sample_ids), fit_samples)
+    }
+    scope <- .ps_qb_sample_scope(
+      metadata_table, sample_ids, fit_samples, group.by, reuse, use_dialogs, tr
     )
+    sample_ids <- scope$ids
+    metadata_table <- scope$metadata
+
+    # Fully specified scripts can validate the comparison before fitting.
+    if (!use_dialogs && !fit_only && !derived) {
+      contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
+                                  group.2, group.1, paired_by, ask_pair = FALSE,
+                                  fitted_ids = sample_ids)
+    }
+    if (!is.null(split_args$phenotype)) {
+      traits <- metadata_table[rownames(metadata_table) %in% sample_ids, , drop = FALSE]
+      split_args$phenotype <- .ps_qb_trait_column(
+        traits, sample_column, split_args$phenotype, tr, use_dialogs
+      )
+    }
+    if (reuse) break
+    expression_data <- tryCatch(
+      .ps_qb_expression_matrix(matrix_file$data, matrix_file$data[[1L]], sample_ids, tr),
+      error = identity
+    )
+    matrix_file <- NULL
+    if (inherits(expression_data, "error")) {
+      .ps_qb_retry(expression_data, tr, "retry_input", use_dialogs)
+      expression <- NULL
+      next
+    }
+    units <- .ps_qb_units(
+      expression_data, if (ask_units) NULL else input_type,
+      if (ask_fractional) FALSE else allow_fractional_counts, tr, use_dialogs, ask_fractional
+    )
+    input_type <- units$input_type
+    allow_fractional_counts <- units$allow
 
     species_options <- c("human", "mouse")
     if (is.null(species)) species <- .ps_qb_select_value(tr, "species_title", species_options)
@@ -406,45 +446,47 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       .ps_qb_check_choice(gene_sets, presets, "gene_sets", tr)
     }
 
-    expression <- normalizePath(expression, winslash = "/", mustWork = TRUE)
-    output_dir <- .ps_qb_output_path(expression, output_dir, tr)
-    fit_rds <- file.path(output_dir, "ps_result.rds")
+    fit_dir <- .ps_qb_output_path(expression, output_dir, tr)
+    design <- .ps_qb_prepare_design(
+      expression_data, input_type, metadata_table, sample_column, group.by, split_args, tr, use_dialogs
+    )
+    prepared <- design$prepared
+    group.by <- design$group.by
+    split_args <- design$split_args
+    derived <- !is.null(split_args)
     fit_options <- list(
       expression = expression, metadata = metadata, sample_column = sample_column,
       group.by = group.by, fit_samples = sample_ids, input_type = input_type,
       species = species, gene_id_type = gene_id_type,
       allow_fractional_counts = allow_fractional_counts, language = language
     )
-    # Only observed design labels may guide filtering before a fit.
-    groups <- if (derived) rep("all", length(sample_ids)) else metadata_table[[group.by]]
-    if (input_type == "counts" && (anyNA(groups) || any(!nzchar(trimws(groups))))) {
-      stop(tr("fit_groups_missing"), call. = FALSE)
-    }
-    .ps_qb_progress(tr("processing"))
-    prepared <- .ps_qb_prepare_expression(expression_data, input_type, factor(groups), tr)
-    absent <- setdiff(split_args$gene, rownames(prepared$expression))
-    if (length(absent)) {
-      stop("Gene IDs absent from fitted expression: ", paste(absent, collapse = ", "), ".",
-           call. = FALSE)
-    }
     check_pathway <- NULL
     if (!fit_only && !is.null(pathway)) {
       check_pathway <- function(ids) .ps_qb_check_choice(pathway, ids, "pathway", tr)
     }
-    .ps_qb_progress(tr("fitting"))
-    psobj <- tryCatch(
-      suppressMessages(.ps_fap_fit_bulk(
-        prepared$expression, gene_sets, species, log = input_type != "log2",
-        gene_id_type = gene_id_type, dots = list(seed = 1, num_cores = 1),
-        check_pathway = check_pathway
-      )),
-      error = function(e) {
-        if (language == "zh" && !inherits(e, "ps_choice_error")) {
-          e$message <- tr("fit_failed", conditionMessage(e))
-        }
-        stop(e)
-      }
+    fitted <- .ps_qb_fit_with_ids(
+      prepared$expression, gene_sets, fit_options, check_pathway, tr, use_dialogs
     )
+    psobj <- fitted$fit
+    fit_options <- fitted$options
+    if (!inherits(psobj, "error")) {
+      output_dir <- fit_dir
+      fit_rds <- file.path(output_dir, "ps_result.rds")
+      break
+    }
+    reason <- conditionMessage(psobj)
+    if (language == "zh" && !inherits(psobj, "ps_choice_error")) {
+      psobj$message <- tr("fit_failed", reason)
+    }
+    if (!startsWith(reason, "No genes remain for Background_noncore ")) stop(psobj)
+    .ps_qb_retry(psobj, tr, "retry_fit", use_dialogs, paste(tr("background_needed"), reason, sep = "\n"))
+    species <- fit_options$species
+    gene_id_type <- fit_options$gene_id_type
+    expression <- NULL
+  }
+  if (!reuse && input_type == "counts") {
+    # NA means one filtering group. Older fits have no record of this choice.
+    psobj$provenance$count_filter_group <- if (is.null(group.by)) NA_character_ else group.by
   }
   if (!reuse && !is.null(psobj$gene_sets_source$nmf_exclusion_note)) {
     note <- if (language == "zh") {
@@ -453,8 +495,23 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     message(note)
   }
 
-  if (derived && !reuse) fit_options <- c(fit_options, split_args)
   original_meta <- metadata_table
+  split_error <- NULL
+  if (derived && !fit_only) {
+    # Validate the split before recording it. Confirmation still follows the save.
+    split <- tryCatch(
+      .ps_qb_resolve_split(psobj, original_meta, sample_column, split_args, tr, use_dialogs, reuse),
+      error = identity
+    )
+    if (inherits(split, "error")) {
+      split_error <- split
+    } else {
+      group.by <- split$group.by
+      split_args <- split$args
+      derived <- is.null(group.by)
+    }
+  }
+  if (derived && !reuse) fit_options <- c(fit_options, split_args)
   if (derived && fit_only) {
     metadata_table <- .ps_qb_split_fit(psobj, original_meta, split_args, tr, FALSE)
   }
@@ -464,7 +521,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     fit_options$plots <- character()
     fit_note <- tr("fit_saved", fit_rds)
     .ps_qb_write_output(output_dir, psobj, metadata_table, prepared, list(), fit_options,
-                        tr, message, character, FALSE, fit_note)
+                        tr, message, character, FALSE, fit_note, split_error)
     .ps_qb_progress(fit_note)
     .ps_qb_progress(tr("genes_summary", sum(prepared$filter$kept), nrow(psobj$analysis_expression)))
     metadata <- file.path(output_dir, "aligned_metadata.csv")
@@ -473,7 +530,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
 
   if (derived && !fit_only) {
-    metadata_table <- .ps_qb_split_fit(psobj, original_meta, split_args, tr, use_dialogs)
+    if (!is.null(split_error)) stop(split_error)
+    metadata_table <- split$metadata
+    .ps_qb_show_split(metadata_table, tr, use_dialogs)
     group.by <- "ps_group"
     group.1 <- "High"
     group.2 <- "Low"
@@ -501,9 +560,22 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                           pathway = NULL, plots = list(), fit_rds = fit_rds)))
   }
 
-  if (is.null(contrast)) {
-    contrast <- .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
-                                group.2, group.1, paired_by, ask_pair = !derived && missing(paired_by))
+  ask_pair <- !derived && missing(paired_by)
+  while (is.null(contrast)) {
+    choice <- tryCatch(
+      .ps_qb_contrast(metadata_table, sample_column, group.by, tr,
+                      group.2, group.1, paired_by, ask_pair),
+      error = identity
+    )
+    if (!inherits(choice, "error")) {
+      contrast <- choice
+      break
+    }
+    .ps_qb_retry(choice, tr, "retry_compare", use_dialogs)
+    metadata_table <- original_meta
+    group.by <- group.2 <- group.1 <- paired_by <- NULL
+    derived <- FALSE
+    ask_pair <- TRUE
   }
   group.by <- contrast$group.by
   group.1 <- contrast$group.1
@@ -551,6 +623,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     notes <<- c(notes, text)
     message(paste(text, collapse = "\n"))
   }
+  skipped <- character()
+  report_skip <- function(text) {
+    skipped <<- union(skipped, text)
+    report(text)
+  }
+  report(.ps_qb_filter_note(psobj, group.by, derived, tr))
   if (any(selection$plots %in% c("basic", "share"))) {
     stats <- .ps_qb_sample_test(tr, !is.null(paired_by), plot_fit, contrast_metadata,
                                 sample_test, sample_fdr, ask = use_dialogs && ask_test,
@@ -563,14 +641,14 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     report(tr("pair_plots"))
   }
   if (isTRUE(selection$pptx) && !requireNamespace("export", quietly = TRUE)) {
-    report(tr("no_export"))
+    report_skip(tr("no_export"))
     selection$pptx <- FALSE
   } else if (is.null(pptx) && !selection$pptx && !use_dialogs) {
     message(tr("export_optional"))
   }
 
   .ps_qb_progress(tr("rendering"))
-  effects <- .ps_qb_attempt("pathway_effects", tr, report, ps_pathway_plot(
+  effects <- .ps_qb_attempt("pathway_effects", tr, report_skip, ps_pathway_plot(
     plot_fit, contrast_metadata, group.by = group.by,
     group.2 = group.2, group.1 = group.1, paired_by = paired_by,
     diff_stat = "mean", test = "none", top_n = 8
@@ -595,7 +673,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   output <- .ps_qb_render_plots(
     plot_fit, contrast_metadata, effects, rerun_options, tr, report,
     full_fit = full_fit, full_meta = full_meta, gsea_ids = gsea_ids,
-    gsea_gene_sets = gsea_gene_sets
+    gsea_gene_sets = gsea_gene_sets, report_skip = report_skip
   )
   rerun_options$gsea_module <- output$gsea_module
   rerun_options$gsea_gene_sets <- output$gsea_gene_sets
@@ -617,7 +695,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     saved_metadata <- metadata_table
   }
   .ps_qb_write_output(output_dir, saved_fit, saved_metadata, prepared, output, rerun_options,
-                      tr, report, function() notes, summary_file, fit_note)
+                      tr, report_skip, function() notes, summary_file, fit_note)
+  if (ask_plots && length(skipped)) {
+    summary <- c(utils::head(skipped, 3L), tr("results", output_dir), "output_summary.txt")
+    .ps_qb_prompt(tr, paste(summary, collapse = "\n"))
+  }
   .ps_qb_progress(fit_note)
   .ps_qb_progress(tr("results", output_dir))
   n_ref <- sum(contrast_metadata[[group.by]] == group.2)
@@ -642,15 +724,94 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 }
 
 ###########################################################
+############## Correcting dialog selections ###############
+###########################################################
+
+.ps_qb_group_error <- function(e, tr, echo = FALSE, prefix = NULL) {
+  if (!is.null(e$split_key)) e$message <- do.call(tr, c(list(e$split_key), e$values))
+  if (!is.null(e$missing_ids)) {
+    e <- .ps_qb_id_error(.ps_qb_id_text(tr, e$missing_key, e$missing_ids))
+  }
+  if (!is.null(e$dialog)) {
+    .ps_qb_progress(.ps_qb_console_text(paste(c(prefix, e$console), collapse = "\n")))
+    return(paste(c(prefix, e$dialog, tr("ids_console")), collapse = "\n"))
+  }
+  reason <- paste(c(prefix, conditionMessage(e)), collapse = "\n")
+  if (echo) .ps_qb_progress(reason)
+  reason
+}
+
+.ps_qb_retry <- function(e, tr, key, ask, reason = .ps_qb_group_error(e, tr)) {
+  if (!ask || conditionMessage(e) %in% c(tr("cancelled"), tr("file_cancelled"))) stop(e)
+  force(reason)
+  if (!.ps_qb_prompt(tr, paste(reason, tr(key), sep = "\n\n"), retry = TRUE)) stop(e)
+}
+
+.ps_qb_input_file <- function(path, title, tr, ask, read) {
+  repeat {
+    if (is.null(path)) path <- .ps_qb_choose_file(tr, title)
+    data <- tryCatch(read(path), error = identity)
+    if (!inherits(data, "error")) {
+      return(list(path = normalizePath(path, winslash = "/", mustWork = TRUE), data = data))
+    }
+    .ps_qb_retry(data, tr, "retry_input", ask)
+    path <- NULL
+  }
+}
+
+.ps_qb_sample_table <- function(path, column, ids, reuse, tr, language, ask) {
+  read <- function(file) {
+    meta <- .ps_qb_read_table(file, "metadata", tr, language)
+    .ps_qb_validate_ids(names(meta), "metadata_headers", tr)
+    meta
+  }
+  file <- .ps_qb_input_file(path, "metadata_title", tr, ask, read)
+  repeat {
+    meta <- file$data
+    if (is.null(column)) column <- .ps_qb_sample_column(meta, ids, reuse, tr)
+    aligned <- tryCatch({
+      .ps_qb_check_choice(column, names(meta), "sample_column", tr)
+      table <- .ps_qb_metadata_na(meta, file$path, column, tr)
+      table <- .ps_qb_align_metadata(table, column, ids, tr, reuse)
+      if (ask && reuse && !any(ids %in% rownames(table))) {
+        .ps_qb_stop_ids(.ps_qb_id_text(tr, "fit_unknown_ids", rownames(table)))
+      }
+      table
+    }, error = identity)
+    if (!inherits(aligned, "error")) {
+      return(list(path = file$path, column = column, data = aligned))
+    }
+    if (!ask) stop(aligned)
+    # Keep the file when another column can identify the samples.
+    matches <- function(x) {
+      valid <- !anyNA(x) && !anyDuplicated(x) && all(nzchar(trimws(x)))
+      valid && if (reuse) any(ids %in% x) else setequal(ids, x)
+    }
+    alternatives <- setdiff(names(meta), column)
+    if (any(vapply(meta[alternatives], matches, logical(1)))) {
+      .ps_qb_retry(aligned, tr, "retry_column", ask)
+      column <- .ps_qb_select(tr, "sample_title", names(meta))
+    } else {
+      .ps_qb_retry(aligned, tr, "retry_input", ask)
+      if (!reuse && startsWith(conditionMessage(aligned), tr("missing_sample"))) {
+        choices <- c("metadata_title", "expression_title")
+        if (.ps_qb_select_value(tr, "missing_sample", choices) == "expression_title") {
+          return(list(path = file$path, column = column, replace_expression = TRUE))
+        }
+      }
+      file <- .ps_qb_input_file(NULL, "metadata_title", tr, ask, read)
+      column <- NULL
+    }
+  }
+}
+
+###########################################################
 ############## Sample selection and grouping ##############
 ###########################################################
 
 .ps_qb_sample_scope <- function(meta, ids, fit_samples, group.by, reuse, use_dialogs, tr) {
   if (!reuse) {
-    if (use_dialogs && is.null(fit_samples)) {
-      fit_samples <- .ps_qb_fit_samples(meta, group.by, tr)
-    }
-    ids <- .ps_qb_fit_ids(ids, fit_samples, tr)
+    ids <- .ps_qb_fit_ids(ids, fit_samples, tr, use_dialogs)
     return(list(ids = ids, metadata = meta[ids, , drop = FALSE]))
   }
 
@@ -664,8 +825,105 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   list(ids = ids, metadata = meta)
 }
 
+.ps_qb_trait_column <- function(meta, sample_column, phenotype, tr, ask) {
+  error <- tryCatch({
+    if (identical(phenotype, sample_column)) .ps_gb_stop("split_id_column")
+    .ps_gb_phenotype(meta, phenotype)
+    return(phenotype)
+  }, error = identity)
+  if (!ask) stop(error)
+  columns <- .ps_qb_numeric_columns(meta, setdiff(names(meta), sample_column))
+  if (!length(columns)) stop(.ps_qb_group_error(error, tr), call. = FALSE)
+  .ps_qb_retry(error, tr, "split_retry_column", ask)
+  .ps_qb_select(tr, "split_column", columns)
+}
+
+.ps_qb_label_error <- function(meta, column, tr, counts = FALSE) {
+  raw <- .ps_iu_as_id(meta[[column]])
+  labels <- .ps_iu_trim_id(raw)
+  missing <- is.na(labels) | !nzchar(labels)
+  if (counts && any(missing)) {
+    ids <- rownames(meta)[missing]
+    error <- .ps_qb_id_error(.ps_qb_id_text(tr, "fit_groups_missing", ids, column))
+    error$retry_text <- .ps_qb_id_text(tr, "missing_group_dialog", ids, column)
+    return(error)
+  }
+  # Compare distinct spellings without changing any labels.
+  spellings <- labels[!missing & !duplicated(raw)]
+  ambiguous <- spellings[duplicated(spellings)]
+  if (!length(ambiguous)) return(NULL)
+  ids <- rownames(meta)[labels %in% ambiguous & raw != labels]
+  .ps_qb_id_error(.ps_qb_id_text(tr, "group_spaces", ids, column))
+}
+
+.ps_qb_fit_group <- function(meta, sample_column, group.by, tr, ask, counts) {
+  error <- .ps_qb_label_error(meta, group.by, tr, counts)
+  if (is.null(error)) return(group.by)
+  if (!ask) stop(error)
+  columns <- setdiff(names(meta), c(sample_column, group.by))
+  valid <- \(column) is.null(.ps_qb_label_error(meta, column, tr, counts))
+  choices <- columns[vapply(columns, valid, logical(1))]
+  if (!length(choices)) {
+    .ps_qb_group_error(error, tr)
+    stop(error)
+  }
+  shown <- if (is.null(error$retry_text)) error else .ps_qb_id_error(error$retry_text)
+  .ps_qb_retry(error, tr, "retry_group_column", ask, .ps_qb_group_error(shown, tr))
+  .ps_qb_select(tr, "group_title", choices)
+}
+
+.ps_qb_filter_note <- function(fit, column, derived, tr) {
+  original <- fit$provenance$count_filter_group
+  if (is.null(original) || (is.na(original) && derived)) return(NULL)
+  if (is.na(original)) return(tr("filter_all", column))
+  if (derived) return(tr("filter_split", original))
+  if (original != column) tr("filter_changed", original, column)
+}
+
+.ps_qb_prepare_design <- function(expression, input_type, meta, sample_column, group.by,
+                                  split_args, tr, ask) {
+  prepared <- NULL
+  repeat {
+    # Only observed labels guide count filtering. A corrected gene uses the same matrix.
+    if (is.null(prepared) || !is.null(group.by)) {
+      if (!is.null(group.by)) {
+        group.by <- .ps_qb_fit_group(meta, sample_column, group.by, tr, ask, input_type == "counts")
+      }
+      groups <- if (is.null(group.by)) rep("all", nrow(meta)) else meta[[group.by]]
+      .ps_qb_progress(tr("processing"))
+      prepared <- .ps_qb_prepare_expression(expression, input_type, factor(groups), tr)
+    }
+    absent <- setdiff(split_args$gene, rownames(prepared$expression))
+    if (!length(absent)) {
+      return(list(prepared = prepared, group.by = group.by, split_args = split_args))
+    }
+    .ps_qb_retry(.ps_gb_missing_error(absent, "missing_genes"), tr, "retry_group", ask)
+    request <- .ps_qb_group_request(meta, sample_column, tr)
+    group.by <- request$group.by
+    split_args <- if (is.null(group.by)) request[setdiff(names(request), "group.by")]
+  }
+}
+
+.ps_qb_resolve_split <- function(fit, meta, sample_column, args, tr, ask, reuse) {
+  repeat {
+    grouped <- tryCatch(do.call(ps_group_bulk, c(list(fit = fit, metadata = meta), args)),
+                        error = identity)
+    if (!inherits(grouped, "error")) return(list(metadata = grouped, args = args))
+    .ps_qb_retry(grouped, tr, "retry_group", ask)
+    # A new counts fit used one filtering group. Replay must retain this design.
+    request <- .ps_qb_group_request(meta, sample_column, tr, derived_only = !reuse)
+    if (!is.null(request$group.by)) return(list(group.by = request$group.by))
+    args <- request[setdiff(names(request), "group.by")]
+  }
+}
+
 .ps_qb_split_fit <- function(fit, metadata, args, tr, ask) {
   grouped <- do.call(ps_group_bulk, c(list(fit = fit, metadata = metadata), args))
+  .ps_qb_show_split(grouped, tr, ask)
+  grouped
+}
+
+.ps_qb_show_split <- function(grouped, tr, ask) {
   spec <- attr(grouped, "ps_grouping")
   n <- table(factor(grouped$ps_group, levels = c("High", "Low")), useNA = "always")
   high <- if (spec$method == "quartiles") ">=" else ">"
@@ -676,7 +934,6 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
                    format(spec$lower, digits = 7), high, format(spec$upper, digits = 7),
                    n[1L], n[2L], tr("other_samples", n[3L]))
   if (ask) .ps_qb_confirm_split(tr, label) else message(label)
-  grouped
 }
 
 .ps_qb_split_table <- function(meta) {
@@ -690,7 +947,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   result
 }
 
-.ps_qb_fit_ids <- function(samples, fit_samples, tr) {
+.ps_qb_fit_ids <- function(samples, fit_samples, tr, ask = FALSE) {
   if (is.null(fit_samples)) return(samples)
   if (!is.character(fit_samples) || !length(fit_samples) || anyNA(fit_samples) ||
       any(!nzchar(trimws(fit_samples))) || anyDuplicated(fit_samples)) {
@@ -698,17 +955,26 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   }
   unknown <- setdiff(fit_samples, samples)
   if (length(unknown)) {
-    stop(tr("fit_samples_unknown", paste(unknown, collapse = ", ")), call. = FALSE)
+    error <- .ps_qb_id_error(.ps_qb_id_text(tr, "fit_samples_unknown", unknown))
+    if (ask && !is.null(error$dialog)) {
+      reason <- .ps_qb_group_error(error, tr)
+      .ps_qb_prompt(tr, reason)
+    }
+    stop(error)
   }
   samples[samples %in% fit_samples]
 }
 
 .ps_qb_contrast <- function(meta, sample_column, group.by, tr, group.2 = NULL,
-                            group.1 = NULL, paired_by = NULL, ask_pair = TRUE) {
+                            group.1 = NULL, paired_by = NULL, ask_pair = TRUE,
+                            fitted_ids = rownames(meta)) {
   group_columns <- setdiff(names(meta), sample_column)
   if (is.null(group.by)) group.by <- .ps_qb_select(tr, "group_title", group_columns)
   .ps_qb_check_choice(group.by, group_columns, "group.by", tr)
-  available_groups <- unique(meta[[group.by]])
+  fitted <- meta[rownames(meta) %in% fitted_ids, , drop = FALSE]
+  problem <- .ps_qb_label_error(fitted, group.by, tr)
+  if (!is.null(problem)) stop(problem)
+  available_groups <- unique(.ps_iu_as_id(meta[[group.by]]))
   available_groups <- available_groups[!is.na(available_groups) & nzchar(trimws(available_groups))]
   if (length(available_groups) < 2L) stop(tr("groups_small"), call. = FALSE)
   if (is.null(group.2)) {
@@ -787,7 +1053,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   .ps_qb_validate_ids(ids, "metadata_ids", tr)
   unknown <- setdiff(ids, sample_ids)
   if (length(unknown)) {
-    stop(tr("fit_unknown_ids", paste(unknown, collapse = ", ")), call. = FALSE)
+    .ps_qb_stop_ids(.ps_qb_id_text(tr, "fit_unknown_ids", unknown))
   }
   keep <- sample_ids[sample_ids %in% ids]
   aligned <- metadata_table[match(keep, ids), , drop = FALSE]
@@ -848,6 +1114,14 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 ############## Input files and sample IDs ##############
 ########################################################
 
+.ps_qb_separator <- function(path) {
+  ext <- tolower(tools::file_ext(path))
+  if (ext == "csv") return(",")
+  if (ext == "tsv") return("\t")
+  header <- readLines(path, n = 1L, warn = FALSE)
+  if (length(header) && !grepl("\t", header, fixed = TRUE, useBytes = TRUE)) "," else "\t"
+}
+
 .ps_qb_read_table <- function(path, kind, tr, language) {
   label <- tr(kind)
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
@@ -875,9 +1149,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   # Mark bytes as UTF-8 without converting the connection. Conversion can
   # return just the rows before a bad byte, which can look like a valid subset.
   table <- tryCatch({
-    header <- if (ext == "txt") readLines(path, n = 1L, warn = FALSE)
-    comma_txt <- length(header) && !grepl("\t", header, fixed = TRUE, useBytes = TRUE)
-    sep <- if (ext == "csv" || comma_txt) "," else "\t"
+    sep <- .ps_qb_separator(path)
     withCallingHandlers(
       utils::read.table(path, header = TRUE, sep = sep, quote = "\"",
                         row.names = NULL, colClasses = "character", check.names = FALSE,
@@ -895,11 +1167,88 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   table
 }
 
+.ps_qb_metadata_na <- function(meta, path, sample_column, tr) {
+  # read.table drops quotes. Match just the NA fields in file order, skipping
+  # quoted text even when it contains separators, doubled quotes or newlines.
+  hits <- which(t(meta) == "NA", arr.ind = TRUE)
+  if (!nrow(hits)) return(meta)
+  sep <- .ps_qb_separator(path)
+  text <- paste(c("", readLines(path, warn = FALSE, encoding = "UTF-8"), ""), collapse = "\n")
+  pattern <- paste0('(?<=[', sep, '\n])(?:NA|"NA")(?=[', sep, '\n])|"[^"]*"(*SKIP)(*F)')
+  fields <- gregexpr(pattern, text, perl = TRUE)[[1L]]
+  header <- sum(names(meta) == "NA")
+  if (fields[1L] < 0L || length(fields) != header + nrow(hits)) {
+    stop(tr("ambiguous_na"), call. = FALSE)
+  }
+  bare <- attr(fields, "match.length")[header + seq_len(nrow(hits))] == 2L
+  missing <- bare & hits[, 1L] != match(sample_column, names(meta))
+  meta[hits[missing, 2:1, drop = FALSE]] <- NA_character_
+  meta
+}
+
+######################################################
+############## Long lists in dialogs #################
+######################################################
+
+.ps_qb_console_text <- function(text) {
+  width <- getOption("width") - 2L
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  wide <- nchar(lines, type = "width") > width
+  # An individual ID can be wider than the console.
+  for (i in which(wide)) {
+    chars <- strsplit(lines[i], "", fixed = TRUE)[[1L]]
+    columns <- cumsum(nchar(chars, type = "width"))
+    rows <- (columns - 1L) %/% (width - 1L)
+    starts <- c(FALSE, diff(rows) > 0L)
+    chars[starts] <- paste0("\n", chars[starts])
+    lines[i] <- paste(chars, collapse = "")
+  }
+  paste(lines, collapse = "\n")
+}
+
+.ps_qb_id_text <- function(tr, key, ids, ..., wrap = FALSE) {
+  if (!length(ids) && key != "choice_invalid") return("")
+  format_ids <- function(value) {
+    if (key == "fit_groups_missing") return(tr(key, value, ...))
+    tr(key, ..., value)
+  }
+  text <- paste(ids, collapse = ", ")
+  dialog <- text
+  if (length(ids) > 10L || nchar(text) > 220L) {
+    shown <- utils::head(ids, 10L)
+    long <- nchar(shown) > 20L
+    shown[long] <- paste0(substr(shown[long], 1L, 17L), "...")
+    dialog <- tr("id_examples", length(ids), paste(shown, collapse = ", "))
+  } else if (!wrap) {
+    return(format_ids(text))
+  }
+
+  # Break between IDs before joining them. An ID can contain commas and spaces.
+  size <- max(nchar(ids, type = "width")) + 2L
+  per_line <- max(1L, (getOption("width") - 2L) %/% size)
+  starts <- (seq_along(ids) - 1L) %% per_line == 0L
+  ids[starts] <- paste0("\n", ids[starts])
+  console <- paste(ids, collapse = ", ")
+  format_ids(c(text, dialog, console))
+}
+
+.ps_qb_id_error <- function(text, error = simpleError(text[[1L]])) {
+  if (length(text) > 1L && text[[1L]] != text[[2L]]) {
+    error$dialog <- text[[2L]]
+    error$console <- text[[3L]]
+  }
+  error
+}
+
+.ps_qb_stop_ids <- function(text, error = simpleError(text[[1L]])) {
+  stop(.ps_qb_id_error(text, error))
+}
+
 .ps_qb_validate_ids <- function(x, label, tr) {
   if (anyNA(x) || any(!nzchar(trimws(x)))) stop(tr("id_blank", tr(label)), call. = FALSE)
   duplicates <- unique(x[duplicated(x)])
   if (length(duplicates)) {
-    stop(tr("id_duplicate", tr(label), paste(duplicates, collapse = ", ")), call. = FALSE)
+    .ps_qb_stop_ids(.ps_qb_id_text(tr, "id_duplicate", duplicates, tr(label)))
   }
 }
 
@@ -936,12 +1285,11 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   missing_metadata <- setdiff(samples, ids)
   missing_expression <- setdiff(ids, samples)
   if (length(missing_metadata) || length(missing_expression)) {
-    stop(tr("missing_sample"),
-         if (length(missing_metadata))
-           tr("missing_from_metadata", paste(missing_metadata, collapse = ", ")),
-         if (length(missing_expression))
-           tr("missing_from_expression", paste(missing_expression, collapse = ", ")),
-         call. = FALSE)
+    .ps_qb_stop_ids(paste0(
+      tr("missing_sample"),
+      .ps_qb_id_text(tr, "missing_from_metadata", missing_metadata, wrap = TRUE),
+      .ps_qb_id_text(tr, "missing_from_expression", missing_expression, wrap = TRUE)
+    ))
   }
   meta <- meta[match(samples, ids), , drop = FALSE]
   rownames(meta) <- samples
@@ -950,14 +1298,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 .ps_qb_comparison <- function(meta, group_column, reference, comparison, paired_by, tr) {
   contrast_levels <- c(reference, comparison)
-  selected <- meta[[group_column]] %in% contrast_levels
+  selected <- .ps_iu_as_id(meta[[group_column]]) %in% contrast_levels
   if (any(!selected) && is.null(attr(meta, "ps_grouping"))) {
     message(tr("other_samples", sum(!selected)))
   }
   meta <- meta[selected, , drop = FALSE]
-  groups <- factor(meta[[group_column]], levels = contrast_levels)
-
   if (is.null(paired_by)) {
+    groups <- factor(meta[[group_column]], levels = contrast_levels)
     if (any(table(groups) < 2L)) {
       stop(tr("independent_small"), call. = FALSE)
     }
@@ -972,20 +1319,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     return(meta)
   }
 
-  pairs <- meta[[paired_by]]
-  has_pair_id <- .ps_iu_check_pair_ids(pairs, tr)
-  pair_table <- table(pairs[has_pair_id], groups[has_pair_id])
-  if (any(pair_table > 1L)) {
-    repeated_pairs <- rownames(pair_table)[rowSums(pair_table > 1L) > 0L]
-    stop(tr("pair_repeated", paste(repeated_pairs, collapse = ", ")), call. = FALSE)
+  pairs <- .ps_iu_complete_pairs(meta, group_column, reference, comparison, paired_by, tr)
+  if (length(pairs$units) < 4L) stop(tr("pairs_small"), call. = FALSE)
+  if (nrow(pairs$excluded)) {
+    message(tr("incomplete_samples", paste(pairs$excluded$unit_id, collapse = ", ")))
   }
-  complete_pairs <- rownames(pair_table)[rowSums(pair_table == 1L) == 2L]
-  if (length(complete_pairs) < 2L) stop(tr("pairs_small"), call. = FALSE)
-  keep <- has_pair_id & pairs %in% complete_pairs
-  if (any(!keep)) {
-    message(tr("incomplete_samples", paste(rownames(meta)[!keep], collapse = ", ")))
-  }
-  meta[keep, , drop = FALSE]
+  meta[pairs$units, , drop = FALSE]
 }
 
 .ps_qb_output_path <- function(expression, output_dir, tr, prefix = "PS_results_") {
@@ -1017,8 +1356,9 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 ################################################################
 
 .ps_qb_expression_matrix <- function(table, genes, retained_ids, tr) {
-  # Validate only the samples selected for fitting.
-  expression <- as.matrix(table[, retained_ids, drop = FALSE])
+  # The gene ID header can also be a sample name.
+  columns <- match(retained_ids, names(table)[-1L]) + 1L
+  expression <- as.matrix(table[, columns, drop = FALSE])
   suppressWarnings(storage.mode(expression) <- "double")
   invalid <- which(!is.finite(expression) | expression < 0, arr.ind = TRUE)
   if (nrow(invalid)) {
@@ -1029,20 +1369,59 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   expression
 }
 
-.ps_qb_fractional_counts <- function(expression, input_type, allow, tr, ask) {
+.ps_qb_units <- function(expression, input_type, allow, tr, ask, ask_fractional) {
   if (!is.logical(allow) || length(allow) != 1L || is.na(allow)) {
     stop(tr("fractional_argument"), call. = FALSE)
   }
-  if (input_type != "counts") return(allow)
-  fractional <- any(abs(expression - round(expression)) > sqrt(.Machine$double.eps))
-  if (!fractional || allow) return(allow)
-
-  if (ask) {
-    message(tr("fractional_detected"))
-    allow <- .ps_qb_select_value(tr, "fractional_title", c("no", "yes"), "no") == "yes"
+  types <- c("counts", "cpm_tpm", "log2")
+  repeat {
+    if (is.null(input_type)) input_type <- .ps_qb_select_value(tr, "units_title", types)
+    .ps_qb_check_choice(input_type, types, "input_type", tr)
+    issue <- switch(input_type,
+      counts = if (!allow && any(abs(expression - round(expression)) > sqrt(.Machine$double.eps))) {
+        "fractional_title"
+      },
+      log2 = if (max(expression) > 20) "large_log2",
+      cpm_tpm = if (all(expression == trunc(expression))) "integer_cpm"
+    )
+    if (is.null(issue)) break
+    if (issue == "fractional_title") {
+      if (!ask_fractional) stop(tr("fractional_declined"), call. = FALSE)
+      message(tr("fractional_detected"))
+      allow <- .ps_qb_select_value(tr, issue, c("no", "yes"), "no") == "yes"
+      if (allow) break
+    } else if (!ask) {
+      warning(tr(issue), call. = FALSE)
+      break
+    } else if (.ps_qb_select_value(tr, issue, c("keep_units", "change_units")) == "keep_units") {
+      break
+    }
+    input_type <- NULL
   }
-  if (!allow) stop(tr("fractional_declined"), call. = FALSE)
-  allow
+  list(input_type = input_type, allow = allow)
+}
+
+.ps_qb_fit_with_ids <- function(expression, gene_sets, options, check_pathway, tr, ask) {
+  repeat {
+    .ps_qb_progress(tr("fitting"))
+    fit <- tryCatch(
+      suppressMessages(.ps_fap_fit_bulk(
+        expression, gene_sets, options$species, log = options$input_type != "log2",
+        gene_id_type = options$gene_id_type, dots = list(seed = 1, num_cores = 1),
+        check_pathway = check_pathway
+      )),
+      error = identity
+    )
+    if (!ask || !inherits(fit, "ps_gene_match_error")) break
+    message(conditionMessage(fit))
+    field <- .ps_qb_select_value(tr, "retry_dictionary", c("species_title", "id_title"))
+    if (field == "species_title") {
+      options$species <- .ps_qb_select_value(tr, field, c("human", "mouse"))
+    } else {
+      options$gene_id_type <- .ps_qb_select_value(tr, field, c("symbol", "ensembl"))
+    }
+  }
+  list(fit = fit, options = options)
 }
 
 .ps_tmm <- function(dge) {
@@ -1118,7 +1497,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 
 .ps_qb_render_plots <- function(psobj, metadata, effects, options, tr, report,
                                 full_fit = psobj, full_meta = metadata, gsea_ids = NULL,
-                                gsea_gene_sets = "fitted") {
+                                gsea_gene_sets = "fitted", report_skip = report) {
   group.by <- options$group.by
   group.1 <- options$group.1
   group.2 <- options$group.2
@@ -1130,12 +1509,12 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   output <- list(plots = list(), sizes = list(), tables = list(), objects = list())
   markers <- NULL
   if ("basic" %in% options$plots) {
-    samples <- .ps_qb_attempt("pathway_samples", tr, report, ps_pathway_plot(
+    samples <- .ps_qb_attempt("pathway_samples", tr, report_skip, ps_pathway_plot(
       psobj, metadata, group.by = group.by,
       group.2 = group.2, group.1 = group.1, paired_by = paired_by, pathways = pathway,
       type = "delta", plot_type = "boxplot", test = test, use_fdr = fdr
     ))
-    member_genes <- .ps_qb_attempt("pathway_genes", tr, report, {
+    member_genes <- .ps_qb_attempt("pathway_genes", tr, report_skip, {
       markers <- .ps_qb_markers(psobj, metadata, group.by, group.1, group.2,
                                 paired_by, pathway, test)
       ps_gene_plot(markers, pathway = pathway, type = "boxplot",
@@ -1158,7 +1537,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   contrasts <- attr(effects, "ps_data", exact = TRUE)
   pair_keys <- intersect(options$plots, c("correlation", "ecdf"))
   if (length(pair_keys)) {
-    correlations <- .ps_qb_attempt(paste(pair_keys, collapse = ", "), tr, report, {
+    correlations <- .ps_qb_attempt(paste(pair_keys, collapse = ", "), tr, report_skip, {
       activity <- psobj$analysis_activity[, ps_pathways(psobj, "known"), drop = FALSE]
       input <- .ps_pcor_correlation_input(activity, NULL, NULL, "pearson", "pairwise.complete.obs", 3L)
       values <- .ps_pcor_pathway_correlations(input, 3L)
@@ -1182,7 +1561,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       output$gsea_gene_sets <- gsea_gene_sets
     }
     .ps_qb_progress(tr("exporting", key))
-    item <- .ps_qb_attempt(key, tr, report, {
+    item <- .ps_qb_attempt(key, tr, report_skip, {
       if (key %in% pair_keys) {
         .ps_qb_correlation(correlations, contrasts, key, language == "zh")
       } else if (key %in% c("cc", "cc_rank")) {
@@ -1199,8 +1578,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
       }
     })
     if (is.null(item)) next
-    report(item$notes)
-    if (!length(item$plots) && !length(item$notes)) report(tr("skipped", key, tr("no_plot")))
+    if (length(item$plots)) {
+      report(item$notes)
+    } else if (length(item$notes)) {
+      report_skip(item$notes)
+    } else {
+      report_skip(tr("skipped", key, tr("no_plot")))
+    }
     for (field in names(output)) {
       if (!length(item[[field]])) next
       output[[field]] <- c(output[[field]], item[[field]])
@@ -1627,7 +2011,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   sample_ids <- names(samples$delta_sample)
   sample_table <- data.frame(
     sample_id = sample_ids,
-    group = as.character(metadata[sample_ids, group.by]),
+    group = .ps_iu_as_id(metadata[sample_ids, group.by]),
     kappa_sample = unname(samples$delta_sample),
     contrast_weight = unname(result$contrast_weights[sample_ids]),
     stringsAsFactors = FALSE
@@ -1905,7 +2289,7 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
 }
 
 .ps_qb_write_output <- function(output_dir, psobj, aligned, prepared, output, options,
-                                tr, report, get_notes, summary_file, fit_note) {
+                                tr, report, get_notes, summary_file, fit_note, split_error = NULL) {
   stage <- tempfile(".PS_results_", tmpdir = dirname(output_dir))
   if (!dir.create(stage, showWarnings = FALSE)) {
     stop(tr("output_stage_failed", output_dir), call. = FALSE)
@@ -1913,8 +2297,13 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   csv <- function(x, name) utils::write.csv(x, file.path(stage, paste0(name, ".csv")),
                                            row.names = FALSE, fileEncoding = "UTF-8")
+  # Keep fitted component names intact and use the same ID header in both files.
+  components <- colnames(psobj$analysis_activity)
+  id_header <- make.unique(c(components, "sample_id"))[length(components) + 1L]
   sample_table <- function(x) {
-    data.frame(sample_id = rownames(x), x, row.names = NULL, check.names = FALSE)
+    tab <- data.frame(sample_id = rownames(x), x, row.names = NULL, check.names = FALSE)
+    names(tab)[1L] <- id_header
+    tab
   }
   if (!is.null(prepared)) {
     saveRDS(psobj, file.path(stage, "ps_result.rds"))
@@ -1976,9 +2365,15 @@ ps_quick_bulk <- function(expression = NULL, metadata = NULL, sample_column = NU
     sets_path <- file.path(output_dir, "gene_sets_used.rds")
     record <- c(record, paste0("choices$gene_sets <- readRDS(", deparse1(sets_path), ")"))
   }
-  record <- c(record, "do.call(PathwaySpectra::ps_quick_bulk, choices)")
-  writeLines(enc2utf8(record), file.path(stage, "run_record.R"), useBytes = TRUE)
-  if (summary_file || length(get_notes())) {
+  if (is.null(split_error)) {
+    record <- c(record, "do.call(PathwaySpectra::ps_quick_bulk, choices)")
+    writeLines(enc2utf8(record), file.path(stage, "run_record.R"), useBytes = TRUE)
+  }
+  if (!is.null(split_error)) {
+    # Keep the fit and a plain-text record, without an executable invalid split.
+    summary <- c(fit_note, conditionMessage(split_error), "", deparse(options))
+    writeLines(enc2utf8(summary), file.path(stage, "output_summary.txt"), useBytes = TRUE)
+  } else if (summary_file || length(get_notes())) {
     summary <- c(fit_note, tr("results", output_dir),
                  tr("requested", paste(options$plots, collapse = ", ")),
                  tr("target", options$pathway), get_notes(),

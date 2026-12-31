@@ -2,6 +2,42 @@ test_that("condition cost matches the reference point estimate", {
   expect_equal(small_condition_cost()$delta_point, 2, tolerance = 1e-10)
 })
 
+test_that("condition cost requires unambiguous role columns before solving or reporting", {
+  D <- diag(2)
+  dimnames(D) <- list(c("g1", "g2"), c("A", "B"))
+  X <- matrix(2:5, 2L, dimnames = list(rownames(D), c("s1", "s2")))
+  input <- list(complete_component_domain = TRUE, dictionary_matrix = D,
+                solver_expression = X, input_scale = "test")
+  solve_cost <- function(roles) {
+    input$component_roles <- roles
+    ps_condition_cost(input, "A", c(s1 = -1, s2 = 1))
+  }
+  roles <- data.frame(component = c("B", "A"), role = c("unknown", "known"), fitted = TRUE)
+  cost <- solve_cost(roles)
+  get_known <- function(x) ps_condition_pathway(x, view = "absolute", exclude_target = FALSE, roles = "known")
+  known <- get_known(cost)
+  expect_identical(known$component, "A")
+  expect_equal(known$effect, -2, tolerance = 1e-10)
+  expect_equal(cost$delta_point, 2, tolerance = 1e-10)
+  for (name in names(roles)) {
+    bad <- roles
+    bad$extra <- if (name == "fitted") !bad$fitted else rev(bad[[name]])
+    names(bad)[4L] <- name
+    message <- paste0("Duplicate component_roles column name: ", name, ".")
+    expect_identical(tryCatch(solve_cost(bad), error = conditionMessage), message)
+    expect_identical(tryCatch(solve_cost(as.list(bad)), error = conditionMessage), message)
+    cost$provenance$component_roles <- bad
+    expect_identical(tryCatch(ps_condition_pathway(cost), error = conditionMessage), message)
+    single <- roles
+    single[[name]] <- matrix(roles[[name]], ncol = 1L)
+    expect_identical(get_known(solve_cost(single)), known)
+    bad <- roles
+    bad[[name]] <- cbind(roles[[name]], rev(roles[[name]]))
+    expect_identical(tryCatch(solve_cost(bad), error = conditionMessage),
+                     "Each component_roles field must have one value per row.")
+  }
+})
+
 test_that("condition cost identifies malformed dictionaries and expression inputs", {
   D <- diag(2)
   dimnames(D) <- list(c("g1", "g2"), c("A", "B"))

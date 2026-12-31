@@ -79,6 +79,12 @@
 #' Constant coordinates, too few Known programs eligible for the market fit,
 #' and failed market fits can also prevent a baseline. Inspect the baseline
 #' table and diagnostic QC attached to the error.
+#'
+#' Each deletion applies the same support rule to the target's refitted
+#' coefficients. The table records the positive count (`n_nonzero_without_gene`),
+#' total units, threshold, and support status. Rows marked `too_sparse` retain
+#' the observed coordinates but have no market expectation, alpha, quadrant, or
+#' change in alpha. They are omitted from the plot.
 #' @export
 #' @examples
 #' # Simulated expression for fitting the reference.
@@ -204,6 +210,9 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
       dShare_without_gene = NA_real_, dStrength_without_gene = NA_real_,
       load_adjustment_status_without_gene = NA_character_,
       n_load_fit_without_gene = NA_integer_,
+      n_units_without_gene = NA_integer_, n_nonzero_without_gene = NA_integer_,
+      sparse_threshold_without_gene = NA_real_, sparse_pass_without_gene = NA,
+      sparse_status_without_gene = NA_character_,
       market_expected_without_gene = NA_real_, alpha_without_gene = NA_real_,
       alpha_quadrant_without_gene = NA_character_,
       delta_alpha = NA_real_, status = "gene_not_in_dictionary", error_message = NA_character_,
@@ -239,6 +248,15 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
     out$dStrength_without_gene <- dc$dStrength
     out$load_adjustment_status_without_gene <- dc$load_adjustment_status
     out$n_load_fit_without_gene <- dc$n_load_fit
+    out$n_units_without_gene <- dc$n_units
+    out$n_nonzero_without_gene <- dc$n_nonzero
+    out$sparse_threshold_without_gene <- dc$sparse_threshold
+    out$sparse_pass_without_gene <- dc$sparse_pass
+    out$sparse_status_without_gene <- dc$sparse_status
+    if (!isTRUE(dc$sparse_pass)) {
+      out$status <- dc$sparse_status
+      return(out)
+    }
     if (!is.finite(dc$dShare) || !is.finite(dc$dStrength)) {
       out$status <- "target_coordinates_not_evaluable"
       return(out)
@@ -263,7 +281,7 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
   if (!is.null(de_result)) tab <- .ps_ags_add_gene_contrast(tab, de_result)
   unit_meta <- .ps_ph_metadata_for_units(psobj, metadata, rownames(activity), group,
     "ps_alpha_gene_sensitivity", analysis = TRUE)
-  labels <- as.character(unit_meta[[group]])
+  labels <- .ps_iu_as_id(unit_meta[[group]])
   used <- !is.na(labels) & labels %in% c(reference, comparison)
   settings <- list(
     reference = reference, comparison = comparison, group = group, pathway = pathway,
@@ -313,22 +331,30 @@ ps_alpha_gene_sensitivity <- function(psobj, metadata,
     !identical(settings$comparison, comparison)) {
     stop("Saved markers have a different grouping variable or contrast direction than this gene sensitivity analysis.", call. = FALSE)
   }
+  genes <- rownames(psobj$analysis_expression)
   if (!identical(settings$plot_scale, psobj$training_scale) ||
-    !identical(rownames(markers$expression), rownames(psobj$analysis_expression))) {
+    !setequal(rownames(markers$expression), genes)) {
     stop("Saved marker genes or training scale do not match this input; recompute markers.", call. = FALSE)
   }
   units <- colnames(psobj$analysis_expression)
   meta <- .ps_ph_metadata_for_units(psobj, metadata, units, c(group, settings$paired_by),
     "ps_alpha_gene_sensitivity", analysis = TRUE)
-  labels <- as.character(meta[[group]])
+  labels <- .ps_iu_as_id(meta[[group]])
   contrast_units <- units[!is.na(labels) & labels %in% c(reference, comparison)]
   if (!setequal(contrast_units, colnames(markers$expression)) ||
     !setequal(contrast_units, rownames(markers$metadata))) {
     stop("Saved marker contrast units differ from sensitivity units; incomplete pairs or another subset cannot be joined.", call. = FALSE)
   }
+  # A whole-fit hash also changes for reordered or out-of-contrast samples.
+  saved <- markers$expression
+  current <- psobj$analysis_expression[rownames(saved), colnames(saved), drop = FALSE]
+  if (!isTRUE(all(saved == current))) {
+    stop("Saved marker expression values differ from this input; recompute markers.", call. = FALSE)
+  }
+  meta <- meta[contrast_units, , drop = FALSE]
+  recorded <- markers$metadata[contrast_units, , drop = FALSE]
   for (column in c(group, settings$paired_by)) {
-    if (!identical(as.character(meta[contrast_units, column]),
-      as.character(markers$metadata[contrast_units, column]))) {
+    if (!identical(.ps_iu_as_id(meta[[column]]), .ps_iu_as_id(recorded[[column]]))) {
       stop("Saved marker metadata labels differ from this gene sensitivity analysis in column: ", column, ".", call. = FALSE)
     }
   }

@@ -32,7 +32,10 @@ and records \code{bulk_independence_assumed_from_input} in the table.}
 \item{type}{\code{"lollipop"} or \code{"delta"}.}
 
 \item{paired_by}{Optional pairing column. For delta plots, each pair is
-centered on its own reference value.}
+centered on its own reference value. Paired tests and their plots omit
+units with missing pair IDs or no match in the other group. The
+\code{ps_incomplete_pairs} attribute lists exclusions. In retained pairs,
+sample and donor IDs must be complete and cannot span multiple pairs.}
 
 \item{palette}{Optional named or positional colors, or one catalog selector
 (\code{"color1"} through \code{"color10"}). Selectors are expanded to the fixed

@@ -33,8 +33,9 @@ gene-set list.}
 object, inherits its recorded species when available.}
 
 \item{pathway}{Required when \code{gene_stats} is a \code{psobj}; it must name one
-retained HVG-derived Unknown core. The rank is the corresponding NMF
-loading across all discovery HVGs, not a binary core-gene indicator.}
+retained Unknown module. Genes are ranked by their NMF loadings across
+all discovery genes (Known pathway members and highly variable genes
+remaining after exclusions).}
 
 \item{gene_column}{Gene-identifier column. When \code{NULL}, checks columns
 for the selected ID type before falling back to informative row names.}

@@ -344,8 +344,16 @@ test_that("pseudobulk plots distinguish donors from technical libraries", {
   expect_equal(pathway(), stats::t.test(x[5:8], x[1:4])$p.value)
   expect_identical(unique(phenotype()$status), "estimable")
   meta$donor[1] <- "another"
-  expect_error(pathway(), "missing_donor")
+  expect_error(pathway(), "Unit s1 contains more than one donor.*test='none'")
+  expect_identical(unique(phenotype()$inference_reason), "mixed_donor_within_unit")
   expect_identical(unique(phenotype()$status), "descriptive_only")
+  names(meta)[names(meta) == "donor"] <- "patient_id"
+  expect_error(pathway(), "Unit s1 contains more than one ID in the patient_id column")
+  expect_identical(unique(phenotype()$inference_reason), "mixed_patient_id_within_unit")
+  names(meta)[names(meta) == "patient_id"] <- "donor"
+  meta$donor[1:2] <- NA_character_
+  expect_error(pathway(), "missing_donor")
+  expect_identical(unique(phenotype()$inference_reason), "missing_donor")
 })
 
 test_that("phenotype and overview use coefficient shares on analysis rows", {

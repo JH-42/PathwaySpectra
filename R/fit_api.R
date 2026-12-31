@@ -124,6 +124,7 @@ ps_fit_bulk <- function(expression, gene_sets = "hallmark", species = "human",
   duplicate_genes <- match.arg(duplicate_genes)
   duplicate_info <- .ps_fap_merge_duplicate_genes(expression, duplicate_genes, log)
   expression <- duplicate_info$expression
+  .ps_iu_check_spelling(colnames(expression), "Sample")
   if (ncol(expression) < 3L) {
     stop("ps_fit_bulk() needs at least three samples.", call. = FALSE)
   }
@@ -453,15 +454,19 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
     stop("minimum_gene_coverage must be NULL or one value in (0,1].", call. = FALSE)
   expression <- .ps_fd_check_log_expression(expression, "supplied-log bulk expression")
   if (anyNA(rownames(expression)) || anyNA(colnames(expression)) ||
-      any(!nzchar(rownames(expression))) || any(!nzchar(colnames(expression))))
+      any(!nzchar(.ps_iu_trim_id(rownames(expression)))) ||
+      any(!nzchar(.ps_iu_trim_id(colnames(expression)))))
     stop("Expression axes must contain non-empty, non-missing identifiers.", call. = FALSE)
+  .ps_iu_check_spelling(colnames(expression), "Sample")
   parent <- fit$fit
   D_parent <- parent$dictionary_matrix
   if (is.null(rownames(D_parent)) || !identical(rownames(D_parent), parent$solver_genes))
     stop("The parent dictionary and solver gene names must match. Use the original parent fit.", call. = FALSE)
   derived <- .ps_pbul_bulk_dictionary(parent, gene_exclusions)
   D <- derived$dictionary
-  solver_roles <- as.character(parent$component_roles$component[parent$component_roles$role != "unallocated"])
+  roles <- parent$component_roles
+  .ps_cg_check_columns(roles, "component_roles")
+  solver_roles <- as.character(roles$component[roles$role != "unallocated"])
   if (!identical(colnames(D), solver_roles))
     stop("The saved component roles do not match the dictionary columns.", call. = FALSE)
   required <- rownames(D)
@@ -496,6 +501,7 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
         anyNA(rownames(metadata)) || any(!nzchar(rownames(metadata))) ||
         anyDuplicated(rownames(metadata)) || !setequal(rownames(metadata), ids))
       stop("metadata must contain exactly one unique named row per projected unit.", call. = FALSE)
+    .ps_cg_check_columns(metadata)
     meta <- metadata[ids, , drop = FALSE]
   }
   activity <- .ps_fd_solve_direct_nnls(X, D, num_cores = as.integer(num_cores), return_provenance = TRUE)
@@ -503,7 +509,7 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
   attr(activity, "nnls_provenance") <- NULL
   contribution <- .ps_da_contribution_mass(activity, D)
   closed <- .ps_da_closed_allocation(X, activity, D, residual_name = "Unallocated_Residual")
-  coordinates <- .ps_fd_allocation_coords(activity, contribution, closed, parent$component_roles)
+  coordinates <- .ps_fd_allocation_coords(activity, contribution, closed, roles)
   coverage_parent <- parent
   coverage_parent$known_gene_sets_active <- derived$known_active
   diagnostic <- if (is.null(minimum_gene_coverage)) .80 else minimum_gene_coverage
@@ -519,7 +525,7 @@ ps_project_bulk <- function(fit, expression, input_scale = "supplied_log",
     closed_allocation_mass_matrix = closed$mass_matrix,
     closed_allocation_proportion_matrix = closed$proportion_matrix,
     closed_allocation_diagnostics = closed$diagnostics,
-    coordinates = coordinates, component_roles = parent$component_roles,
+    coordinates = coordinates, component_roles = roles,
     unit_metadata = meta,
     coverage = list(solver_observed_fraction = fraction,
       normalization_observed_fraction = mean(parent$normalization_genes %in% observed_names),
@@ -688,9 +694,10 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
     stop("Activity must be a non-empty numeric matrix with named axes.", call. = FALSE)
   if (!is.data.frame(metadata) || is.null(rownames(metadata)) ||
       anyNA(rownames(metadata)) || any(!nzchar(rownames(metadata))) ||
-      anyDuplicated(rownames(metadata)) || anyDuplicated(names(metadata)) || nrow(metadata) != nrow(H) ||
+      anyDuplicated(rownames(metadata)) || nrow(metadata) != nrow(H) ||
       !setequal(rownames(metadata), rownames(H)))
     stop("metadata must contain exactly one named row for every analysis unit.", call. = FALSE)
+  .ps_cg_check_columns(metadata)
   metadata <- metadata[rownames(H), , drop = FALSE]
   if (!is.character(unit) || length(unit) != 1L || is.na(unit) ||
       !nzchar(unit) || !unit %in% names(metadata))
@@ -701,10 +708,11 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
       anyDuplicated(shared_columns) || any(!shared_columns %in% names(metadata)) ||
       any(shared_columns %in% c(unit, ".n_profiles")))
     stop("shared_columns must name distinct metadata attributes other than unit.", call. = FALSE)
-  uid <- as.character(metadata[[unit]])
-  if (anyNA(uid) || any(!nzchar(trimws(uid))))
-    stop("unit identifiers cannot be missing or empty.", call. = FALSE)
+  uid <- .ps_iu_as_id(metadata[[unit]])
   units <- sort(unique(uid), method = "radix")
+  if (anyNA(uid) || any(!nzchar(.ps_iu_trim_id(units))))
+    stop("unit identifiers cannot be missing or empty.", call. = FALSE)
+  .ps_iu_check_spelling(units, "Unit")
   meta <- data.frame(unit_id = units, row.names = units, stringsAsFactors = FALSE)
   names(meta) <- unit
   for (n in shared_columns) {
@@ -912,12 +920,10 @@ ps_aggregate_units <- function(psobj, metadata, unit, method = "mean_activity",
 }
 
 .ps_fap_read_component_roles <- function(fit, columns) {
-  if (!is.null(fit$component_roles) &&
-      all(c("component", "role") %in% colnames(fit$component_roles))) {
-    roles <- stats::setNames(
-      as.character(fit$component_roles$role),
-      as.character(fit$component_roles$component)
-    )
+  declared <- fit$component_roles
+  .ps_cg_check_columns(declared, "component_roles")
+  if (all(c("component", "role") %in% colnames(declared))) {
+    roles <- stats::setNames(as.character(declared$role), as.character(declared$component))
     out <- unname(roles[columns])
     out[is.na(out)] <- "other"
     out <- stats::setNames(out, columns)

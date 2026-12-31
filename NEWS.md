@@ -1,3 +1,65 @@
+# PathwaySpectra 1.1.3
+
+- `ps_find_markers()` and `ps_pathway_plot()` keep the requested comparison
+  direction under custom R contrasts. limma returns test results even when
+  a single feature is eligible. Failed Welch tests now give a reason.
+- `ps_market_plot()` preserves ties after adjusting for total Activity.
+  Previously, changing the sample order could change Cliff’s delta and α.
+- `ps_alpha_gene_sensitivity()` checks that the supplied marker results
+  use the same expression values. Removing a gene can leave too few
+  positive observations to estimate α. These cases are marked `too_sparse`.
+- `ps_find_markers()` and `ps_pathway_plot()` check the original donor and
+  sample IDs even if you supply new metadata. Error messages now identify
+  pseudobulk samples that lack a sample ID or contain cells from several donors.
+  If the saved fit links a unit to one sample, the message includes the
+  sample ID, as in `PB00001 (L01)`.
+  You can still plot group differences for these samples.
+- Duplicate column names and IDs that differ only in surrounding whitespace
+  now stop the analysis. Missing numeric IDs stay missing.
+- If several pseudobulk samples share a `sample_id`, check what it records.
+  If it holds sequencing batches and another column identifies the samples,
+  rename the batch column in both the sample table and `fit$metadata`.
+  You can then repeat the comparison without refitting.
+- Composition plots and exports preserve pathways that share a name
+  with a sample column or a pooled category.
+- `ps_gsea()` accepts a gene column named `.rownames` and requires one
+  ranking score per row.
+- In `ps_quick_bulk()`, you can reselect files, group or phenotype columns
+  and expression units. If matching to a built-in gene set collection fails,
+  you can choose the species or gene ID type again. You can also resize
+  individual plots before saving.
+- `ps_quick_bulk()` asks you to check log2 values above 20 or all-integer
+  CPM or TPM values. Scripts warn and keep the units you chose.
+- `ps_quick_bulk()` identifies group labels that differ only in surrounding
+  whitespace and asks you to correct them. It never merges the groups.
+  Regrouping never changes the gene filter. New counts fits record the
+  grouping used for filtering and report it if you change grouping columns.
+- `ps_quick_bulk()` remembers which samples you excluded when you choose
+  another expression file. New samples are selected by default.
+- For long lists, `ps_quick_bulk()` dialogs show the count and up to ten
+  examples. The R console shows the full list.
+- `ps_quick_bulk()` reads the correct sample column even when its name
+  matches the gene ID header. For raw counts grouped by a metadata column,
+  it lists selected samples missing a group. Fill in the labels or use
+  `fit_samples` to select samples by ID. Outside the sample ID column,
+  unquoted `NA` means missing in a CSV. Write `"NA"` for a group named NA.
+- `ps_phenotype_plot()` and `ps_condition_cost()` treat numeric `NaN` as
+  missing and keep the text label `"NaN"` as a category.
+- Marker and pathway tests check recorded donor IDs for the samples
+  being compared. Paired tests skip incomplete pairs and need at least
+  three complete pairs. If a separate donor ID column is present, a
+  missing ID in any retained pair stops the test.
+- Cell and spot projections keep placeholder IDs distinct from real
+  samples. This also applies to cells with missing sample IDs displayed
+  after a pseudobulk fit.
+- SuperCell allocates targets across large samples without integer overflow.
+- `ps_condition_cost()` and `ps_condition_pathway()` require unique column
+  names and one role per component in the role table.
+- `ps_pathways()` checks for duplicate column names in the role table
+  when you filter by role. `ps_project_bulk()` checks before projection.
+- Jobs started together with the same random seed now mark their solver
+  processes separately to avoid stopping each other’s solvers.
+
 # PathwaySpectra 1.1.2
 
 - SuperCell uses R’s default random number generators. Optional Louvain
